@@ -173,6 +173,27 @@ var boss_up: bool = false
 var trial_on: bool = false
 var trial_left: int = 0
 var duel: bool = false
+var invasion: bool = false
+var inv_plan: Dictionary = {}
+var inv_time: float = 0.0
+var inv_spawned: Array = [false, false, false, false, false]
+var inv_times: Array = [10.0, 25.0, 40.0, 55.0, 70.0]
+var inv_pool: int = 0
+var inv_skill_pool: int = 0
+var inv_skill_phase: bool = false
+var inv_gem_at: int = 0
+var inv_skill_at: int = 0
+var inv_gem_step: int = 3000
+var inv_skill_step: int = 2000
+var inv_pending: Array = []
+var inv_stop: float = 0.0
+var inv_damage: float = 0.0
+var inv_guard: float = 0.0
+var inv_dispel: int = 0
+var inv_magic_left: float = -1.0
+var inv_cast: Array = []
+var slot_scroll: ScrollContainer = null
+var slot_row: HBoxContainer = null
 var puppet: bool = false
 var local_side: int = 0
 var foe_loadout: Array = []
@@ -237,7 +258,7 @@ func start(chosen: Array, run_mode: String, level_index: int = 1) -> void:
 	mode = run_mode
 	rules = Levels.level(level_index)
 	level_no = int(rules["index"])
-	if mode == "" and not duel:
+	if mode == "" and not duel and not invasion:
 		var host := get_parent()
 		if host != null and host.has_method("begin_hold"):
 			host.begin_hold()
@@ -475,14 +496,32 @@ func _build_hud() -> void:
 	shoot_btn.button_up.connect(func() -> void: shoot_hold = false)
 	hud.add_child(shoot_btn)
 	hud.add_child(sword_btn)
+	if invasion:
+		slot_scroll = ScrollContainer.new()
+		slot_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		slot_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		slot_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+		hud.add_child(slot_scroll)
+		slot_row = HBoxContainer.new()
+		slot_row.add_theme_constant_override("separation", 8)
+		slot_scroll.add_child(slot_row)
 	for entry_id in loadout:
 		var entry: Dictionary = Catalog.find_in(player_roster, str(entry_id))
+		if entry.is_empty():
+			entry = Catalog.find_in(enemy_roster, str(entry_id))
+		var short_name := str(entry_id)
+		var slot_cost := 0
+		var paint := "sword"
+		if not entry.is_empty():
+			short_name = str(entry["short"])
+			slot_cost = int(entry["cost"])
+			paint = str(entry.get("paint", "sword"))
 		var btn := Button.new()
-		btn.text = Tr.t("%s\n%d" % [entry["short"], int(entry["cost"])])
-		var cloth: Color = Painter.look(str(entry["paint"]))["cloth"]
+		btn.text = Tr.t("%s\n%d" % [short_name, slot_cost])
+		var cloth: Color = Painter.look(paint)["cloth"]
 		UiSkin.apply(btn, cloth, 16, _ink(cloth))
-		btn.set_meta("slot_short", str(entry["short"]))
-		btn.set_meta("slot_cost", int(entry["cost"]))
+		btn.set_meta("slot_short", short_name)
+		btn.set_meta("slot_cost", slot_cost)
 		btn.set_meta("call_slot", true)
 		btn.mouse_filter = Control.MOUSE_FILTER_STOP
 		btn.z_index = 6
@@ -491,7 +530,10 @@ func _build_hud() -> void:
 		btn.button_down.connect(_press_slot.bind(slot_index))
 		btn.button_up.connect(_set_hold.bind(slot_index, false))
 		btn.clip_text = true
-		hud.add_child(btn)
+		if slot_row != null:
+			slot_row.add_child(btn)
+		else:
+			hud.add_child(btn)
 		slot_buttons.append(btn)
 	_build_skill_buttons()
 	stick = JoyScript.new()
@@ -673,12 +715,20 @@ func _layout_hud() -> void:
 	var slots_left := float(box["slots_left"])
 	var slot_y := float(box["slot_y"])
 	var slot_font := 18 if slot_w >= 112.0 else 15
-	for i in slot_buttons.size():
-		var btn: Button = slot_buttons[i]
-		btn.size = Vector2(slot_w, slot_h)
-		btn.custom_minimum_size = btn.size
-		btn.position = Vector2(slots_left + float(i) * (slot_w + slot_gap), slot_y)
-		btn.add_theme_font_size_override("font_size", slot_font)
+	if slot_scroll != null:
+		slot_scroll.position = Vector2(slots_left, slot_y)
+		slot_scroll.size = Vector2(maxf(160.0, size.x - slots_left - 12.0), slot_h)
+		for i in slot_buttons.size():
+			var wide_btn: Button = slot_buttons[i]
+			wide_btn.custom_minimum_size = Vector2(96, slot_h)
+			wide_btn.add_theme_font_size_override("font_size", 14)
+	else:
+		for i in slot_buttons.size():
+			var btn: Button = slot_buttons[i]
+			btn.size = Vector2(slot_w, slot_h)
+			btn.custom_minimum_size = btn.size
+			btn.position = Vector2(slots_left + float(i) * (slot_w + slot_gap), slot_y)
+			btn.add_theme_font_size_override("font_size", slot_font)
 	if not skill_buttons.is_empty():
 		var skill_count := skill_buttons.size()
 		var skill_gap := 8.0
@@ -776,7 +826,7 @@ func _process(delta: float) -> void:
 		_run_harness()
 		return
 	if not finished and not paused:
-		if not duel and mode == "":
+		if not duel and mode == "" and not invasion:
 			var host := get_parent()
 			if host != null and host.has_method("note_hold"):
 				host.note_hold(level_no, delta)
@@ -784,7 +834,8 @@ func _process(delta: float) -> void:
 			player_cd[id] = maxf(0.0, float(player_cd[id]) - delta)
 		for id in enemy_cd.keys():
 			enemy_cd[id] = maxf(0.0, float(enemy_cd[id]) - delta)
-		player_value += player_income * delta
+		if not invasion or inv_stop <= 0.0:
+			player_value += player_income * delta
 		_tick_hazards(delta)
 		_tick_frost(delta)
 		_tick_chill(delta)
@@ -800,6 +851,8 @@ func _process(delta: float) -> void:
 			if duel_probe and foe != null and foe.alive:
 				foe.bot_axis = Vector2(-1, 0)
 				foe.bot_sword = true
+		elif invasion:
+			_tick_invasion(delta)
 		elif trial_on or battle_time < _rule_f("warmup", 0.0):
 			lull = 0.0
 			wave_left = 0
@@ -1083,6 +1136,8 @@ func summon_player(id: String) -> void:
 	if not loadout.has(id):
 		return
 	var entry := Catalog.find_in(player_roster, id)
+	if entry.is_empty() and invasion:
+		entry = Catalog.find_in(enemy_roster, id)
 	if entry.is_empty():
 		return
 	var marked := bool(super_marks.get(id, false))
@@ -1222,6 +1277,8 @@ func summon_foe(id: String) -> void:
 
 
 func rank_factor(unit_id: String, side: int) -> float:
+	if invasion and side == 1:
+		return 1.0
 	if unit_id != "hero" and Catalog.find_in(player_roster, unit_id).is_empty():
 		return 1.0
 	if rank_mode == "max":
@@ -1669,6 +1726,8 @@ func arm_strike(owner, which: int) -> void:
 
 
 func note_harm(amount: float, dealer_side: int, victim_side: int) -> void:
+	if invasion:
+		_invasion_harm(amount, dealer_side, victim_side)
 	if amount <= 0.0 or super_store >= SUPER_CAP:
 		return
 	var add := 0
@@ -1682,6 +1741,351 @@ func note_harm(amount: float, dealer_side: int, victim_side: int) -> void:
 	if add <= 0:
 		return
 	super_store = mini(SUPER_CAP, super_store + add)
+
+
+func begin_invasion(plan: Dictionary, chosen: Array) -> void:
+	invasion = true
+	inv_plan = plan.duplicate(true)
+	inv_time = 0.0
+	inv_spawned = [false, false, false, false, false]
+	inv_pool = 0
+	inv_skill_pool = 0
+	inv_skill_phase = false
+	inv_gem_at = 0
+	inv_skill_at = 0
+	inv_pending = []
+	inv_stop = 0.0
+	inv_damage = 0.0
+	inv_guard = 0.0
+	inv_dispel = 0
+	inv_magic_left = -1.0
+	inv_cast = []
+	_read_invasion_times()
+	start(chosen, "", 1)
+	enemy_income = 0.0
+	enemy_value = 0.0
+	for raw_id in chosen:
+		var unit_id := str(raw_id)
+		if not player_cd.has(unit_id):
+			player_cd[unit_id] = 0.0
+	if level_label != null:
+		level_label.text = Tr.t("Invasion")
+	if hint != null:
+		hint.text = Tr.t("Hold for ten seconds. Five waves walk your roads.")
+
+
+func _read_invasion_times() -> void:
+	var book := load("res://scripts/invasion.gd") as GDScript
+	if book == null:
+		return
+	var next: Array = []
+	var wave_i := 0
+	while wave_i < 5:
+		next.append(float(book.call("wave_at", wave_i)))
+		wave_i += 1
+	inv_times = next
+	inv_gem_step = int(book.call("gem_step"))
+	inv_skill_step = int(book.call("skill_step"))
+
+
+func _tick_invasion(delta: float) -> void:
+	inv_time += delta
+	if not inv_skill_phase and inv_times.size() >= 5 and inv_time >= float(inv_times[4]):
+		inv_skill_phase = true
+		inv_pool = 0
+	_spawn_due_waves()
+	_tick_inv_cast(delta)
+	_tick_inv_buffs(delta)
+	_tick_inv_magic(delta)
+	_check_invasion_clear()
+
+
+func _spawn_due_waves() -> void:
+	var wave_i := 0
+	while wave_i < 5 and wave_i < inv_times.size():
+		if not bool(inv_spawned[wave_i]) and inv_time >= float(inv_times[wave_i]):
+			inv_spawned[wave_i] = true
+			_spawn_invasion_wave(wave_i)
+		wave_i += 1
+
+
+func _spawn_invasion_wave(index: int) -> void:
+	var waves_v: Variant = inv_plan.get("waves", [])
+	if not (waves_v is Array):
+		return
+	var waves: Array = waves_v
+	if index < 0 or index >= waves.size() or not (waves[index] is Array):
+		return
+	var wave: Array = waves[index]
+	var lane_i := 0
+	while lane_i < wave.size() and lane_i < 3:
+		var lane_v: Variant = wave[lane_i]
+		if lane_v is Array:
+			var lane: Array = lane_v
+			var step := 0
+			for raw in lane:
+				_spawn_invasion_unit(str(raw), lane_i, float(step) * 28.0)
+				step += 1
+		lane_i += 1
+
+
+func _spawn_invasion_unit(id: String, road: int, back: float) -> void:
+	if id == "":
+		return
+	var entry: Dictionary = Catalog.find_in(player_roster, id)
+	if entry.is_empty():
+		entry = Catalog.find_in(enemy_roster, id)
+	if entry.is_empty():
+		return
+	var copy: Dictionary = entry.duplicate()
+	if _consume_pending(id):
+		copy["super"] = true
+		copy["gem_aura"] = true
+	_spawn(copy, 1, road, back)
+
+
+func _consume_pending(id: String) -> bool:
+	var at := inv_pending.find(id)
+	if at < 0:
+		return false
+	inv_pending.remove_at(at)
+	return true
+
+
+func _invasion_harm(amount: float, dealer_side: int, victim_side: int) -> void:
+	if amount <= 0.0:
+		return
+	var piece := int(round(amount))
+	if piece <= 0:
+		return
+	var add := 0
+	if dealer_side == 1:
+		add += piece
+	if victim_side == 1:
+		add += piece
+	if add <= 0:
+		return
+	if not inv_skill_phase:
+		var step := maxi(1, inv_gem_step)
+		inv_pool += add
+		while inv_pool >= step:
+			inv_pool -= step
+			_release_gem()
+		return
+	if _skills_done():
+		return
+	var skill_need := maxi(1, inv_skill_step)
+	inv_skill_pool += add
+	while inv_skill_pool >= skill_need:
+		inv_skill_pool -= skill_need
+		_queue_skill()
+		if _skills_done():
+			inv_skill_pool = 0
+			return
+
+
+func _release_gem() -> void:
+	var raw: Variant = inv_plan.get("gems", [])
+	if not (raw is Array):
+		return
+	var gems: Array = raw
+	if inv_gem_at >= gems.size():
+		return
+	var id := str(gems[inv_gem_at])
+	inv_gem_at += 1
+	_grant_gem(id)
+
+
+func _grant_gem(id: String) -> void:
+	var label := _invader_short(id)
+	var unit = _plain_invader(id)
+	if unit != null and unit.has_method("grant_invasion_gem"):
+		unit.grant_invasion_gem()
+		float_text(unit.position + Vector2(0, -72), Tr.t(label), Color("d5ecff"))
+		return
+	inv_pending.append(id)
+	float_text(Vector2(enemy_front - 30.0, lane_y(1) - 70.0), Tr.t(label), Color("d5ecff"))
+
+
+func _plain_invader(id: String):
+	for unit in units:
+		if unit == null or not is_instance_valid(unit) or not unit.alive:
+			continue
+		if int(unit.side) != 1:
+			continue
+		if str(unit.data.get("id", "")) != id:
+			continue
+		if bool(unit.data.get("super", false)):
+			continue
+		return unit
+	return null
+
+
+func _invader_short(id: String) -> String:
+	var entry: Dictionary = Catalog.find_in(player_roster, id)
+	if entry.is_empty():
+		entry = Catalog.find_in(enemy_roster, id)
+	if entry.is_empty():
+		return id
+	return str(entry.get("short", id))
+
+
+func _skills_done() -> bool:
+	var raw: Variant = inv_plan.get("skills", [])
+	if not (raw is Array):
+		return true
+	var skills: Array = raw
+	return inv_skill_at >= skills.size()
+
+
+func _queue_skill() -> void:
+	var id := _skill_at(inv_skill_at)
+	inv_skill_at += 1
+	if id == "":
+		return
+	inv_cast.append({"id": id, "left": -1.0})
+
+
+func _skill_at(index: int) -> String:
+	var raw: Variant = inv_plan.get("skills", [])
+	if not (raw is Array):
+		return ""
+	var skills: Array = raw
+	if index < 0 or index >= skills.size():
+		return ""
+	return str(skills[index])
+
+
+func _tick_inv_cast(delta: float) -> void:
+	if inv_cast.is_empty():
+		return
+	var row: Dictionary = inv_cast[0]
+	var left: float = float(row.get("left", -1.0))
+	var id := str(row.get("id", ""))
+	if left < 0.0:
+		var heard: float = Sfx.speak("say_iv_" + id)
+		row["left"] = heard
+		inv_cast[0] = row
+		if heard <= 0.0:
+			_apply_inv_skill(id)
+			inv_cast.pop_front()
+		return
+	left -= delta
+	if left > 0.0:
+		row["left"] = left
+		inv_cast[0] = row
+		return
+	_apply_inv_skill(id)
+	inv_cast.pop_front()
+
+
+func _apply_inv_skill(id: String) -> void:
+	if id == "stop":
+		inv_stop = 3.0
+	elif id == "up":
+		inv_damage = 3.0
+	elif id == "guard":
+		inv_guard = 3.0
+	elif id == "rally":
+		_rally_invaders()
+	elif id == "dispel":
+		inv_dispel += 1
+	float_text(Vector2((player_front + enemy_front) * 0.5, lane_y(1) - 48.0), Tr.t(_inv_skill_name(id)), Color("fff6c8"))
+
+
+func _inv_skill_name(id: String) -> String:
+	var book := load("res://scripts/invasion.gd") as GDScript
+	if book == null:
+		return id
+	return str(book.call("skill_name", id))
+
+
+func _rally_invaders() -> void:
+	for unit in units:
+		if unit == null or not is_instance_valid(unit) or not unit.alive:
+			continue
+		if int(unit.side) != 1:
+			continue
+		if unit.has_method("rally_blood"):
+			unit.rally_blood()
+
+
+func _tick_inv_buffs(delta: float) -> void:
+	if inv_stop > 0.0:
+		inv_stop = maxf(0.0, inv_stop - delta)
+	if inv_damage > 0.0:
+		inv_damage = maxf(0.0, inv_damage - delta)
+	if inv_guard > 0.0:
+		inv_guard = maxf(0.0, inv_guard - delta)
+
+
+func _tick_inv_magic(delta: float) -> void:
+	if inv_magic_left < 0.0:
+		return
+	inv_magic_left -= delta
+	if inv_magic_left > 0.0:
+		return
+	inv_magic_left = -1.0
+	Sfx.play("say_iv_magic", 1.0, 12.0)
+
+
+func _check_invasion_clear() -> void:
+	if finished or inv_spawned.size() < 5 or not bool(inv_spawned[4]):
+		return
+	if player_gate == null or player_gate.hp <= 0.0:
+		return
+	if _invasion_busy():
+		return
+	_finish_battle(1, false)
+
+
+func _invasion_busy() -> bool:
+	if _count(1) > 0:
+		return true
+	if world != null:
+		for node in world.get_children():
+			if not is_instance_valid(node):
+				continue
+			if node.get_script() == ArrowScript and int(node.get("side")) == 1:
+				return true
+	for raw in hazards:
+		if not (raw is Dictionary):
+			continue
+		var patch: Dictionary = raw
+		if int(patch.get("side", -1)) == 1 and float(patch.get("left", 0.0)) > 0.0:
+			return true
+	return false
+
+
+func invasion_amount(amount: float, dealer_side: int, victim_side: int) -> float:
+	if not invasion or amount <= 0.0:
+		return amount
+	var scaled := amount
+	if dealer_side == 1 and inv_damage > 0.0:
+		scaled *= 1.75
+	if victim_side == 1 and inv_guard > 0.0:
+		scaled *= 0.5
+	if scaled < 0.0:
+		return 0.0
+	return scaled
+
+
+func _present_invasion(defender_side: int) -> void:
+	if ending_sent or _battle_is_quitting():
+		return
+	ending_sent = true
+	var held := defender_side != 0
+	var title := "The roads are clear" if held else "The castle falls"
+	var body := "All five waves are gone. The castle still stands." if held else "An invading unit broke the gate."
+	var host := get_parent()
+	var actions: Array = []
+	if host != null:
+		actions.append({"text": "Defend again", "color": Color("7d9a6a"), "call": Callable(host, "invasion_again")})
+		actions.append({"text": "Home", "color": Color("f7f1df"), "call": Callable(host, "show_title")})
+	_release_stick()
+	end_layer = _overlay(title, body, actions, PackedStringArray())
+	end_layer.set_meta("result_front", true)
+	_front_layer().add_child(end_layer)
 
 
 func characters_on_road(road: int) -> Array:
@@ -1804,7 +2208,7 @@ func on_unit_down(unit) -> void:
 	_gift_level(unit)
 	_tick_mounts()
 	var bounty := int(unit.data.get("bounty", 0))
-	if unit.side == 1 and bounty > 0:
+	if unit.side == 1 and bounty > 0 and (not invasion or inv_stop <= 0.0):
 		player_value += float(bounty)
 		float_text(unit.position + Vector2(0, -20), "+%d" % bounty, Color("e6c36a"))
 	var snapshot: Array = buff_links.keys()
@@ -1913,6 +2317,10 @@ func _pay_purse(key: String, line: float, ratio: float, amount: float) -> void:
 func on_gate_fallen(defender_side: int) -> void:
 	if finished:
 		return
+	if invasion:
+		if defender_side == 0:
+			_finish_battle(0, true)
+		return
 	if duel:
 		_finish_battle(defender_side, true)
 		return
@@ -1991,6 +2399,8 @@ func _finish_battle(defender_side: int, from_gate: bool = false) -> void:
 
 
 func _bank_win(defender_side: int) -> void:
+	if invasion:
+		return
 	if win_banked:
 		return
 	win_banked = true
@@ -2063,6 +2473,9 @@ func _tick_castle_break(delta: float) -> void:
 
 
 func _present_end(defender_side: int) -> void:
+	if invasion:
+		_present_invasion(defender_side)
+		return
 	if end_layer != null and is_instance_valid(end_layer):
 		return
 	var won := defender_side == 1
@@ -2129,6 +2542,13 @@ func _toggle_pause() -> void:
 		_close_pause()
 		return
 	paused = true
+	if invasion:
+		pause_layer = _overlay("Paused", "The invasion waits.", [
+			{"text": "Resume", "color": Color("7dce6a"), "call": Callable(self, "_close_pause")},
+			{"text": "Home", "color": Color("e6c36a"), "call": Callable(self, "_go_home")},
+		])
+		_front_layer().add_child(pause_layer)
+		return
 	pause_layer = _overlay("Paused", "The road waits. Your soldiers hold still until you return.", [
 		{"text": "Resume", "color": Color("7dce6a"), "call": Callable(self, "_close_pause")},
 		{"text": "Home", "color": Color("e6c36a"), "call": Callable(self, "_go_home")},
@@ -2965,6 +3385,11 @@ func _skill_winding(side: int) -> bool:
 
 func _begin_wind(id: String, side: int, who, amount: float, aim: Vector2, factor: float) -> void:
 	var span := _shout_skill(id)
+	var blocked := false
+	if invasion and side == 0 and inv_dispel > 0:
+		inv_dispel -= 1
+		blocked = true
+		inv_magic_left = span
 	skill_winds.append({
 		"id": id,
 		"side": side,
@@ -2975,6 +3400,7 @@ func _begin_wind(id: String, side: int, who, amount: float, aim: Vector2, factor
 		"left": span,
 		"span": span,
 		"age": 0.0,
+		"blocked": blocked,
 	})
 	_redraw_cast()
 
@@ -3011,6 +3437,8 @@ func _tick_skill_winds(delta: float) -> void:
 
 func _release_skill(wind: Dictionary) -> void:
 	if finished:
+		return
+	if bool(wind.get("blocked", false)):
 		return
 	var who = wind.get("who", null)
 	if who == null or not is_instance_valid(who) or not who.alive:

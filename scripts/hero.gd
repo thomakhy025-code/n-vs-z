@@ -171,13 +171,15 @@ func show_bones() -> void:
 func take_damage(amount: float, quiet: bool = false, _from_id: String = "", _from_reach: float = -1.0, dealer_side: int = -99) -> bool:
 	if not alive or invuln > 0.0:
 		return false
+	var dealer := dealer_side
+	if dealer < -10 and battle != null:
+		dealer = int(battle.strike_side)
+	if battle != null and battle.has_method("invasion_amount"):
+		amount = battle.invasion_amount(amount, dealer, side)
 	hp -= amount
 	flash = 0.16
 	hurt = 1.0
 	battle.register_damage()
-	var dealer := dealer_side
-	if dealer < -10 and battle != null:
-		dealer = int(battle.strike_side)
 	if battle.has_method("note_harm"):
 		battle.note_harm(amount, dealer, side)
 	battle.float_text(position + Vector2(0, -58), str(int(round(amount))), Color("ffd27a"))

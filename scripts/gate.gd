@@ -41,11 +41,15 @@ func setup(field, which_side: int, where: Vector2, front: float) -> void:
 func take_damage(amount: float, _quiet: bool = false, dealer_side: int = -99) -> void:
 	if hp <= 0.0 or battle.finished:
 		return
-	hp = maxf(0.0, hp - amount)
-	battle.register_damage()
+	if side == 1 and bool(battle.get("invasion")):
+		return
 	var dealer := dealer_side
 	if dealer < -10 and battle != null:
 		dealer = int(battle.strike_side)
+	if battle.has_method("invasion_amount"):
+		amount = battle.invasion_amount(amount, dealer, side)
+	hp = maxf(0.0, hp - amount)
+	battle.register_damage()
 	if battle.has_method("note_harm"):
 		battle.note_harm(amount, dealer, side)
 	var text_y := position.y - 120.0

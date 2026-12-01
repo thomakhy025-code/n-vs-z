@@ -13,6 +13,8 @@ const Early = preload("res://scripts/early_roster.gd")
 const DemoScript = preload("res://scripts/unlock_demo.gd")
 const SkillReward = preload("res://scripts/skill_reward.gd")
 const DragScroll = preload("res://scripts/drag_scroll.gd")
+const Invasion = preload("res://scripts/invasion.gd")
+const InvasionDesk = preload("res://scripts/invasion_desk.gd")
 const FightGateScript = preload("res://scripts/fight_gate.gd")
 
 const SAVE_PATH := "user://progress.cfg"
@@ -291,6 +293,11 @@ var duel_skins: Dictionary = {}
 var duel_status: Label
 var duel_code: TextEdit
 var duel_address: LineEdit
+var invasion_waves: String = ""
+var invasion_gems: String = ""
+var invasion_skills: String = ""
+var invasion_plan: Dictionary = {}
+var invasion_found: bool = false
 
 
 func _ready() -> void:
@@ -509,6 +516,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif screen == "select":
 		_leave_select()
 		get_viewport().set_input_as_handled()
+	elif screen == "invasion" or screen == "invasion_attack" or screen == "invasion_defend":
+		if screen == "invasion":
+			_show_menu()
+		else:
+			_show_invasion()
+		get_viewport().set_input_as_handled()
 
 
 func _show_menu() -> void:
@@ -607,6 +620,10 @@ func _show_menu() -> void:
 	else:
 		box.add_child(_menu_button("Code", Color("c4a574"), _show_code, 420, 18))
 	box.add_child(_screen_quit_row())
+	var invade := _menu_button("Invasion", Color("8d3a4a"), _show_invasion, 280, 22)
+	invade.position = Vector2(36, 628)
+	invade.size = Vector2(280, 64)
+	root.add_child(invade)
 	_begin_duel_gift(root)
 
 
@@ -3215,6 +3232,9 @@ func _load_progress() -> void:
 		var stored_story: int = int(cfg.get_value("progress", "story_version", 0))
 		story_version = stored_story
 		story_seen = _unpack_seen(str(cfg.get_value("progress", "story_seen", "")))
+		invasion_waves = str(cfg.get_value("progress", "invasion_waves", ""))
+		invasion_gems = str(cfg.get_value("progress", "invasion_gems", ""))
+		invasion_skills = str(cfg.get_value("progress", "invasion_skills", ""))
 		var lang_code := str(cfg.get_value("progress", "lang", "en"))
 		if lang_code == "zh_cn":
 			saved_lang = "zh_cn"
@@ -3327,6 +3347,9 @@ func _save_progress() -> void:
 	cfg.set_value("progress", "best_rank", best_rank)
 	cfg.set_value("progress", "story_version", story_version)
 	cfg.set_value("progress", "story_seen", _pack_seen(story_seen))
+	cfg.set_value("progress", "invasion_waves", invasion_waves)
+	cfg.set_value("progress", "invasion_gems", invasion_gems)
+	cfg.set_value("progress", "invasion_skills", invasion_skills)
 	var lang_out := saved_lang
 	if not _harness():
 		lang_out = Tr.lang
@@ -4426,6 +4449,134 @@ func _on_rematch() -> void:
 	_launch_duel()
 
 
+func _show_invasion() -> void:
+	invasion_found = false
+	screen = "invasion"
+	var box := _open_page("Invasion")
+	var lead := UiSkin.label("You build five waves, then save them. You do not fight that battle live.", 16, Color("3a2a22"))
+	lead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lead.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(lead)
+	var second := UiSkin.label("Search for another player's saved attack, then fight it on the three roads.", 16, Color("3a2a22"))
+	second.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	second.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	second.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(second)
+	box.add_child(_menu_button("Set the attack", Color("c44536"), _show_invasion_attack, 420))
+	box.add_child(_menu_button("Defend", Color("7d9a6a"), _show_invasion_defend, 420))
+	var back := _menu_button("Back", Color("f3e6c8"), _show_menu, 220, 18)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(back)
+
+
+func _show_invasion_attack() -> void:
+	screen = "invasion_attack"
+	var box := _open_page("Invasion")
+	var ids: Array = _invasion_roster()
+	var desk := InvasionDesk.new()
+	desk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	desk.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	desk.custom_minimum_size = Vector2(0, 280)
+	box.add_child(desk)
+	desk.saved.connect(_on_invasion_saved)
+	desk.open(ids, Invasion.read_plan(invasion_waves, invasion_gems, invasion_skills, ids))
+	var back := _menu_button("Back", Color("f3e6c8"), _show_invasion, 220, 18)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(back)
+
+
+func _show_invasion_defend() -> void:
+	screen = "invasion_defend"
+	var box := _open_page("Invasion")
+	var line := "Search for another player's saved attack, then fight it on the three roads."
+	if invasion_found:
+		line = "No other saved invasion was found. A built-in attack is ready."
+	var lead := UiSkin.label(line, 16, Color("3a2a22"))
+	lead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lead.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(lead)
+	if not invasion_found:
+		box.add_child(_menu_button("Search", Color("7d9a6a"), _search_invasion, 420))
+	else:
+		box.add_child(_menu_button("Fight", Color("c44536"), _launch_invasion, 420))
+	var back := _menu_button("Back", Color("f3e6c8"), _show_invasion, 220, 18)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(back)
+
+
+func _search_invasion() -> void:
+	# Profiles have no field the current rules would accept for this plan.
+	invasion_plan = Invasion.fallback_plan()
+	invasion_found = true
+	_show_invasion_defend()
+
+
+func _on_invasion_saved(waves_text: String, gems_text: String, skills_text: String) -> void:
+	invasion_waves = waves_text
+	invasion_gems = gems_text
+	invasion_skills = skills_text
+	_save_progress()
+
+
+func _launch_invasion() -> void:
+	if invasion_plan.is_empty():
+		invasion_plan = Invasion.fallback_plan()
+	var ids: Array = _invasion_roster()
+	var foe_ids: Array = Invasion.plan_ids(invasion_plan)
+	if has_method("load_fight") and not _harness():
+		var squads: Array = [
+			{"ids": ids.duplicate(), "pack": {}, "session": true},
+			{"ids": foe_ids, "pack": {}, "session": false},
+		]
+		call("load_fight", Callable(self, "_open_invasion"), squads)
+		return
+	_open_invasion()
+
+
+func _open_invasion() -> void:
+	var ids: Array = _invasion_roster()
+	screen = "battle"
+	loadout = ids.duplicate()
+	_clear_screens()
+	_drop_battle()
+	var battle = BattleScript.new()
+	add_child(battle)
+	battle.begin_invasion(invasion_plan, ids)
+
+
+func invasion_again() -> void:
+	Engine.time_scale = 1.0
+	_drop_battle()
+	invasion_found = true
+	if invasion_plan.is_empty():
+		invasion_plan = Invasion.fallback_plan()
+	_show_invasion_defend()
+
+
+func _invasion_roster() -> Array:
+	return Invasion.roster(cleared, _invasion_met())
+
+
+func _invasion_met() -> Array:
+	var met: Array = []
+	var seen: Dictionary = {}
+	var last := mini(cleared, Levels.count())
+	var level_i := 1
+	while level_i <= last:
+		var rules: Dictionary = Levels.level(level_i)
+		var foes: Array = BattleScript.enemy_ids(level_i, rules, 0.0)
+		for raw in foes:
+			var ident := str(raw)
+			if ident == "" or ident == "boss" or ident == "ling" or seen.has(ident):
+				continue
+			seen[ident] = true
+			met.append(ident)
+		level_i += 1
+	return met
+
+
 func _layout_check() -> void:
 	layout_account = true
 	cleared = 0
@@ -4441,8 +4592,10 @@ func _layout_check() -> void:
 	var play_ok := false
 	var quit_b := _button_named(self, "Quit")
 	var duel_b := _button_named(self, "1 vs 1")
+	var invade_b := _button_named(self, "Invasion")
 	var quit_ok := false
 	var duel_ok := false
+	var invade_ok := false
 	if quit_b != null:
 		var quit_rect := quit_b.get_global_rect()
 		quit_ok = quit_rect.position.y >= 0.0 and quit_rect.end.y <= vp.y + 1.0
@@ -4456,6 +4609,14 @@ func _layout_check() -> void:
 		print("TITLE duel=", duel_rect, " locked=", duel_locked, " ok=", duel_ok)
 	else:
 		print("TITLE duel missing ok=false")
+	var invade_name := ""
+	if invade_b != null:
+		var invade_rect := invade_b.get_global_rect()
+		invade_name = invade_b.text
+		invade_ok = invade_rect.position.x >= -1.0 and invade_rect.position.y >= -1.0 and invade_rect.end.x <= vp.x + 1.0 and invade_rect.end.y <= vp.y + 1.0 and invade_rect.size.x > 20.0 and invade_rect.size.y > 20.0
+		print("TITLE invasion=", invade_rect, " ok=", invade_ok, " name=", invade_name)
+	else:
+		print("TITLE invasion missing ok=false")
 	if play != null:
 		var play_rect := play.get_global_rect()
 		play_ok = play_rect.position.y >= 0.0 and play_rect.end.y <= vp.y + 1.0
@@ -4554,7 +4715,7 @@ func _layout_check() -> void:
 		var hud_path := ProjectSettings.globalize_path("res://shots/battle_hud.png")
 		DirAccess.make_dir_recursive_absolute(hud_path.get_base_dir())
 		print("HUD SHOT ", hud_path, " err=", hud_image.save_png(hud_path))
-	var win := play_ok and quit_ok and duel_ok and how_ok and back_ok and roads == Levels.count() and first_open and saw_end and body_h > scroll_h and scroll_h > 40.0 and board_ok and slots_ok and names_ok
+	var win := play_ok and quit_ok and duel_ok and invade_ok and invade_name == "Invasion" and how_ok and back_ok and roads == Levels.count() and first_open and saw_end and body_h > scroll_h and scroll_h > 40.0 and board_ok and slots_ok and names_ok
 	print("LAYOUT ", "OK" if win else "FAIL")
 	get_tree().quit(0 if win else 1)
 

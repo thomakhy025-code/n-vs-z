@@ -131,6 +131,7 @@ var horse_on: bool = false
 var horse_bonus: float = 0.0
 var _mount: Node2D = null
 var _lance: Sprite2D = null
+var _gem_ring: Node2D = null
 var _saber_root: Node2D = null
 var _saber_blade: Sprite2D = null
 var _saber_sparks: Array = []
@@ -148,7 +149,7 @@ func setup(field, entry: Dictionary, which_side: int) -> void:
 	hp = max_hp
 	attack_reach = float(entry["reach"])
 	look = Painter.look(str(entry["paint"]))
-	if battle != null and not battle.duel and side != 0:
+	if battle != null and not battle.duel and side != 0 and not bool(battle.get("invasion")):
 		var faction := ""
 		if battle.rules is Dictionary:
 			faction = str(battle.rules.get("faction", ""))
@@ -203,6 +204,8 @@ func setup(field, entry: Dictionary, which_side: int) -> void:
 	super_base_hp = max_hp
 	if bool(data.get("super", false)):
 		_arm_super_body()
+	if bool(data.get("gem_aura", false)):
+		_ensure_gem_aura()
 
 
 func damage_rating() -> float:
@@ -266,14 +269,16 @@ func take_damage(amount: float, quiet: bool = false, from_id: String = "", from_
 	if str(data.get("id", "")) == "viper" and randf() < 0.4:
 		battle.float_text(position + Vector2(0, -48), "miss", Color("c9d6c4"))
 		return false
+	var dealer := dealer_side
+	if dealer < -10 and battle != null:
+		dealer = int(battle.strike_side)
+	if battle != null and battle.has_method("invasion_amount"):
+		amount = battle.invasion_amount(amount, dealer, side)
 	hp -= amount
 	flash = 0.16
 	hurt = 1.0
 	lunge = maxf(lunge, 0.2)
 	battle.register_damage()
-	var dealer := dealer_side
-	if dealer < -10 and battle != null:
-		dealer = int(battle.strike_side)
 	if battle.has_method("note_harm"):
 		battle.note_harm(amount, dealer, side)
 	battle.float_text(position + Vector2(0, -48), str(int(round(amount))), Color("ffd27a"))
@@ -1867,6 +1872,41 @@ func _is_super() -> bool:
 	return bool(data.get("super", false))
 
 
+func rally_blood() -> void:
+	if not alive:
+		return
+	var gain := max_hp * 0.5
+	hp = minf(max_hp, hp + gain)
+
+
+func grant_invasion_gem() -> void:
+	if not alive or bool(data.get("super", false)):
+		return
+	var before: float = float(data.get("hp", max_hp))
+	var nxt: Dictionary = SuperFight.empower(data)
+	nxt["gem_aura"] = true
+	var after: float = float(nxt.get("hp", before))
+	var ratio := 1.0
+	if before > 0.0:
+		ratio = after / before
+	data = nxt
+	base_max_hp = base_max_hp * ratio
+	var nxt_hp := base_max_hp * (1.0 + level_power) + horse_bonus
+	hp = minf(nxt_hp, hp * ratio)
+	max_hp = nxt_hp
+	attack_reach = float(data.get("reach", attack_reach))
+	_arm_super_body()
+	_ensure_gem_aura()
+
+
+func _ensure_gem_aura() -> void:
+	if _gem_ring != null and is_instance_valid(_gem_ring):
+		return
+	_gem_ring = GemRing.new()
+	_gem_ring.z_index = -1
+	add_child(_gem_ring)
+
+
 func _arm_super_body() -> void:
 	var id := str(data.get("id", ""))
 	if id == "berserker":
@@ -2259,3 +2299,16 @@ class BarShell extends Node2D:
 		if host == null:
 			return
 		host.draw_bars(self)
+
+
+class GemRing extends Node2D:
+	var clock: float = 0.0
+
+	func _process(delta: float) -> void:
+		clock += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var pulse := 0.45 + 0.35 * sin(clock * 4.0)
+		draw_arc(Vector2(0, -8), 34.0, 0, TAU, 28, Color(0.62, 0.86, 1.0, pulse), 4.0)
+		draw_arc(Vector2(0, -8), 22.0, 0, TAU, 20, Color(1.0, 0.95, 0.75, pulse * 0.85), 2.0)
