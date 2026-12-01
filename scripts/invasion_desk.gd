@@ -54,11 +54,16 @@ func _build() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	outer.add_child(hint)
-	var rules := UiSkin.label("Empty lanes are allowed. Only units you have unlocked can be placed.", 15, Color("6b3a32"))
+	var rules := UiSkin.label("Empty lanes are allowed. Only a character you have beaten can be placed.", 15, Color("6b3a32"))
 	rules.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rules.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rules.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	outer.add_child(rules)
+	var ranked := UiSkin.label("Beaten characters fight at rank 20.", 15, Color("6b3a32"))
+	ranked.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ranked.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ranked.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	outer.add_child(ranked)
 	var wave_row := HBoxContainer.new()
 	wave_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	wave_row.add_theme_constant_override("separation", 8)
@@ -98,7 +103,7 @@ func _build() -> void:
 	unit_host.add_theme_constant_override("separation", 6)
 	inner.add_child(unit_host)
 	inner.add_child(_heading("Diamond order"))
-	var gem_hint := UiSkin.label("Up to 10. Only a unit in the last wave can be chosen.", 14, Color("6b3a32"))
+	var gem_hint := UiSkin.label("Up to 10. Each character in the last wave can take one diamond.", 14, Color("6b3a32"))
 	gem_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	gem_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inner.add_child(gem_hint)
@@ -215,6 +220,9 @@ func _paint_units(host: VBoxContainer, kind: String) -> void:
 			button.disabled = not Invasion.can_place(_current_wave(), wave_at, ident)
 			button.pressed.connect(_add_unit.bind(ident))
 		else:
+			var have := _gem_count(ident)
+			var room := int(Invasion.last_wave_counts(waves).get(ident, 0))
+			button.disabled = have >= room or gems.size() >= 10
 			button.pressed.connect(_add_gem.bind(ident))
 		row.add_child(button)
 		n += 1
@@ -310,8 +318,8 @@ func _add_gem(id: String) -> void:
 	if not _last_ids().has(id):
 		_say("Only a unit in the last wave can be chosen.")
 		return
-	if gems.has(id):
-		_say("That unit is already listed.")
+	if _gem_count(id) >= int(Invasion.last_wave_counts(waves).get(id, 0)):
+		_say("Each character can take only one diamond.")
 		return
 	if gems.size() >= 10:
 		_say("The list is full.")
@@ -388,14 +396,16 @@ func _gem_choices() -> Array:
 	return out
 
 
-func _prune_gems() -> void:
-	var allowed := _last_ids()
-	var kept: Array = []
+func _gem_count(id: String) -> int:
+	var count := 0
 	for raw in gems:
-		var ident := str(raw)
-		if allowed.has(ident):
-			kept.append(ident)
-	gems = kept
+		if str(raw) == id:
+			count += 1
+	return count
+
+
+func _prune_gems() -> void:
+	gems = Invasion.fit_gems(gems, waves)
 
 
 func _current_wave() -> Array:

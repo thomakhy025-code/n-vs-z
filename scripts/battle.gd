@@ -1278,8 +1278,8 @@ func summon_foe(id: String) -> void:
 
 
 func rank_factor(unit_id: String, side: int) -> float:
-	if invasion and side == 1:
-		return 1.0
+	if invasion:
+		return 1.0 + 0.05 * float(RANK_CAP - 1)
 	if unit_id != "hero" and Catalog.find_in(player_roster, unit_id).is_empty():
 		return 1.0
 	if rank_mode == "max":
@@ -1825,12 +1825,12 @@ func _spawn_invasion_wave(index: int) -> void:
 			var lane: Array = lane_v
 			var step := 0
 			for raw in lane:
-				_spawn_invasion_unit(str(raw), lane_i, float(step) * 28.0)
+				_spawn_invasion_unit(str(raw), lane_i, float(step) * 28.0, index)
 				step += 1
 		lane_i += 1
 
 
-func _spawn_invasion_unit(id: String, road: int, back: float) -> void:
+func _spawn_invasion_unit(id: String, road: int, back: float, wave_index: int) -> void:
 	if id == "":
 		return
 	var entry: Dictionary = Catalog.find_in(player_roster, id)
@@ -1839,7 +1839,8 @@ func _spawn_invasion_unit(id: String, road: int, back: float) -> void:
 	if entry.is_empty():
 		return
 	var copy: Dictionary = entry.duplicate()
-	if _consume_pending(id):
+	copy["inv_wave"] = wave_index
+	if wave_index == 4 and _consume_pending(id):
 		copy["super"] = true
 		copy["gem_aura"] = true
 	_spawn(copy, 1, road, back)
@@ -1913,6 +1914,8 @@ func _plain_invader(id: String):
 		if unit == null or not is_instance_valid(unit) or not unit.alive:
 			continue
 		if int(unit.side) != 1:
+			continue
+		if int(unit.data.get("inv_wave", -1)) != 4:
 			continue
 		if str(unit.data.get("id", "")) != id:
 			continue

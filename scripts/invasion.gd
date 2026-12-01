@@ -156,10 +156,51 @@ static func plan_ids(plan: Dictionary) -> Array:
 	return ids
 
 
+static func last_wave_counts(waves_v: Variant) -> Dictionary:
+	var bag: Dictionary = {}
+	if not (waves_v is Array):
+		return bag
+	var waves: Array = waves_v
+	if waves.size() < 5 or not (waves[4] is Array):
+		return bag
+	var wave: Array = waves[4]
+	for lane_v in wave:
+		if not (lane_v is Array):
+			continue
+		var lane: Array = lane_v
+		for raw in lane:
+			var ident := str(raw)
+			bag[ident] = int(bag.get(ident, 0)) + 1
+	return bag
+
+
+static func fit_gems(raw: Variant, waves_v: Variant) -> Array:
+	var counts := last_wave_counts(waves_v)
+	var used: Dictionary = {}
+	var out: Array = []
+	if not (raw is Array):
+		return out
+	var gems: Array = raw
+	for item in gems:
+		var ident := str(item)
+		if cost_of(ident) <= 0:
+			continue
+		var have := int(used.get(ident, 0))
+		var room := int(counts.get(ident, 0))
+		if have >= room:
+			continue
+		used[ident] = have + 1
+		out.append(ident)
+		if out.size() >= 10:
+			break
+	return out
+
+
 static func pack_plan(plan: Dictionary) -> Dictionary:
+	var gems: Array = fit_gems(plan.get("gems", []), plan.get("waves", []))
 	return {
 		"waves": pack_waves(plan.get("waves", [])),
-		"gems": _pack_gems(plan.get("gems", [])),
+		"gems": _pack_gems(gems),
 		"skills": _pack_skills(plan.get("skills", [])),
 	}
 
@@ -241,6 +282,7 @@ static func read_plan(waves_text: String, gems_text: String, skills_text: String
 	plan["gems"] = _read_gems(gems_text, allow)
 	plan["skills"] = _read_skills(skills_text)
 	if waves_text == "":
+		plan["gems"] = fit_gems(plan["gems"], plan["waves"])
 		return plan
 	var wave_bits: PackedStringArray = waves_text.split("|", true)
 	var waves: Array = plan["waves"]
@@ -250,6 +292,7 @@ static func read_plan(waves_text: String, gems_text: String, skills_text: String
 		waves[wave_i] = built
 		wave_i += 1
 	plan["waves"] = waves
+	plan["gems"] = fit_gems(plan["gems"], waves)
 	return plan
 
 
@@ -262,7 +305,7 @@ static func fallback_plan() -> Dictionary:
 			_wave("berserker", "saber,lancer", "sword"),
 			_wave("horse,horse", "heal,level", "archer,archer"),
 		],
-		"gems": ["berserker", "saber", "horse", "archer", "sword"],
+		"gems": ["horse", "horse", "heal", "level", "archer", "archer"],
 		"skills": ["up", "guard", "rally", "stop", "dispel"],
 	}
 
@@ -310,14 +353,12 @@ static func _read_wave(text: String, allow: Dictionary, room: int) -> Array:
 
 static func _read_gems(text: String, allow: Dictionary) -> Array:
 	var out: Array = []
-	var seen: Dictionary = {}
 	if text == "":
 		return out
 	for part in text.split(",", false):
 		var ident := str(part).strip_edges()
-		if ident == "" or seen.has(ident) or not allow.has(ident) or cost_of(ident) <= 0:
+		if ident == "" or not allow.has(ident) or cost_of(ident) <= 0:
 			continue
-		seen[ident] = true
 		out.append(ident)
 		if out.size() >= 10:
 			break
@@ -340,14 +381,12 @@ static func _read_skills(text: String) -> Array:
 
 static func _pack_gems(raw: Variant) -> String:
 	var ids: PackedStringArray = PackedStringArray()
-	var seen: Dictionary = {}
 	if raw is Array:
 		var gems: Array = raw
 		for item in gems:
 			var ident := str(item)
-			if seen.has(ident) or cost_of(ident) <= 0:
+			if cost_of(ident) <= 0:
 				continue
-			seen[ident] = true
 			ids.append(ident)
 			if ids.size() >= 10:
 				break
