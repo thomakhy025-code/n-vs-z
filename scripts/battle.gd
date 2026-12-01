@@ -346,9 +346,12 @@ func _build_world() -> void:
 	SkillFx.warm(self)
 	Stamp.ensure()
 	SlashVfx.warm(self)
-	var warmer: Node = SkillWarm.new()
-	warmer.name = "SkillWarm"
-	add_child(warmer)
+	if SkillWarm.settled:
+		skills_ready = true
+	else:
+		var warmer: Node = SkillWarm.new()
+		warmer.name = "SkillWarm"
+		add_child(warmer)
 	var glow = SkillFx.GlowLayer.new()
 	glow.field = self
 	glow.z_index = 500

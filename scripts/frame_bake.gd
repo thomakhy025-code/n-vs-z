@@ -94,6 +94,13 @@ static func request(host: Node, key: String, look: Dictionary, bits: int) -> Tex
 	return null
 
 
+static func has_sheet(key: String) -> bool:
+	if key == "" or not _sheets.has(key):
+		return false
+	var row: Dictionary = _sheets[key]
+	return bool(row.get("ready", false))
+
+
 static func warm_ring(host: Node) -> void:
 	if ring_armed:
 		return

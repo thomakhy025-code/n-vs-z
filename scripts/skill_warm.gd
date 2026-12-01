@@ -1,9 +1,10 @@
 extends Node
 
-# One pass after the field has already drawn, before a special can be cast.
+# One pass that compiles the special-skill shaders and loads their wavs.
+# The loading page runs it before the field exists. A fight opened without
+# that page still runs it on the field, and skills stay locked until it finishes.
 # Explosion particles, the slash crescent and sparks, the ice sheets, and the
-# enhancement blit compile their shaders on first draw. The shout and effect
-# wavs are loaded here too. A later cast only replays that work.
+# enhancement blit compile their shaders on first draw. A later cast only replays that work.
 
 const ExplosionVfx = preload("res://scripts/explosion_vfx.gd")
 const SlashVfx = preload("res://scripts/slash_vfx.gd")
@@ -11,7 +12,10 @@ const IceVfx = preload("res://scripts/ice_vfx.gd")
 const EnhanceFire = preload("res://scripts/enhance_fire.gd")
 const Stamp = preload("res://scripts/stamp_bake.gd")
 
+static var settled: bool = false
+
 var step: int = 0
+var mark: int = 0
 var drew: bool = false
 var vp: SubViewport = null
 
@@ -26,11 +30,13 @@ func _process(_delta: float) -> void:
 		return
 	if step == 2:
 		_arm()
+		mark = 1
 		return
 	if not drew:
 		if vp != null:
 			vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		drew = true
+		mark = 2
 		return
 	if not _crescent_settled() and step < 30:
 		return
@@ -96,6 +102,8 @@ func _crescent_settled() -> bool:
 
 
 func _finish() -> void:
+	mark = 3
+	settled = true
 	Sfx.stop_preload()
 	if vp != null and is_instance_valid(vp):
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -104,4 +112,6 @@ func _finish() -> void:
 	var field: Node = get_parent()
 	if field != null:
 		field.set("skills_ready", true)
+		if field.has_method("warm_finished"):
+			field.warm_finished()
 	queue_free()

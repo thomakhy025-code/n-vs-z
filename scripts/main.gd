@@ -13,6 +13,7 @@ const Early = preload("res://scripts/early_roster.gd")
 const DemoScript = preload("res://scripts/unlock_demo.gd")
 const SkillReward = preload("res://scripts/skill_reward.gd")
 const DragScroll = preload("res://scripts/drag_scroll.gd")
+const FightGateScript = preload("res://scripts/fight_gate.gd")
 
 const SAVE_PATH := "user://progress.cfg"
 
@@ -2042,6 +2043,27 @@ func _start_battle(chosen: Array, mode: String = "", level_index: int = 0) -> vo
 
 
 func _launch_battle(mode: String) -> void:
+	if mode == "" and not _harness():
+		var squads: Array = [{"ids": loadout.duplicate(), "pack": {}, "session": true}]
+		load_fight(Callable(self, "_open_battle").bind(mode), squads)
+		return
+	_open_battle(mode)
+
+
+# Show the loading page, prepare this fight, then open it.
+# squads entries are { "ids": soldier ids, "pack": worn sheets, "session": use skins already worn }.
+# Level start, rematch, the next level's fight, and 1 vs 1 all call this. A later mode can too.
+func load_fight(then: Callable, squads: Array) -> void:
+	_clear_screens()
+	_drop_battle()
+	screen = "loading"
+	var gate: Control = FightGateScript.new()
+	gate.name = "FightGate"
+	add_child(gate)
+	gate.open(squads, then)
+
+
+func _open_battle(mode: String) -> void:
 	screen = "battle"
 	_clear_screens()
 	_drop_battle()
@@ -4354,6 +4376,24 @@ func _on_begin_match(left: Array, right: Array, skins: Dictionary) -> void:
 
 
 func _launch_duel() -> void:
+	if _harness():
+		_open_duel()
+		return
+	var squads: Array = [
+		{"ids": duel_left.duplicate(), "pack": _duel_pack("left"), "session": false},
+		{"ids": duel_right.duplicate(), "pack": _duel_pack("right"), "session": false},
+	]
+	load_fight(Callable(self, "_open_duel"), squads)
+
+
+func _duel_pack(which: String) -> Dictionary:
+	var raw: Variant = duel_skins.get(which, {})
+	if raw is Dictionary:
+		return raw
+	return {}
+
+
+func _open_duel() -> void:
 	var side := 0 if Net.role != "guest" else 1
 	var local_ids: Array = duel_left if side == 0 else duel_right
 	var other: Array = duel_right if side == 0 else duel_left
