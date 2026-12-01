@@ -4562,18 +4562,36 @@ func _show_invasion() -> void:
 
 func _show_invasion_attack() -> void:
 	screen = "invasion_attack"
-	var box := _open_page("Invasion")
-	var ids: Array = _invasion_roster()
+	_clear_screens()
+	var box := _mount_card(36, 36, 22, 14)
+	var head := HBoxContainer.new()
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_theme_constant_override("separation", 12)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(head)
 	var desk := InvasionDesk.new()
+	var back := _menu_button("Back", Color("f3e6c8"), _show_invasion, 280, 18)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	head.add_child(back)
+	var title := UiSkin.label("Invasion", 32, Color("f2c14e"))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.add_theme_constant_override("outline_size", 8)
+	title.add_theme_color_override("font_outline_color", Color("7a4a16"))
+	head.add_child(title)
+	var save := _menu_button("Save the plan", Color("f6c445"), desk.request_save, 280, 18)
+	save.custom_minimum_size = Vector2(280, 58)
+	save.size_flags_horizontal = Control.SIZE_SHRINK_END
+	head.add_child(save)
+	var ids: Array = _invasion_roster()
 	desk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	desk.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	desk.custom_minimum_size = Vector2(0, 280)
 	box.add_child(desk)
 	desk.saved.connect(_on_invasion_saved)
 	desk.open(ids, Invasion.read_plan(invasion_waves, invasion_gems, invasion_skills, ids))
-	var back := _menu_button("Back", Color("f3e6c8"), _show_invasion, 220, 18)
-	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(back)
 
 
 func _show_invasion_defend() -> void:

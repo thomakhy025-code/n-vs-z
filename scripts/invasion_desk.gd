@@ -143,10 +143,10 @@ func _build() -> void:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	outer.add_child(note)
-	var save_btn := _button("Save the plan", Color("f6c445"), 280.0)
-	save_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	save_btn.pressed.connect(_save_plan)
-	outer.add_child(save_btn)
+
+
+func request_save() -> void:
+	_save_plan()
 
 
 func _rebuild() -> void:
@@ -463,7 +463,6 @@ func _remove_skill(index: int) -> void:
 
 
 func _save_plan() -> void:
-	Sfx.play("click", 1.0, -6.0)
 	var plan := {"waves": waves, "gems": gems, "skills": skills}
 	if not Invasion.within_budget(plan):
 		_say("This wave is over the budget.")
