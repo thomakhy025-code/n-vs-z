@@ -9,6 +9,7 @@ const SkillFx = preload("res://scripts/skill_fx.gd")
 const ExplosionVfx = preload("res://scripts/explosion_vfx.gd")
 const SlashVfx = preload("res://scripts/slash_vfx.gd")
 const IceVfx = preload("res://scripts/ice_vfx.gd")
+const SkillWarm = preload("res://scripts/skill_warm.gd")
 const SceneryScript = preload("res://scripts/scenery.gd")
 const GateScript = preload("res://scripts/gate.gd")
 const UnitScript = preload("res://scripts/battle_unit.gd")
@@ -345,6 +346,9 @@ func _build_world() -> void:
 	SkillFx.warm(self)
 	Stamp.ensure()
 	SlashVfx.warm(self)
+	var warmer: Node = SkillWarm.new()
+	warmer.name = "SkillWarm"
+	add_child(warmer)
 	var glow = SkillFx.GlowLayer.new()
 	glow.field = self
 	glow.z_index = 500

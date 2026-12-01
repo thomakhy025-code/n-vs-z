@@ -29,6 +29,15 @@ static func ensure() -> void:
 	_bank()
 
 
+static func hidden_draw(parent: Node) -> void:
+	if parent == null:
+		return
+	_bank()
+	var blot: Node2D = WarmBlit.new()
+	blot.position = Vector2(8.0, 8.0)
+	parent.add_child(blot)
+
+
 static func frame_rect(row: int, frame: int) -> Rect2:
 	var slot: int = clampi(frame, 0, FRAMES - 1)
 	var line: int = 0
@@ -355,3 +364,20 @@ static func _noise(px: float, py: float) -> float:
 static func _hash21(px: float, py: float) -> float:
 	var s: float = sin(px * 127.1 + py * 311.7) * 43758.5453
 	return s - floor(s)
+
+
+class WarmBlit extends Node2D:
+	func _ready() -> void:
+		var fire = load("res://scripts/enhance_fire.gd")
+		material = fire.add_mat
+		visible = true
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+
+	func _draw() -> void:
+		var fire = load("res://scripts/enhance_fire.gd")
+		var tex: Texture2D = fire.flame_tex
+		if tex == null:
+			return
+		var src: Rect2 = fire.frame_rect(0, 0)
+		draw_texture_rect_region(tex, Rect2(0.0, 0.0, 32.0, 48.0), src, Color.WHITE, false, true)
+		draw_texture_rect_region(tex, Rect2(36.0, 16.0, 16.0, 16.0), fire.spark_rect(), Color.WHITE, false, true)

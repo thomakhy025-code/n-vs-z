@@ -8,6 +8,7 @@ var _voice: AudioStreamPlayer
 var _shout: AudioStreamPlayer
 var _mood: String = ""
 var _voice_len: float = 0.0
+var _warm_players: Array[AudioStreamPlayer] = []
 const SHOUT_DB := 12.0
 
 
@@ -181,6 +182,43 @@ func play(id: String, pitch: float = 1.0, db: float = -2.0) -> void:
 	player.pitch_scale = pitch
 	player.volume_db = db
 	player.play()
+
+
+func preload_ids(ids: PackedStringArray) -> void:
+	stop_preload()
+	var i: int = 0
+	while i < ids.size():
+		var id: String = str(ids[i])
+		var fresh: bool = not _bank.has(id)
+		var stream: AudioStream = _stream(id)
+		i += 1
+		if stream == null:
+			continue
+		if stream is AudioStreamWAV:
+			var wave: AudioStreamWAV = stream as AudioStreamWAV
+			var held: int = wave.data.size()
+			if held < 0:
+				continue
+		if not fresh:
+			continue
+		var player := AudioStreamPlayer.new()
+		player.stream = stream
+		player.volume_db = -80.0
+		player.pitch_scale = 1.0
+		add_child(player)
+		player.play()
+		_warm_players.append(player)
+
+
+func stop_preload() -> void:
+	var j: int = 0
+	while j < _warm_players.size():
+		var player: AudioStreamPlayer = _warm_players[j]
+		if is_instance_valid(player):
+			player.stop()
+			player.queue_free()
+		j += 1
+	_warm_players.clear()
 
 
 func _stream(id: String) -> AudioStream:

@@ -965,6 +965,46 @@ func _hash(salt: int) -> float:
 	return float(n % 1000) / 999.0
 
 
+static func hidden_draw(parent: Node) -> void:
+	if parent == null:
+		return
+	_bank()
+	_warm_sprite(parent, frost_tex, sheet_mat, Vector2(20.0, 28.0))
+	_warm_sprite(parent, rune_tex, glint_mat, Vector2(46.0, 28.0))
+	_warm_sprite(parent, mist_tex, sheet_mat, Vector2(72.0, 28.0))
+	_warm_sprite(parent, spark_tex, glint_mat, Vector2(98.0, 28.0))
+	_warm_sprite(parent, spark_tex, shock_mat, Vector2(72.0, 64.0))
+	var shock_sprite: Sprite2D = Sprite2D.new()
+	shock_sprite.texture = Stamp.shock
+	shock_sprite.material = Stamp.glow_material()
+	shock_sprite.centered = true
+	shock_sprite.position = Vector2(28.0, 78.0)
+	shock_sprite.visible = true
+	parent.add_child(shock_sprite)
+	var pillar: Sprite2D = Sprite2D.new()
+	pillar.texture = Stamp.crystal
+	pillar.centered = true
+	pillar.position = Vector2(96.0, 84.0)
+	pillar.visible = true
+	parent.add_child(pillar)
+	var chip_sprite: Sprite2D = Sprite2D.new()
+	chip_sprite.texture = Stamp.chip
+	chip_sprite.centered = true
+	chip_sprite.position = Vector2(48.0, 96.0)
+	chip_sprite.visible = true
+	parent.add_child(chip_sprite)
+
+
+static func _warm_sprite(parent: Node, tex: Texture2D, mat: Material, at: Vector2) -> void:
+	var sprite: Sprite2D = Sprite2D.new()
+	sprite.texture = tex
+	sprite.material = mat
+	sprite.centered = true
+	sprite.position = at
+	sprite.visible = true
+	parent.add_child(sprite)
+
+
 static func _bank() -> void:
 	if banked:
 		return

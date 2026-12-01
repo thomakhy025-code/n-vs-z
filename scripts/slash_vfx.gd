@@ -506,6 +506,68 @@ func _build_sparks() -> void:
 	sparks.emitting = true
 
 
+static func hidden_draw(parent: Node) -> void:
+	if parent == null:
+		return
+	_bank()
+	var live := Sprite2D.new()
+	live.texture = blade_tex
+	live.centered = true
+	live.position = Vector2(36.0, 48.0)
+	live.scale = Vector2(4.0, 4.0)
+	live.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var live_mat := ShaderMaterial.new()
+	live_mat.shader = BLADE_SHADER
+	live_mat.set_shader_parameter("fade", 1.0)
+	live_mat.set_shader_parameter("flash", 1.4)
+	live_mat.set_shader_parameter("rush", 1.0)
+	live.material = live_mat
+	live.visible = true
+	parent.add_child(live)
+	var sheet := Sprite2D.new()
+	sheet.centered = true
+	sheet.position = Vector2(84.0, 48.0)
+	sheet.scale = Vector2(4.0, 4.0)
+	sheet.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	sheet.texture = blade_tex
+	if crescent != null:
+		sheet.texture = crescent
+	sheet.material = sheet_mat
+	sheet.visible = true
+	parent.add_child(sheet)
+	var edge := SlashEdge.new()
+	edge.fade = 1.0
+	edge.material = edge_draw
+	edge.position = Vector2(16.0, 16.0)
+	var pts := PackedVector2Array()
+	pts.append(Vector2(0.0, 28.0))
+	pts.append(Vector2(24.0, 8.0))
+	pts.append(Vector2(40.0, 36.0))
+	edge.pts = pts
+	edge.visible = true
+	parent.add_child(edge)
+	var sparks := GPUParticles2D.new()
+	var copied: ParticleProcessMaterial = spark_motion.duplicate() as ParticleProcessMaterial
+	copied.direction = Vector3(-0.3, -1.0, 0.0)
+	copied.spread = 100.0
+	sparks.process_material = copied
+	sparks.material = spark_draw
+	sparks.texture = spark_tex
+	sparks.amount = SPARK_COUNT
+	sparks.lifetime = SPARK_LIFE
+	sparks.one_shot = false
+	sparks.explosiveness = 0.0
+	sparks.randomness = 0.45
+	sparks.emitting = false
+	sparks.local_coords = false
+	sparks.visibility_rect = Rect2(-200.0, -200.0, 400.0, 400.0)
+	sparks.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	sparks.position = Vector2(64.0, 96.0)
+	parent.add_child(sparks)
+	sparks.restart()
+	sparks.emitting = true
+
+
 static func _bank() -> void:
 	if banked:
 		return

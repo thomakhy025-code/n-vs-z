@@ -45,6 +45,7 @@ static var ember_tex: Texture2D
 static var live: Array = []
 
 var age: float = 0.0
+var warm_hold: bool = false
 var core: GPUParticles2D
 var body: GPUParticles2D
 var smoke: GPUParticles2D
@@ -102,6 +103,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if warm_hold:
+		_ignite_all()
+		return
 	age += delta
 	if age > 3.15:
 		queue_free()
@@ -153,6 +157,19 @@ func _emitter(motion: ParticleProcessMaterial, draw: ShaderMaterial, tex: Textur
 	p.visibility_rect = Rect2(-900, -900, 1800, 1800)
 	p.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	return p
+
+
+static func hidden_rig(parent: Node) -> void:
+	if parent == null:
+		return
+	_bank()
+	var script: GDScript = load("res://scripts/explosion_vfx.gd")
+	var rig: Node = script.new() as Node
+	if rig == null:
+		return
+	rig.set("warm_hold", true)
+	rig.set("position", Vector2(64.0, 64.0))
+	parent.add_child(rig)
 
 
 static func _bank() -> void:
