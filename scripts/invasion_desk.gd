@@ -65,7 +65,7 @@ func _build() -> void:
 	outer.add_child(wave_row)
 	var wave_i := 0
 	while wave_i < 5:
-		var wave_btn := _button("Wave %d" % (wave_i + 1), Color("e6c36a"), 140.0)
+		var wave_btn := _button("Wave %d" % (wave_i + 1), Color("f6c445"), 140.0)
 		wave_btn.pressed.connect(_pick_wave.bind(wave_i))
 		wave_row.add_child(wave_btn)
 		wave_buttons.append(wave_btn)
@@ -116,7 +116,7 @@ func _build() -> void:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	outer.add_child(note)
-	var save_btn := _button("Save the plan", Color("c44536"), 280.0)
+	var save_btn := _button("Save the plan", Color("f6c445"), 280.0)
 	save_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	save_btn.pressed.connect(_save_plan)
 	outer.add_child(save_btn)
@@ -170,7 +170,7 @@ func _paint_lanes() -> void:
 		column.add_theme_constant_override("separation", 4)
 		lane_host.add_child(column)
 		var on := lane_i == lane_at
-		var header := _button(Invasion.lane_name(lane_i), Color("c44536") if on else Color("f3e6c8"), 180.0)
+		var header := _button(Invasion.lane_name(lane_i), Color("f6c445") if on else Color("a9b8c9"), 180.0)
 		header.pressed.connect(_pick_lane.bind(lane_i))
 		column.add_child(header)
 		var lane: Array = []
@@ -200,7 +200,7 @@ func _paint_units(host: VBoxContainer, kind: String) -> void:
 			host.add_child(row)
 		var ident := str(raw)
 		var caption := "%s %d" % [Tr.t(Invasion.short_of(ident)), Invasion.cost_of(ident)]
-		var button := _button(caption, Color("e6c36a"), 150.0)
+		var button := _button(caption, Color("f6c445"), 150.0)
 		if kind == "place":
 			button.disabled = not Invasion.can_place(_current_wave(), wave_at, ident)
 			button.pressed.connect(_add_unit.bind(ident))
@@ -241,7 +241,7 @@ func _paint_skill_add(host: VBoxContainer) -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.add_child(row)
 	for ident in Invasion.SKILL_IDS:
-		var button := _button(Invasion.skill_name(str(ident)), Color("7ec8b3"), 170.0)
+		var button := _button(Invasion.skill_name(str(ident)), Color("f6c445"), 170.0)
 		button.pressed.connect(_add_skill.bind(str(ident)))
 		row.add_child(button)
 

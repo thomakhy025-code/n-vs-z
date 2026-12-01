@@ -543,91 +543,98 @@ func _show_menu() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
-	root.add_child(SceneryScript.new())
-	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.03, 0.08, 0.22)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(dim)
-	var yard := HomeYard.new()
+	var yard := SceneryScript.Meadow.new()
 	yard.diamonds = diamonds
 	root.add_child(yard)
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.offset_left = 70
-	panel.offset_right = 560
-	panel.offset_top = -348
-	panel.offset_bottom = 360
-	panel.add_theme_stylebox_override("panel", UiSkin.panel(Color("1a1614"), Color("e6c36a"), 22, 4))
-	root.add_child(panel)
+	var shell := PanelContainer.new()
+	shell.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	shell.offset_left = -508.0
+	shell.offset_top = 14.0
+	shell.offset_right = -14.0
+	shell.offset_bottom = 706.0
+	shell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shell.add_theme_stylebox_override("panel", UiSkin.wood_frame())
+	root.add_child(shell)
+	var sheet := PanelContainer.new()
+	sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sheet.add_theme_stylebox_override("panel", UiSkin.parchment())
+	shell.add_child(sheet)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	panel.add_child(box)
-	var title := UiSkin.label("Home", 32, Color("f3e6c8"))
+	box.add_theme_constant_override("separation", 3)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sheet.add_child(box)
+	var title := UiSkin.label("Home", 32, Color("6b3a1e"))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	box.add_child(title)
 	box.add_child(_lang_row())
-	var night := UiSkin.label("The clan gate, after dark.", 16, Color("e7c07a"))
+	var night := UiSkin.label("The clan gate, after dark.", 15, Color("8a5a2a"))
 	night.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	night.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	night.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	box.add_child(night)
-	var purse := UiSkin.label("◆  %d" % diamonds, 34, Color("f4e2b0"))
+	var purse := UiSkin.label("◆  %d" % diamonds, 30, Color("1c140e"))
 	purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	purse.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	box.add_child(purse)
-	var diamonds_name := UiSkin.label("diamonds", 14, Color("c4a574"))
+	var diamonds_name := UiSkin.label("diamonds", 13, Color("8a5a2a"))
 	diamonds_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	diamonds_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	diamonds_name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	box.add_child(diamonds_name)
-	var coin_purse := UiSkin.label("Coins  %d" % coins, 16, Color("e7c07a"))
+	var coin_purse := UiSkin.label("Coins  %d" % coins, 15, Color("8a5a2a"))
 	coin_purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	coin_purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coin_purse.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	box.add_child(coin_purse)
 	if _wants_account_row():
-		var account := UiSkin.label(_account_line(), 15, Color("c4a574"))
+		var account := UiSkin.label(_account_line(), 14, Color("6b3a1e"))
 		account.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		account.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		account.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		account.custom_minimum_size = Vector2(420, 0)
+		account.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		account.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		box.add_child(account)
 		if Cloud.signed_in and game_name.length() >= 2:
-			box.add_child(_home_pair(
-				"Profile", Color("f3e6c8"), _show_own_profile,
-				"Sign out", Color("8d6a45"), _on_account_button
-			))
-		else:
-			var account_text := "Sign out" if Cloud.signed_in else "Sign in with Google"
-			var account_color := Color("8d6a45") if Cloud.signed_in else Color("fff8ea")
-			box.add_child(_menu_button(account_text, account_color, _on_account_button, 420, 18))
+			box.add_child(_home_button("Profile", Color("f3e6c8"), _show_own_profile))
 	var nxt := _next_index()
 	if nxt >= 1:
 		var road: Dictionary = Levels.level(nxt)
-		box.add_child(_menu_button("Next level · %s" % str(road["name"]), Color("c44536"), next_level, 420))
+		box.add_child(_home_button("Next level · %s" % str(road["name"]), Color("c44536"), next_level))
 	else:
-		box.add_child(_menu_button("Play", Color("c44536"), _show_levels, 420))
-	box.add_child(_duel_button())
-	box.add_child(_home_pair(
-		"Choose a level", Color("e6c36a"), _show_levels,
-		"How to play", Color("f3e6c8"), _show_how
-	))
-	box.add_child(_home_pair(
-		"Shop", Color("7ec8b3"), _show_shop,
+		box.add_child(_home_button("Play", Color("c44536"), _show_levels))
+	box.add_child(_fight_group())
+	box.add_child(_home_button("Choose a level", Color("e6c36a"), _show_levels))
+	box.add_child(_home_button("Shop", Color("7ec8b3"), _show_shop))
+	box.add_child(_grouped_pair(
+		"Upgrade", Color("e6c36a"), _show_upgrade,
 		"Skin", Color("1e3f8f"), _show_skin
 	))
-	box.add_child(_menu_button("Upgrade", Color("e6c36a"), _show_upgrade, 420))
 	if _wants_account_row():
-		box.add_child(_home_pair(
-			"Code", Color("c4a574"), _show_code,
-			"Ranking", Color("e7c07a"), _show_rank
-		))
-	else:
-		box.add_child(_menu_button("Code", Color("c4a574"), _show_code, 420, 18))
-	box.add_child(_screen_quit_row())
-	var invade := _menu_button("Invasion", Color("8d3a4a"), _show_invasion, 280, 22)
-	invade.position = Vector2(36, 628)
-	invade.size = Vector2(280, 64)
-	root.add_child(invade)
+		box.add_child(_home_button("Ranking", Color("e7c07a"), _show_rank))
+	box.add_child(_fullscreen_button())
+	var gear := GearButton.new()
+	gear.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	gear.offset_left = -62.0
+	gear.offset_top = 8.0
+	gear.offset_right = -12.0
+	gear.offset_bottom = 58.0
+	gear.z_index = 50
+	root.add_child(gear)
+	var settings := _settings_card()
+	settings.visible = false
+	settings.z_index = 49
+	settings.set_meta("home_settings", true)
+	root.add_child(settings)
+	gear.pressed.connect(func() -> void:
+		settings.visible = not settings.visible
+		Sfx.play("click", 1.0, -6.0)
+	)
 	_begin_duel_gift(root)
 
 
@@ -637,15 +644,17 @@ func _lang_row() -> HBoxContainer:
 	row.add_theme_constant_override("separation", 8)
 	row.add_child(_lang_button("English", "en"))
 	row.add_child(_lang_button("繁體中文", "zh"))
-	row.add_child(_lang_button("简体中文", "zh_cn"))
+	row.add_child(_lang_button("簡體中文", "zh_cn"))
 	return row
 
 
 func _lang_button(label: String, code: String) -> Button:
 	var on := Tr.lang == code
-	var button := _menu_button(label, Color("e6c36a") if on else Color("f3e6c8"), func() -> void: _choose_lang(code), 136, 16)
-	button.custom_minimum_size = Vector2(136, 40)
+	var button := _menu_button(label, Color("e8c27a") if on else Color("f6e6c4"), func() -> void: _choose_lang(code), 0, 14)
+	button.custom_minimum_size = Vector2(0, 34)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	button.clip_text = true
 	return button
 
 
@@ -667,17 +676,104 @@ func _apply_lang_font() -> void:
 	remove_theme_font_override("font")
 
 
-func _home_pair(left_text: String, left_color: Color, left_call: Callable, right_text: String, right_color: Color, right_call: Callable) -> HBoxContainer:
+func _home_button(text: String, color: Color, action: Callable) -> Button:
+	var button := _menu_button(text, color, action, 0, 16)
+	button.custom_minimum_size = Vector2(0, 40)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return button
+
+
+func _grouped_pair(left_text: String, left_color: Color, left_call: Callable, right_text: String, right_color: Color, right_call: Callable) -> PanelContainer:
+	var tray := PanelContainer.new()
+	tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tray.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tray.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tray.add_theme_stylebox_override("panel", UiSkin.tray())
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 12)
-	var left := _menu_button(left_text, left_color, left_call, 204, 18)
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var right := _menu_button(right_text, right_color, right_call, 204, 18)
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(left)
-	row.add_child(right)
-	return row
+	row.add_theme_constant_override("separation", 8)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_home_button(left_text, left_color, left_call))
+	row.add_child(_home_button(right_text, right_color, right_call))
+	tray.add_child(row)
+	return tray
+
+
+func _fight_group() -> PanelContainer:
+	var tray := PanelContainer.new()
+	tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tray.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tray.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tray.add_theme_stylebox_override("panel", UiSkin.tray())
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_home_button("Invasion", Color("8d3a4a"), _show_invasion))
+	var duel := _duel_button()
+	duel.custom_minimum_size = Vector2(0, 40)
+	duel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	duel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	duel.add_theme_font_size_override("font_size", 16)
+	row.add_child(duel)
+	tray.add_child(row)
+	return tray
+
+
+func _fullscreen_button() -> Button:
+	var full := Button.new()
+	full.text = Tr.t("Full screen")
+	full.set_meta("en", "Full screen")
+	full.disabled = false
+	full.mouse_filter = Control.MOUSE_FILTER_STOP
+	full.custom_minimum_size = Vector2(0, 40)
+	full.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	full.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	UiSkin.apply(full, Color("f3e6c8"), 16, Color("1c140e"))
+	full.pressed.connect(_toggle_fullscreen)
+	return full
+
+
+func _settings_card() -> PanelContainer:
+	var shell := PanelContainer.new()
+	shell.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	shell.offset_left = -468.0
+	shell.offset_top = 64.0
+	shell.offset_right = -12.0
+	shell.offset_bottom = 248.0
+	shell.mouse_filter = Control.MOUSE_FILTER_STOP
+	shell.add_theme_stylebox_override("panel", UiSkin.wood_frame())
+	var sheet := PanelContainer.new()
+	sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sheet.add_theme_stylebox_override("panel", UiSkin.parchment())
+	shell.add_child(sheet)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sheet.add_child(box)
+	if _wants_account_row():
+		var account_text := "Sign out" if Cloud.signed_in else "Sign in with Google"
+		var account_color := Color("8d6a45") if Cloud.signed_in else Color("fff8ea")
+		box.add_child(_grouped_pair(
+			account_text, account_color, _on_account_button,
+			"Quit", Color("6b3a32"), func() -> void: get_tree().quit()
+		))
+	else:
+		box.add_child(_home_button("Quit", Color("6b3a32"), func() -> void: get_tree().quit()))
+	box.add_child(_grouped_pair(
+		"Code", Color("c4a574"), _show_code,
+		"How to play", Color("f3e6c8"), _show_how
+	))
+	return shell
+
+
+func _open_home_settings() -> void:
+	var panel := _control_meta(self, "home_settings")
+	if panel != null:
+		panel.visible = true
 
 
 func _vscroll() -> ScrollContainer:
@@ -817,7 +913,7 @@ func _show_code() -> void:
 		box.add_child(gap)
 		box.add_child(note)
 		code_note = note
-		var redeem_touch := _menu_button("Redeem", Color("c44536"), func() -> void: _apply_typed_code(_web_code_text(), note), 220, 18)
+		var redeem_touch := _menu_button("Redeem", Color("f6c445"), func() -> void: _apply_typed_code(_web_code_text(), note), 220, 18)
 		redeem_touch.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		box.add_child(redeem_touch)
 		var again := _menu_button("Type", Color("e6c36a"), _open_web_code, 220, 18)
@@ -842,7 +938,7 @@ func _show_code() -> void:
 	field.text_changed.connect(_keep_code_text.bind(field))
 	box.add_child(field)
 	box.add_child(note)
-	var redeem := _menu_button("Redeem", Color("c44536"), func() -> void: _redeem_code(field, note), 220, 18)
+	var redeem := _menu_button("Redeem", Color("f6c445"), func() -> void: _redeem_code(field, note), 220, 18)
 	redeem.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(redeem)
 	field.text_submitted.connect(func(_text: String) -> void: _redeem_code(field, note))
@@ -1023,8 +1119,7 @@ func _shop_sheet(id: String) -> HBoxContainer:
 	var stage := SkinPreview.new()
 	stage.kind = id
 	stage.sheet = true
-	stage.custom_minimum_size = Vector2(180, 150)
-	row.add_child(stage)
+	row.add_child(_preview_well(stage, 168, 140))
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.add_theme_constant_override("separation", 6)
@@ -1038,12 +1133,14 @@ func _shop_sheet(id: String) -> HBoxContainer:
 	text.add_child(blurb)
 	var owned := bool(sheet_owned.get(id, false))
 	var caption := "Owned"
-	var color := Color("e6c36a")
+	var color := Color("a9b8c9")
 	if not owned:
 		caption = "Unlock for %d diamonds" % SKIN_COST
-		color = Color("1e3f8f")
+		color = Color("f6c445")
 	var buy := _menu_button(caption, color, _buy_sheet.bind(id), 220, 16)
 	buy.disabled = owned or diamonds < SKIN_COST
+	if buy.disabled:
+		_solid_disabled(buy, Color("a9b8c9"), Color("3e4a57"))
 	text.add_child(buy)
 	return row
 
@@ -1065,8 +1162,7 @@ func _shop_school(id: String) -> HBoxContainer:
 	stage.kind = id
 	stage.sheet = false
 	stage.dress = "school"
-	stage.custom_minimum_size = Vector2(180, 150)
-	row.add_child(stage)
+	row.add_child(_preview_well(stage, 168, 140))
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.add_theme_constant_override("separation", 6)
@@ -1081,12 +1177,14 @@ func _shop_school(id: String) -> HBoxContainer:
 	text.add_child(blurb)
 	var owned := bool(sheet_owned.get(_school_key(id), false))
 	var caption := "Owned"
-	var color := Color("e6c36a")
+	var color := Color("a9b8c9")
 	if not owned:
 		caption = "Unlock for %d diamonds" % SKIN_COST
-		color = Color("1e3f8f")
+		color = Color("f6c445")
 	var buy := _menu_button(caption, color, _buy_sheet.bind(_school_key(id)), 220, 16)
 	buy.disabled = owned or diamonds < SKIN_COST
+	if buy.disabled:
+		_solid_disabled(buy, Color("a9b8c9"), Color("3e4a57"))
 	text.add_child(buy)
 	return row
 
@@ -1099,8 +1197,7 @@ func _shop_night(id: String) -> HBoxContainer:
 	stage.kind = id
 	stage.sheet = false
 	stage.dress = "night"
-	stage.custom_minimum_size = Vector2(180, 150)
-	row.add_child(stage)
+	row.add_child(_preview_well(stage, 168, 140))
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.add_theme_constant_override("separation", 6)
@@ -1116,12 +1213,14 @@ func _shop_night(id: String) -> HBoxContainer:
 	var night_key := _night_key(id)
 	var owned := night_key != "" and bool(sheet_owned.get(night_key, false))
 	var caption := "Owned"
-	var color := Color("e6c36a")
+	var color := Color("a9b8c9")
 	if not owned:
 		caption = "Unlock for %d diamonds" % SKIN_COST
-		color = Color("1e3f8f")
+		color = Color("f6c445")
 	var buy := _menu_button(caption, color, _buy_sheet.bind(night_key), 220, 16)
 	buy.disabled = owned or diamonds < SKIN_COST
+	if buy.disabled:
+		_solid_disabled(buy, Color("a9b8c9"), Color("3e4a57"))
 	text.add_child(buy)
 	return row
 
@@ -1170,14 +1269,13 @@ func _skin_block(id: String) -> VBoxContainer:
 func _wear_column(id: String, sheet: bool, navy: bool, dress: String = "") -> VBoxContainer:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
-	column.custom_minimum_size = Vector2(210, 0)
+	column.custom_minimum_size = Vector2(176, 0)
 	var stage := SkinPreview.new()
 	stage.kind = id
 	stage.sheet = sheet and dress == ""
 	stage.navy = navy
 	stage.dress = dress
-	stage.custom_minimum_size = Vector2(210, 150)
-	column.add_child(stage)
+	column.add_child(_preview_well(stage, 176, 148))
 	var heading := "Nothing"
 	if dress == "night":
 		heading = "Night coat"
@@ -1204,16 +1302,20 @@ func _wear_column(id: String, sheet: bool, navy: bool, dress: String = "") -> VB
 	else:
 		wearing = not bool(sheet_worn.get(id, false)) and not bool(sheet_worn.get(_school_key(id), false)) and not bool(sheet_worn.get(night_key, false))
 	var caption := "Wearing this"
-	var color := Color("e6c36a")
+	var color := Color("f6c445")
 	if not owned:
 		caption = "In the shop"
-		color = Color("1e3f8f")
+		color = Color("a9b8c9")
 		wearing = false
 	elif not wearing:
 		caption = "Wear this"
-		color = Color("1e3f8f") if sheet or dress == "school" or dress == "night" else Color("1a1216")
-	var button := _menu_button(caption, color, _wear_choice.bind(id, sheet, navy, dress), 200, 16)
+		color = Color("f6c445")
+	var button := _menu_button(caption, color, _wear_choice.bind(id, sheet, navy, dress), 168, 15)
 	button.disabled = wearing or not owned
+	if not owned:
+		_solid_disabled(button, Color("a9b8c9"), Color("3e4a57"))
+	elif wearing:
+		_solid_disabled(button, Color("f6c445"), Color("5c3b12"))
 	column.add_child(button)
 	return column
 
@@ -1378,8 +1480,10 @@ func _show_levels() -> void:
 			text += "\n" + str(rules["blurb"])
 		else:
 			text += "\nLocked"
-		var button := _menu_button(text, Color("c44536") if open else Color("d9d0c3"), _pick_level.bind(index))
+		var button := _menu_button(text, Color("f6c445") if open else Color("a9b8c9"), _pick_level.bind(index))
 		button.disabled = not open
+		if not open:
+			_solid_disabled(button, Color("a9b8c9"), Color("3e4a57"))
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.clip_text = false
 		button.custom_minimum_size = Vector2(0, 124)
@@ -1440,7 +1544,7 @@ func _show_foes() -> void:
 			var result := UiSkin.label(auto_line, 18, Color("6b3a32"))
 			result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			box.add_child(result)
-		var finish := _menu_button("Automatic finish", Color("1e3f8f"), _auto_finish, 280, 18)
+		var finish := _menu_button("Automatic finish", Color("f6c445"), _auto_finish, 280, 18)
 		finish.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		box.add_child(finish)
 	var actions := HBoxContainer.new()
@@ -1450,10 +1554,10 @@ func _show_foes() -> void:
 	var back := _menu_button("Back", Color("e6c36a"), _show_levels)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	actions.add_child(back)
-	var choose := _menu_button("Choose fighters", Color("1c140e"), _show_select, 220, 18)
+	var choose := _menu_button("Choose fighters", Color("f6c445"), _show_select, 220, 18)
 	actions.add_child(choose)
 	if _squad_ok():
-		actions.add_child(_menu_button("Start battle", Color("c44536"), _begin_from_select, 220, 18))
+		actions.add_child(_menu_button("Start battle", Color("f6c445"), _begin_from_select, 220, 18))
 
 
 func _foe_row(id: String, kind: String) -> HBoxContainer:
@@ -1468,7 +1572,7 @@ func _foe_row(id: String, kind: String) -> HBoxContainer:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 2)
 	row.add_child(column)
-	var name_button := _menu_button(str(entry.get("name", id)), Color("1c140e"), _show_foe_detail.bind(id, kind), 360, 20)
+	var name_button := _menu_button(str(entry.get("name", id)), Color("fff6e4"), _show_foe_detail.bind(id, kind), 360, 20)
 	name_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_child(name_button)
 	var facts := UiSkin.label("Blood %d · Damage %d" % [int(entry.get("hp", 0)), int(entry.get("damage", 0))], 15, Color("2c2118"))
@@ -1674,44 +1778,48 @@ func _foe_skill(entry: Dictionary, kind: String) -> String:
 			return "Strikes one fighter on its own road."
 
 
-func _open_page(heading: String, as_written: bool = false) -> VBoxContainer:
-	_clear_screens()
+func _mount_card(left: int, right: int, top: int, bottom: int) -> VBoxContainer:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(root)
-	root.add_child(SceneryScript.new())
-	var dim := ColorRect.new()
-	dim.color = Color(0.04, 0.05, 0.09, 0.45)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(dim)
+	var festive := SceneryScript.Festive.new()
+	festive.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(festive)
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_theme_constant_override("margin_left", 48)
-	margin.add_theme_constant_override("margin_right", 48)
-	margin.add_theme_constant_override("margin_top", 24)
-	margin.add_theme_constant_override("margin_bottom", 20)
+	margin.add_theme_constant_override("margin_left", left)
+	margin.add_theme_constant_override("margin_right", right)
+	margin.add_theme_constant_override("margin_top", top)
+	margin.add_theme_constant_override("margin_bottom", bottom)
 	root.add_child(margin)
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel.clip_contents = true
-	panel.add_theme_stylebox_override("panel", UiSkin.panel(Color("f3e6c8"), Color("e6c36a"), 18, 4))
+	panel.add_theme_stylebox_override("panel", UiSkin.card())
 	margin.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 8)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel.add_child(box)
+	return box
+
+
+func _open_page(heading: String, as_written: bool = false) -> VBoxContainer:
+	_clear_screens()
+	var box := _mount_card(36, 36, 22, 14)
 	var shown := heading
 	if not as_written:
 		shown = Tr.t(heading)
-	var title := UiSkin.label("", 32, Color("1c140e"))
+	var title := UiSkin.label("", 32, Color("f2c14e"))
 	title.text = shown
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.add_theme_constant_override("outline_size", 8)
+	title.add_theme_color_override("font_outline_color", Color("7a4a16"))
 	box.add_child(title)
 	return box
 
@@ -1730,56 +1838,38 @@ func _show_select() -> void:
 	duel_sent = false
 	_clear_screens()
 	card_panels.clear()
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(root)
-	root.add_child(SceneryScript.new())
-	var dim := ColorRect.new()
-	dim.color = Color(0.04, 0.05, 0.09, 0.42)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(dim)
-	var scroll := _vscroll()
-	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(scroll)
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 28)
-	margin.add_theme_constant_override("margin_right", 28)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_bottom", 12)
-	scroll.add_child(margin)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	margin.add_child(box)
+	var box := _mount_card(24, 24, 14, 12)
 	var rules: Dictionary = Levels.level(chosen_level)
 	var heading := "1 vs 1" if picking_duel else "Level %d · %s" % [int(rules["index"]), str(rules["name"])]
-	var title := UiSkin.label(heading, 32, Color("f3e6c8"))
+	var title := UiSkin.label(heading, 32, Color("f2c14e"))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_constant_override("outline_size", 6)
+	title.add_theme_color_override("font_outline_color", Color("7a4a16"))
 	box.add_child(title)
-	var choose := UiSkin.label("Choose 6" if _squad_need() == 6 else "Call who you have learned", 18, Color("f3e6c8"))
+	var choose := UiSkin.label("Choose 6" if _squad_need() == 6 else "Call who you have learned", 18, Color("3a2a22"))
 	choose.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(choose)
 	var tip_line := _duel_terms_line() if picking_duel else "The sword holds the road. A lesson adds the soldier you just survived."
-	var tip := UiSkin.label(tip_line, 15, Color("f3e6c8"))
+	var tip := UiSkin.label(tip_line, 15, Color("6b3a32"))
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD
 	box.add_child(tip)
+	var scroll := _vscroll()
+	box.add_child(scroll)
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
 	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(grid)
+	scroll.add_child(grid)
 	_prepare_loadout()
 	for entry in _shown_roster():
 		grid.add_child(_make_card(entry))
-	count_label = UiSkin.label("", 16, Color("f3e6c8"))
+	count_label = UiSkin.label("", 16, Color("3a2a22"))
 	count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	count_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	box.add_child(count_label)
-	detail_label = UiSkin.label("Tap a soldier to read what they do.", 15, Color("f7f1df"))
+	detail_label = UiSkin.label("Tap a soldier to read what they do.", 15, Color("6b3a32"))
 	detail_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	box.add_child(detail_label)
@@ -1787,8 +1877,8 @@ func _show_select() -> void:
 	fav_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	fav_row.add_theme_constant_override("separation", 12)
 	box.add_child(fav_row)
-	fav_row.add_child(_menu_button("Set favourites", Color("e6c36a"), _set_favourites, 220, 18))
-	fav_row.add_child(_menu_button("Favourites", Color("e6c36a"), _apply_favourites, 220, 18))
+	fav_row.add_child(_menu_button("Set favourites", Color("f6c445"), _set_favourites, 220, 18))
+	fav_row.add_child(_menu_button("Favourites", Color("f6c445"), _apply_favourites, 220, 18))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
@@ -1797,7 +1887,7 @@ func _show_select() -> void:
 	if picking_duel:
 		row.add_child(_menu_button("Leave", Color("6b3a32"), show_title, 180, 18))
 	var start_text := "Ready" if picking_duel else "Start battle"
-	start_button = _menu_button(start_text, Color("c44536"), _begin_from_select)
+	start_button = _menu_button(start_text, Color("f6c445"), _begin_from_select)
 	row.add_child(start_button)
 	_refresh_cards()
 
@@ -1909,6 +1999,10 @@ func _refresh_cards() -> void:
 			detail_label.text = Tr.t(str(entry["detail"]))
 	if start_button != null:
 		start_button.disabled = not _squad_ok()
+		if start_button.disabled:
+			_solid_disabled(start_button, Color("a9b8c9"), Color("3e4a57"))
+		else:
+			UiSkin.apply(start_button, Color("f6c445"), 22, Color("5c3b12"))
 	if picking_duel and duel_sent and count_label != null:
 		count_label.text = Tr.t("Waiting for the other ninja.")
 
@@ -2704,7 +2798,7 @@ func _show_skill_pick() -> void:
 		if upgrades.has(id):
 			next_rank = mini(20, _rank_of(id) + 1)
 		var label := "%s\nrank %d" % [BattleScript.skill_name(id), next_rank]
-		var button := _menu_button(label, Color("e6c36a"), _claim_skill.bind(id), 420, 18)
+		var button := _menu_button(label, Color("f6c445"), _claim_skill.bind(id), 420, 18)
 		button.set_meta("skill_id", id)
 		button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		box.add_child(button)
@@ -2836,7 +2930,7 @@ func _upgrade_row(id: String) -> HBoxContainer:
 	price.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.add_child(price)
 	row.add_child(words)
-	var button := _menu_button("Rank up", Color("c44536"), _buy_rank.bind(id), 168, 16)
+	var button := _menu_button("Rank up", Color("f6c445"), _buy_rank.bind(id), 168, 16)
 	button.name = "RankPay"
 	button.custom_minimum_size = Vector2(168, 48)
 	row.add_child(button)
@@ -2864,6 +2958,10 @@ func _paint_upgrade_row(row: HBoxContainer) -> void:
 		return
 	button.disabled = rank >= 20 or coins < cost
 	button.text = Tr.t("Full") if rank >= 20 else Tr.t("%d coins" % cost)
+	if button.disabled:
+		_solid_disabled(button, Color("a9b8c9"), Color("3e4a57"))
+	else:
+		UiSkin.apply(button, Color("f6c445"), 16, Color("5c3b12"))
 
 
 func _paint_upgrade_page() -> bool:
@@ -3597,7 +3695,7 @@ func _show_name() -> void:
 		gap.custom_minimum_size = Vector2(0, 64)
 		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(gap)
-		var web_set := _menu_button("Set name", Color("e6c36a"), func() -> void:
+		var web_set := _menu_button("Set name", Color("f6c445"), func() -> void:
 			_commit_name(_web_name_text(), note)
 		, 420, 18)
 		web_set.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -3618,7 +3716,7 @@ func _show_name() -> void:
 			_commit_name(text, note)
 		)
 		box.add_child(field)
-		var desk_set := _menu_button("Set name", Color("e6c36a"), func() -> void:
+		var desk_set := _menu_button("Set name", Color("f6c445"), func() -> void:
 			_commit_name(field.text, note)
 		, 420, 18)
 		desk_set.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -3718,7 +3816,7 @@ func _paint_rank(fetch: bool) -> void:
 			if tag != "":
 				line += "   " + Tr.t(tag)
 			line += "\n" + Tr.t(_road_name(_whole(row.get("cleared", 0), 0))) + "   " + Tr.t(_format_time(_seconds(row.get("clear_time", 0.0))))
-			var entry := _menu_button(line, Color("f3e6c8"), _open_ranked.bind(row.duplicate(true)), 420, 16)
+			var entry := _menu_button(line, Color("f6c445"), _open_ranked.bind(row.duplicate(true)), 420, 16)
 			entry.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			entry.clip_text = false
 			entry.custom_minimum_size = Vector2(0, 78)
@@ -3802,7 +3900,7 @@ func _show_profile(row: Dictionary, from_rank: bool) -> void:
 		missing.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		portraits.add_child(missing)
 	if own:
-		var change := _menu_button("Change favourite", Color("e6c36a"), _show_picker, 420, 18)
+		var change := _menu_button("Change favourite", Color("f6c445"), _show_picker, 420, 18)
 		change.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		box.add_child(change)
 	var back := _menu_button("Back", Color("f3e6c8"), _back_profile)
@@ -3835,7 +3933,7 @@ func _show_picker() -> void:
 		var id := str(unit.get("id", ""))
 		if not _roster_known(id):
 			continue
-		list.add_child(_menu_button(str(unit.get("short", id)), Color("e6c36a"), _pick_favorite.bind(id), 420, 18))
+		list.add_child(_menu_button(str(unit.get("short", id)), Color("f6c445"), _pick_favorite.bind(id), 420, 18))
 	var back := _menu_button("Back", Color("f3e6c8"), _back_from_picker)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(back)
@@ -3875,10 +3973,10 @@ func _add_portrait(parent: Node, kind: String, sheet: bool, navy: bool, caption:
 	pic.sheet = sheet
 	pic.navy = navy
 	pic.dress = dress
-	pic.custom_minimum_size = Vector2(180, 280)
-	pic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(pic)
+	var well := _preview_well(pic, 180, 260)
+	well.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	well.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(well)
 	parent.add_child(column)
 
 
@@ -4171,28 +4269,6 @@ func _adopt_early(cfg: ConfigFile, packed_token: String) -> void:
 	early_fresh = true
 
 
-func _screen_quit_row() -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 12)
-	var full := Button.new()
-	full.text = Tr.t("Full screen")
-	full.set_meta("en", "Full screen")
-	full.disabled = false
-	full.mouse_filter = Control.MOUSE_FILTER_STOP
-	full.custom_minimum_size = Vector2(204, 52)
-	full.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var full_bg := Color("f3e6c8")
-	var full_lum := full_bg.r * 0.3 + full_bg.g * 0.59 + full_bg.b * 0.11
-	UiSkin.apply(full, full_bg, 18, Color("1c140e") if full_lum > 0.62 else Color("f3e6c8"))
-	full.pressed.connect(_toggle_fullscreen)
-	var quit := _menu_button("Quit", Color("6b3a32"), func() -> void: get_tree().quit(), 204, 18)
-	quit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(full)
-	row.add_child(quit)
-	return row
-
-
 func _toggle_fullscreen() -> void:
 	# The browser grants fullscreen only inside this press, so the canvas call is first.
 	if OS.has_feature("web") or OS.get_name() == "Web":
@@ -4290,24 +4366,24 @@ func _show_duel() -> void:
 		live_terms.autowrap_mode = TextServer.AUTOWRAP_WORD
 		live_terms.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(live_terms)
-		box.add_child(_menu_button("Choose 6", Color("c44536"), _show_select, 420))
+		box.add_child(_menu_button("Choose 6", Color("f6c445"), _show_select, 420))
 		box.add_child(_menu_button("Leave", Color("6b3a32"), show_title, 220, 18))
 		return
 	var own_text := "Your ranks  ·  on" if duel_choice != "max" else "Your ranks"
 	var max_text := "Maximum  ·  on" if duel_choice == "max" else "Maximum"
-	box.add_child(_menu_button(own_text, Color("e6c36a"), _set_duel_choice.bind("own"), 420))
-	box.add_child(_menu_button(max_text, Color("c44536"), _set_duel_choice.bind("max"), 420))
+	box.add_child(_menu_button(own_text, Color("f6c445"), _set_duel_choice.bind("own"), 420))
+	box.add_child(_menu_button(max_text, Color("fff6e4"), _set_duel_choice.bind("max"), 420))
 	if OS.has_feature("web"):
-		box.add_child(_menu_button("Find opponent", Color("7d9a6a"), Net.find_opponent, 420))
+		box.add_child(_menu_button("Find opponent", Color("f6c445"), Net.find_opponent, 420))
 	else:
-		box.add_child(_menu_button("Host", Color("7d9a6a"), Net.host_match, 420))
+		box.add_child(_menu_button("Host", Color("f6c445"), Net.host_match, 420))
 		duel_address = LineEdit.new()
 		duel_address.placeholder_text = "127.0.0.1"
 		duel_address.text = "127.0.0.1"
 		duel_address.custom_minimum_size = Vector2(0, 48)
 		duel_address.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(duel_address)
-		box.add_child(_menu_button("Join", Color("c44536"), _join_duel, 420))
+		box.add_child(_menu_button("Join", Color("f6c445"), _join_duel, 420))
 	box.add_child(_menu_button("Back", Color("f3e6c8"), show_title, 220, 18))
 
 
@@ -4477,8 +4553,8 @@ func _show_invasion() -> void:
 	second.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	second.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(second)
-	box.add_child(_menu_button("Set the attack", Color("c44536"), _show_invasion_attack, 420))
-	box.add_child(_menu_button("Defend", Color("7d9a6a"), _show_invasion_defend, 420))
+	box.add_child(_menu_button("Set the attack", Color("f6c445"), _show_invasion_attack, 420))
+	box.add_child(_menu_button("Defend", Color("f6c445"), _show_invasion_defend, 420))
 	var back := _menu_button("Back", Color("f3e6c8"), _show_menu, 220, 18)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(back)
@@ -4510,9 +4586,9 @@ func _show_invasion_defend() -> void:
 	box.add_child(lead)
 	if not invasion_wait:
 		if not invasion_found:
-			box.add_child(_menu_button("Search", Color("7d9a6a"), _search_invasion, 420))
+			box.add_child(_menu_button("Search", Color("f6c445"), _search_invasion, 420))
 		else:
-			box.add_child(_menu_button("Fight", Color("c44536"), _launch_invasion, 420))
+			box.add_child(_menu_button("Fight", Color("f6c445"), _launch_invasion, 420))
 	var back := _menu_button("Back", Color("f3e6c8"), _show_invasion, 220, 18)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(back)
@@ -4682,6 +4758,9 @@ func _layout_check() -> void:
 	for _i in 2:
 		await get_tree().process_frame
 	_show_menu()
+	for _i in 3:
+		await get_tree().process_frame
+	_open_home_settings()
 	for _i in 3:
 		await get_tree().process_frame
 	var vp := get_viewport().get_visible_rect().size
@@ -5008,14 +5087,36 @@ func _menu_button(text: String, color: Color, action: Callable, wide: float = 28
 	var button := Button.new()
 	button.text = Tr.t(text)
 	button.set_meta("en", text)
-	button.custom_minimum_size = Vector2(wide, 52)
-	var lum := color.r * 0.3 + color.g * 0.59 + color.b * 0.11
-	UiSkin.apply(button, color, font_px, Color("1c140e") if lum > 0.62 else Color("f3e6c8"))
+	if text == "Back":
+		button.custom_minimum_size = Vector2(maxf(wide, 240.0), 58.0)
+		UiSkin.apply_cloud(button)
+	else:
+		button.custom_minimum_size = Vector2(wide, 48)
+		var lum := color.r * 0.3 + color.g * 0.59 + color.b * 0.11
+		UiSkin.apply(button, color, font_px, Color("1c140e") if lum > 0.62 else Color("f3e6c8"))
 	button.pressed.connect(func() -> void:
 		Sfx.play("click", 1.0, -6.0)
 		action.call()
 	)
 	return button
+
+
+func _solid_disabled(button: Button, bg: Color, ink: Color) -> void:
+	button.add_theme_stylebox_override("disabled", UiSkin.panel(bg, bg.darkened(0.12), 18, 3))
+	button.add_theme_color_override("font_disabled_color", ink)
+
+
+func _preview_well(stage: Control, wide: float, tall: float) -> StripeWell:
+	var well := StripeWell.new()
+	well.custom_minimum_size = Vector2(wide, tall)
+	well.clip_contents = true
+	stage.set_anchors_preset(Control.PRESET_FULL_RECT)
+	stage.offset_left = 6.0
+	stage.offset_top = 4.0
+	stage.offset_right = -6.0
+	stage.offset_bottom = -4.0
+	well.add_child(stage)
+	return well
 
 
 class ResetPayButton:
@@ -5108,48 +5209,51 @@ class Portrait:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-class HomeYard:
-	extends Node2D
+class GearButton:
+	extends Button
 
-	var diamonds: int = 0
+	func _ready() -> void:
+		var empty := StyleBoxEmpty.new()
+		add_theme_stylebox_override("normal", empty)
+		add_theme_stylebox_override("hover", empty)
+		add_theme_stylebox_override("pressed", empty)
+		add_theme_stylebox_override("disabled", empty)
+		add_theme_stylebox_override("focus", empty)
+		focus_mode = Control.FOCUS_NONE
+		resized.connect(queue_redraw)
 
 	func _draw() -> void:
-		var size := get_viewport_rect().size
-		var foot := Vector2(250.0, size.y * 0.64)
-		draw_circle(foot + Vector2(8.0, -70.0), 120.0, Color(1.0, 0.62, 0.28, 0.16))
-		draw_ellipse(foot + Vector2(10.0, 18.0), 130.0, 18.0, Color(0, 0, 0, 0.35))
-		var wall := Rect2(foot.x - 92.0, foot.y - 150.0, 184.0, 150.0)
-		draw_rect(wall, Color("3a2c24"))
-		draw_rect(Rect2(wall.position.x, wall.position.y, 16.0, wall.size.y), Color("2a1e18"))
-		draw_rect(Rect2(wall.end.x - 16.0, wall.position.y, 16.0, wall.size.y), Color("2a1e18"))
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(foot.x - 118.0, foot.y - 142.0),
-			Vector2(foot.x, foot.y - 214.0),
-			Vector2(foot.x + 118.0, foot.y - 142.0),
-		]), Color("1a1218"))
-		draw_line(Vector2(foot.x - 118.0, foot.y - 142.0), Vector2(foot.x, foot.y - 214.0), Color("c44536"), 6.0)
-		draw_line(Vector2(foot.x, foot.y - 214.0), Vector2(foot.x + 118.0, foot.y - 142.0), Color("c44536"), 6.0)
-		_window(foot + Vector2(-48.0, -96.0))
-		_window(foot + Vector2(48.0, -96.0))
-		draw_rect(Rect2(foot.x - 22.0, foot.y - 78.0, 44.0, 78.0), Color("4a3024"))
-		draw_circle(foot + Vector2(12.0, -40.0), 3.0, Color("e6c36a"))
-		var lamp := foot + Vector2(108.0, -118.0)
-		draw_line(Vector2(foot.x + 70.0, foot.y - 150.0), lamp, Color("2a1e18"), 3.0)
-		draw_circle(lamp, 16.0, Color("f0b429"))
-		draw_circle(lamp, 7.0, Color("fff1c9"))
-		draw_circle(lamp, 28.0, Color(1.0, 0.75, 0.35, 0.18))
-		var plaque := Rect2(foot.x - 54.0, foot.y - 28.0, 108.0, 36.0)
-		draw_rect(plaque, Color("1a1614"))
-		draw_rect(Rect2(plaque.position.x, plaque.position.y, plaque.size.x, 3.0), Color("e6c36a"))
-		var font := Tr.font()
-		if font != null:
-			draw_string(font, plaque.position + Vector2(10.0, 25.0), Tr.t("◆  %d" % diamonds), HORIZONTAL_ALIGNMENT_LEFT, 90.0, 18, Color("f4e2b0"))
+		var center := size * 0.5
+		var radius := minf(size.x, size.y) * 0.36
+		draw_circle(center, radius + 4.0, Color("3e2412"))
+		draw_circle(center, radius, Color("e6c36a"))
+		var tooth := 0
+		while tooth < 8:
+			var ang := float(tooth) / 8.0 * TAU
+			var tip := center + Vector2(cos(ang), sin(ang)) * (radius + 1.0)
+			draw_circle(tip, radius * 0.28, Color("6b4124"))
+			tooth += 1
+		draw_circle(center, radius * 0.46, Color("f6e6c4"))
+		draw_circle(center, radius * 0.18, Color("6b4124"))
 
-	func _window(at: Vector2) -> void:
-		draw_rect(Rect2(at.x - 16.0, at.y - 18.0, 32.0, 36.0), Color("2a1e18"))
-		draw_rect(Rect2(at.x - 12.0, at.y - 14.0, 24.0, 28.0), Color("f0b429"))
-		draw_rect(Rect2(at.x - 8.0, at.y - 10.0, 16.0, 12.0), Color("fff1c9"))
-		draw_line(at + Vector2(0.0, -14.0), at + Vector2(0.0, 14.0), Color("2a1e18"), 2.0)
+
+class StripeWell:
+	extends Control
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		resized.connect(queue_redraw)
+
+	func _draw() -> void:
+		var stripe := 12.0
+		var x := 0.0
+		var flip := false
+		while x < size.x:
+			var ink := Color("d4e6f7") if flip else Color("eef6fc")
+			draw_rect(Rect2(x, 0, stripe + 1.0, size.y), ink)
+			flip = not flip
+			x += stripe
+		draw_rect(Rect2(1, 1, maxf(0.0, size.x - 2.0), maxf(0.0, size.y - 2.0)), Color("d4a24a"), false, 3.0)
 
 
 class SkinPreview:

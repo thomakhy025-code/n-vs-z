@@ -2606,16 +2606,14 @@ func _overlay(title: String, body: String, buttons: Array, lines: PackedStringAr
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
-	var dim := ColorRect.new()
-	dim.color = Color(0.04, 0.03, 0.07, 0.78)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(dim)
+	var festive: Control = SceneryScript.Festive.new()
+	festive.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(festive)
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_theme_constant_override("margin_left", 18)
-	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_left", 28)
+	margin.add_theme_constant_override("margin_right", 28)
 	margin.add_theme_constant_override("margin_top", 16)
 	margin.add_theme_constant_override("margin_bottom", 16)
 	root.add_child(margin)
@@ -2623,18 +2621,20 @@ func _overlay(title: String, body: String, buttons: Array, lines: PackedStringAr
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override("panel", UiSkin.panel(Color("f3e6c8"), Color("e6c36a"), 18, 4))
+	panel.add_theme_stylebox_override("panel", UiSkin.card())
 	margin.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 8)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel.add_child(box)
-	var heading := UiSkin.label(title, 36, Color("1c140e"))
+	var heading := UiSkin.label(title, 34, Color("f2c14e"))
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD
 	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	heading.custom_minimum_size = Vector2(0, 48)
+	heading.custom_minimum_size = Vector2(0, 44)
+	heading.add_theme_constant_override("outline_size", 6)
+	heading.add_theme_color_override("font_outline_color", Color("7a4a16"))
 	box.add_child(heading)
 	for line in lines:
 		var row := UiSkin.label(str(line), 20, Color("6b3a32"))
@@ -2656,9 +2656,9 @@ func _overlay(title: String, body: String, buttons: Array, lines: PackedStringAr
 		var btn := Button.new()
 		btn.text = Tr.t(str(spec["text"]))
 		btn.set_meta("en", str(spec["text"]))
-		btn.custom_minimum_size = Vector2(280, 48)
+		btn.custom_minimum_size = Vector2(280, 46)
 		btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		UiSkin.apply(btn, spec["color"], 20, _ink(spec["color"]))
+		UiSkin.apply(btn, Color("f6c445"), 20, Color("5c3b12"))
 		var action: Callable = spec["call"]
 		btn.pressed.connect(action)
 		box.add_child(btn)
