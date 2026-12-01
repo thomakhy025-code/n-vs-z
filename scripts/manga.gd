@@ -5,6 +5,7 @@ extends Control
 signal done
 
 const Painter = preload("res://scripts/painter.gd")
+const UiSkin = preload("res://scripts/ui_skin.gd")
 const INK := Color("1c140e")
 const PAPER := Color("f4efe4")
 const GROUND := 36.0
@@ -13,6 +14,7 @@ var panels: Array = []
 var index: int = 0
 var clock: float = 0.0
 var closing: bool = false
+var skip_btn: Button = null
 
 
 func open(rows: Array) -> void:
@@ -28,6 +30,7 @@ func open(rows: Array) -> void:
 	if panels.is_empty():
 		done.emit()
 		return
+	_ensure_skip()
 	_show_panel()
 
 
@@ -63,6 +66,9 @@ func _input(event: InputEvent) -> void:
 		return
 	var click := false
 	if event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		var point := (event as InputEventMouseButton).position
+		if skip_btn != null and skip_btn.get_global_rect().has_point(point):
+			return
 		click = true
 	var key := false
 	if event is InputEventKey and event.pressed and not (event as InputEventKey).echo:
@@ -90,6 +96,31 @@ func _advance() -> void:
 	done.emit()
 
 
+func _ensure_skip() -> void:
+	if skip_btn != null and is_instance_valid(skip_btn):
+		return
+	skip_btn = Button.new()
+	skip_btn.text = Tr.t("Skip")
+	skip_btn.set_meta("en", "Skip")
+	skip_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	skip_btn.offset_left = -132.0
+	skip_btn.offset_top = 10.0
+	skip_btn.offset_right = -16.0
+	skip_btn.offset_bottom = 54.0
+	skip_btn.z_index = 20
+	UiSkin.apply(skip_btn, Color("f6c445"), 18, Color("1c140e"))
+	skip_btn.pressed.connect(_finish)
+	add_child(skip_btn)
+
+
+func _finish() -> void:
+	if closing:
+		return
+	closing = true
+	Sfx.stop_mood()
+	done.emit()
+
+
 func _read_time() -> float:
 	var row: Dictionary = panels[index]
 	var full := _spoken(row)
@@ -110,6 +141,8 @@ func _show_panel() -> void:
 	Sfx.mood(place)
 	Sfx.narrate(_spoken(panels[index]))
 	for child in get_children():
+		if child == skip_btn:
+			continue
 		child.queue_free()
 	var cast: Array = panels[index].get("cast", [])
 	for item in cast:

@@ -21,6 +21,7 @@ var unit_host: VBoxContainer = null
 var gem_host: VBoxContainer = null
 var skill_host: VBoxContainer = null
 var body: ScrollContainer = null
+var formation: Formation = null
 
 
 func open(ids: Array, plan: Dictionary) -> void:
@@ -74,6 +75,8 @@ func _build() -> void:
 	budget_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	budget_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	outer.add_child(budget_label)
+	formation = Formation.new()
+	outer.add_child(formation)
 	body = ScrollContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -95,7 +98,7 @@ func _build() -> void:
 	unit_host.add_theme_constant_override("separation", 6)
 	inner.add_child(unit_host)
 	inner.add_child(_heading("Diamond order"))
-	var gem_hint := UiSkin.label("Up to 10. The next diamond empowers the next one still waiting.", 14, Color("6b3a32"))
+	var gem_hint := UiSkin.label("Up to 10. Only a unit in the last wave can be chosen.", 14, Color("6b3a32"))
 	gem_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	gem_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inner.add_child(gem_hint)
@@ -126,6 +129,7 @@ func _rebuild() -> void:
 	var kept := 0
 	if body != null:
 		kept = body.scroll_vertical
+	_prune_gems()
 	_paint_waves()
 	_paint_budget()
 	_clear_box(lane_host)
@@ -136,6 +140,9 @@ func _rebuild() -> void:
 	_paint_units(unit_host, "place")
 	_paint_listed(gem_host, gems, true)
 	_paint_units(gem_host, "gem")
+	if formation != null:
+		formation.waves = waves
+		formation.queue_redraw()
 	_paint_listed(skill_host, skills, false)
 	_paint_skill_add(skill_host)
 	if body != null:
@@ -192,7 +199,10 @@ func _paint_lanes() -> void:
 func _paint_units(host: VBoxContainer, kind: String) -> void:
 	var row: HBoxContainer = null
 	var n := 0
-	for raw in roster:
+	var source: Array = roster
+	if kind == "gem":
+		source = _gem_choices()
+	for raw in source:
 		if n % 6 == 0:
 			row = HBoxContainer.new()
 			row.add_theme_constant_override("separation", 6)
@@ -208,6 +218,10 @@ func _paint_units(host: VBoxContainer, kind: String) -> void:
 			button.pressed.connect(_add_gem.bind(ident))
 		row.add_child(button)
 		n += 1
+	if kind == "gem" and n == 0:
+		var empty := UiSkin.label("The last wave is empty.", 15, Color("6b3a32"))
+		empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		host.add_child(empty)
 
 
 func _paint_listed(host: VBoxContainer, items: Array, gems_row: bool) -> void:
@@ -293,6 +307,9 @@ func _clear_lane(lane_index: int) -> void:
 
 func _add_gem(id: String) -> void:
 	Sfx.play("click", 1.0, -6.0)
+	if not _last_ids().has(id):
+		_say("Only a unit in the last wave can be chosen.")
+		return
 	if gems.has(id):
 		_say("That unit is already listed.")
 		return
@@ -347,6 +364,40 @@ func _say(text: String) -> void:
 	note.text = Tr.t(text)
 
 
+func _last_ids() -> Dictionary:
+	var bag: Dictionary = {}
+	if waves.size() < 5 or not (waves[4] is Array):
+		return bag
+	var wave: Array = waves[4]
+	for lane_v in wave:
+		if not (lane_v is Array):
+			continue
+		var lane: Array = lane_v
+		for raw in lane:
+			bag[str(raw)] = true
+	return bag
+
+
+func _gem_choices() -> Array:
+	var allowed := _last_ids()
+	var out: Array = []
+	for raw in roster:
+		var ident := str(raw)
+		if allowed.has(ident):
+			out.append(ident)
+	return out
+
+
+func _prune_gems() -> void:
+	var allowed := _last_ids()
+	var kept: Array = []
+	for raw in gems:
+		var ident := str(raw)
+		if allowed.has(ident):
+			kept.append(ident)
+	gems = kept
+
+
 func _current_wave() -> Array:
 	if wave_at < 0 or wave_at >= waves.size() or not (waves[wave_at] is Array):
 		return [[], [], []]
@@ -390,3 +441,71 @@ func _copy_list(raw: Variant) -> Array:
 		for item in items:
 			out.append(str(item))
 	return out
+
+
+class Formation:
+	extends Control
+
+	const Painter = preload("res://scripts/painter.gd")
+
+	var waves: Array = []
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip_contents = true
+		custom_minimum_size = Vector2(0, 228)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		resized.connect(queue_redraw)
+
+	func _draw() -> void:
+		var box := size
+		if box.x < 80.0 or box.y < 40.0:
+			box = Vector2(960, 228)
+		draw_rect(Rect2(Vector2.ZERO, box), Color("1a2430"))
+		draw_rect(Rect2(0, box.y * 0.16, box.x, box.y), Color("4a382c"))
+		var lane_ys: Array[float] = [box.y * 0.34, box.y * 0.58, box.y * 0.82]
+		for road_y in lane_ys:
+			draw_rect(Rect2(0, road_y - 14.0, box.x, 28.0), Color("6a503c"))
+			draw_line(Vector2(0, road_y - 14.0), Vector2(box.x, road_y - 14.0), Color("3a2c22"), 2.0)
+			draw_line(Vector2(0, road_y + 14.0), Vector2(box.x, road_y + 14.0), Color("3a2c22"), 2.0)
+		var left := 28.0
+		var right := box.x - 12.0
+		var band := (right - left) / 5.0
+		var font := Tr.font()
+		var wave_i := 4
+		while wave_i >= 0:
+			var x0 := left + band * float(wave_i)
+			if font != null:
+				draw_string(font, Vector2(x0 + 6.0, 22.0), str(wave_i + 1), HORIZONTAL_ALIGNMENT_LEFT, band - 8.0, 16, Color("f3e6c8"))
+			if wave_i < waves.size() and waves[wave_i] is Array:
+				var wave: Array = waves[wave_i]
+				var lane_i := 0
+				while lane_i < 3 and lane_i < wave.size():
+					if wave[lane_i] is Array:
+						var lane: Array = wave[lane_i]
+						var count := lane.size()
+						var step := count - 1
+						while step >= 0:
+							var along := (float(step) + 0.5) / float(maxi(count, 1))
+							var stand := Vector2(x0 + band * along, lane_ys[lane_i])
+							_stand(str(lane[step]), stand, band, count)
+							step -= 1
+					lane_i += 1
+			wave_i -= 1
+
+	func _stand(id: String, at: Vector2, band: float, count: int) -> void:
+		var look := Painter.look(id)
+		if look.is_empty() or not look.has("cloth"):
+			return
+		var fig := minf(0.58, band / float(maxi(count, 1)) / 34.0)
+		fig = maxf(fig, 0.32)
+		draw_set_transform(Vector2(at.x, at.y - 20.0 * fig), 0.0, Vector2(-fig, fig))
+		Painter.paint_local(self, look, {
+			"phase": "idle",
+			"t": 0.0,
+			"clock": 0.0,
+			"beat": 0,
+			"flash": 0.0,
+			"tale": "",
+		})
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

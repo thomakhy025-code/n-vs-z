@@ -4,6 +4,7 @@ signal finished
 
 const Early = preload("res://scripts/early_roster.gd")
 const Painter = preload("res://scripts/painter.gd")
+const UiSkin = preload("res://scripts/ui_skin.gd")
 
 var kind: String = "walker"
 var clock: float = 0.0
@@ -17,6 +18,18 @@ func _ready() -> void:
 	span = maxf(5.6, voice + 0.45)
 	if kind == "howler":
 		span = maxf(6.8, voice + 0.45)
+	var skip := Button.new()
+	skip.text = Tr.t("Skip")
+	skip.set_meta("en", "Skip")
+	skip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	skip.offset_left = -132.0
+	skip.offset_top = 14.0
+	skip.offset_right = -16.0
+	skip.offset_bottom = 58.0
+	skip.z_index = 8
+	UiSkin.apply(skip, Color("f6c445"), 18, Color("1c140e"))
+	skip.pressed.connect(_close)
+	add_child(skip)
 
 
 func _process(delta: float) -> void:
@@ -28,6 +41,14 @@ func _process(delta: float) -> void:
 		finished.emit()
 		return
 	queue_redraw()
+
+
+func _close() -> void:
+	if closed:
+		return
+	closed = true
+	Sfx.hush()
+	finished.emit()
 
 
 func _span() -> Vector2:
