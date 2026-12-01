@@ -15,7 +15,10 @@ static func remove(node, power: float = 0.2) -> void:
 
 static func _recompute(node) -> void:
 	var new_mult := 1.0 + float(node.level_power)
-	var new_max := float(node.base_max_hp) * new_mult
+	var extra := 0.0
+	if "horse_bonus" in node:
+		extra = float(node.horse_bonus)
+	var new_max := float(node.base_max_hp) * new_mult + extra
 	var delta := new_max - float(node.max_hp)
 	node.max_hp = new_max
 	node.damage_multiplier = new_mult

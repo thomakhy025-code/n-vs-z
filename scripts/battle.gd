@@ -22,6 +22,7 @@ const JoyScript = preload("res://scripts/joystick.gd")
 const UiSkin = preload("res://scripts/ui_skin.gd")
 const Levels = preload("res://scripts/levels.gd")
 const Early = preload("res://scripts/early_roster.gd")
+const SuperFight = preload("res://scripts/super_fight.gd")
 
 const PLAYER_START := 16.0
 const PLAYER_INCOME := 3.6
@@ -42,6 +43,8 @@ const SHOUT_LS := 23372.0 / 22050.0
 const SHOUT_FZ := 13670.0 / 22050.0
 const SHOUT_EN := 15434.0 / 22050.0
 const SPLASH_REACH := 70.0
+const SUPER_STEP := 3000
+const SUPER_CAP := 9000
 
 
 static func castle_blood(rank: int) -> int:
@@ -93,6 +96,14 @@ var enemy_value: float = ENEMY_START
 var enemy_income: float = ENEMY_INCOME_BASE
 var battle_time: float = 0.0
 var damage_events: int = 0
+var super_store: int = 0
+var super_marks: Dictionary = {}
+var super_armed: bool = false
+var super_key_lock: bool = false
+var strike_side: int = -2
+var strike_owner = null
+var super_label: Label = null
+var super_gems: Array = []
 var spawned_player: int = 0
 var vp: Vector2 = Vector2(1280, 720)
 var ground_y: float = 400.0
@@ -205,6 +216,7 @@ var _hud_p_hot: bool = false
 var skill_buttons: Array = []
 var skill_lock_left: float = 0.0
 var skill_lock_right: float = 0.0
+var skills_ready: bool = false
 var skill_winds: Array = []
 var cold_roads: Array = []
 var slash_fx: Array = []
@@ -410,6 +422,20 @@ func _build_hud() -> void:
 	note_board.add_child(down_label)
 	note_board.add_child(player_track)
 	note_board.add_child(enemy_track)
+	super_label = _plain("0", 16, Color("d5ecff"))
+	super_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	note_board.add_child(super_label)
+	var gem_i := 0
+	while gem_i < 3:
+		var gem := Button.new()
+		gem.text = "◆"
+		gem.focus_mode = Control.FOCUS_NONE
+		gem.mouse_filter = Control.MOUSE_FILTER_STOP
+		UiSkin.apply(gem, Color("1a2438"), 16, Color("d5ecff"))
+		gem.pressed.connect(_arm_gem.bind(gem_i))
+		note_board.add_child(gem)
+		super_gems.append(gem)
+		gem_i += 1
 	hud.add_child(note_board)
 	hud.add_child(hint)
 	player_track.set_meta("bar", true)
@@ -589,6 +615,10 @@ func _press_slot(index: int) -> void:
 		if _count(local_side) >= MAX_SIDE:
 			_note_side_full()
 		return
+	if super_armed:
+		_set_hold(index, false)
+		place_super(str(loadout[index]))
+		return
 	summon_player(str(loadout[index]))
 
 
@@ -689,11 +719,22 @@ func _layout_hud() -> void:
 	if coin_label != null:
 		coin_label.position = Vector2(mid_x, 36.0)
 		coin_label.size = Vector2(mid_w, 22)
-	value_label.position = Vector2(mid_x, 58.0)
-	value_label.size = Vector2(mid_w, 28)
-	value_label.add_theme_font_size_override("font_size", 22)
-	down_label.position = Vector2(mid_x, 96.0)
-	down_label.size = Vector2(mid_w, 24)
+	value_label.position = Vector2(mid_x, 56.0)
+	value_label.size = Vector2(mid_w, 24)
+	value_label.add_theme_font_size_override("font_size", 20)
+	if super_label != null:
+		super_label.position = Vector2(mid_x + 112.0, 82.0)
+		super_label.size = Vector2(maxf(80.0, mid_w - 120.0), 24)
+		super_label.add_theme_font_size_override("font_size", 16)
+	var gem_n := 0
+	while gem_n < super_gems.size():
+		var gem_btn: Button = super_gems[gem_n]
+		gem_btn.position = Vector2(mid_x + float(gem_n) * 34.0, 80.0)
+		gem_btn.size = Vector2(30, 26)
+		gem_btn.custom_minimum_size = gem_btn.size
+		gem_n += 1
+	down_label.position = Vector2(mid_x, 108.0)
+	down_label.size = Vector2(mid_w, 22)
 	var hint_y := board_top + board_h + 4.0
 	hint.position = Vector2(size.x * 0.5 - 300.0, hint_y)
 	hint.size = Vector2(600, 36)
@@ -766,12 +807,33 @@ func _process(delta: float) -> void:
 			hero.pointer_sword = sword_hold
 			hero.pointer_shoot = shoot_hold
 		if not duel or local_side == 0:
-			for i in slot_hold.size():
-				if slot_hold[i]:
-					summon_player(str(loadout[i]))
-			for i in loadout.size():
-				if Input.is_action_pressed("slot%d" % (i + 1)):
-					summon_player(str(loadout[i]))
+			if super_armed:
+				for i in slot_hold.size():
+					if slot_hold[i]:
+						_set_hold(i, false)
+						place_super(str(loadout[i]))
+				for i in loadout.size():
+					if Input.is_action_pressed("slot%d" % (i + 1)):
+						if place_super(str(loadout[i])):
+							super_key_lock = true
+			elif super_key_lock:
+				var slot_key_down := false
+				for i in loadout.size():
+					if Input.is_action_pressed("slot%d" % (i + 1)):
+						slot_key_down = true
+				if not slot_key_down:
+					super_key_lock = false
+				for i in slot_hold.size():
+					if slot_hold[i]:
+						summon_player(str(loadout[i]))
+			else:
+				for i in slot_hold.size():
+					if slot_hold[i]:
+						summon_player(str(loadout[i]))
+				for i in loadout.size():
+					if Input.is_action_pressed("slot%d" % (i + 1)):
+						summon_player(str(loadout[i]))
+		_tick_mounts()
 		_tick_castle_yard(delta)
 	_send_state(delta)
 	_update_hud(delta)
@@ -1016,16 +1078,53 @@ func summon_player(id: String) -> void:
 	var entry := Catalog.find_in(player_roster, id)
 	if entry.is_empty():
 		return
+	var marked := bool(super_marks.get(id, false))
+	var cost := float(entry["cost"])
+	var cool := float(entry["cooldown"])
+	var squad := 1
+	if marked:
+		cost *= 2.0
+		cool *= 2.0
+		squad = SuperFight.bodies(id)
 	if float(player_cd[id]) > 0.0:
 		return
-	if player_value < float(entry["cost"]):
+	if player_value < cost:
 		return
-	if _count(0) >= MAX_SIDE:
+	if _count(0) + squad > MAX_SIDE:
 		_note_side_full()
 		return
-	player_value -= float(entry["cost"])
-	player_cd[id] = float(entry["cooldown"])
-	_spawn(entry, 0)
+	player_value -= cost
+	player_cd[id] = cool
+	if marked:
+		super_marks.erase(id)
+		_spawn_squad(entry, squad)
+	else:
+		_spawn(entry, 0)
+
+
+func place_super(id: String) -> bool:
+	if not super_armed:
+		return false
+	if id == "" or id == "hero" or not loadout.has(id):
+		return false
+	if bool(super_marks.get(id, false)):
+		return false
+	if super_store < SUPER_STEP:
+		super_armed = false
+		return false
+	super_store -= SUPER_STEP
+	super_marks[id] = true
+	super_armed = false
+	_paint_slots()
+	return true
+
+
+func _arm_gem(index: int) -> void:
+	var count := int(super_store / SUPER_STEP)
+	if index < 0 or index >= count:
+		return
+	super_armed = not super_armed
+	_paint_slots()
 
 
 func _note_side_full() -> void:
@@ -1051,6 +1150,10 @@ func _paint_slots() -> void:
 		var btn: Button = slot_buttons[i]
 		var short_name := str(btn.get_meta("slot_short", id))
 		var cost := int(btn.get_meta("slot_cost", 0))
+		var marked := bool(super_marks.get(id, false))
+		var shown_cost := cost
+		if marked:
+			shown_cost = cost * 2
 		var cd := 0.0
 		if player_cd.has(id):
 			cd = float(player_cd[id])
@@ -1063,13 +1166,37 @@ func _paint_slots() -> void:
 			shown = Tr.t("%s\nFULL" % short_name)
 			tint = Color(0.85, 0.55, 0.45)
 		else:
-			shown = Tr.t("%s\n%d" % [short_name, cost])
-			if player_value < float(cost):
+			shown = Tr.t("%s\n%d" % [short_name, shown_cost])
+			if marked:
+				tint = Color("d5ecff")
+			if player_value < float(shown_cost):
 				tint = Color(0.75, 0.62, 0.58)
 		if btn.text != shown:
 			btn.text = shown
 		if btn.modulate != tint:
 			btn.modulate = tint
+
+
+func _paint_super() -> void:
+	if super_label == null:
+		return
+	var shown := str(super_store)
+	if super_armed:
+		shown += "   " + Tr.t("Place the diamond")
+	if super_label.text != shown:
+		super_label.text = shown
+	var count := int(super_store / SUPER_STEP)
+	var gem_i := 0
+	while gem_i < super_gems.size():
+		var gem_btn: Button = super_gems[gem_i]
+		var filled := gem_i < count
+		gem_btn.disabled = not filled
+		var ink := Color("d5ecff") if filled else Color("5c5144")
+		if super_armed and filled:
+			ink = Color("fff6c8")
+		if gem_btn.modulate != ink:
+			gem_btn.modulate = ink
+		gem_i += 1
 
 
 func summon_foe(id: String) -> void:
@@ -1181,8 +1308,32 @@ func _ranked(entry: Dictionary, side: int) -> Dictionary:
 	return copy
 
 
+func _spawn_squad(entry: Dictionary, squad: int) -> void:
+	var copy := entry.duplicate()
+	copy["super"] = true
+	var id := str(copy.get("id", ""))
+	var n := 0
+	if id == "sword":
+		var roads := maxi(lane_ys.size(), 1)
+		while n < squad:
+			_spawn(copy, 0, n % roads, float(int(n / roads)) * 28.0)
+			n += 1
+		return
+	if id == "suicide":
+		var road := 1
+		if hero != null and is_instance_valid(hero):
+			road = int(hero.lane)
+		while n < squad:
+			_spawn(copy, 0, road, float(n) * 26.0)
+			n += 1
+		return
+	_spawn(copy, 0)
+
+
 func _spawn(entry: Dictionary, side: int, forced_road: int = -1, back: float = 0.0) -> void:
 	entry = _ranked(entry, side)
+	if bool(entry.get("super", false)):
+		entry = SuperFight.empower(entry)
 	var unit = UnitScript.new()
 	unit.setup(self, entry, side)
 	var trial := bool(entry.get("trial", false))
@@ -1427,9 +1578,9 @@ func damage_gate(defender_side: int, amount: float) -> void:
 		gate.take_damage(amount)
 
 
-func fire_arrow(from: Vector2, aim: Vector2, amount: float, side: int, color: Color, reach: float, road: int, bold: bool = false, hits_gate: bool = true, homing: bool = false, from_id: String = "", hazard_kind: String = "", hazard_amount: float = 0.0, splash: float = 0.0) -> void:
+func fire_arrow(from: Vector2, aim: Vector2, amount: float, side: int, color: Color, reach: float, road: int, bold: bool = false, hits_gate: bool = true, homing: bool = false, from_id: String = "", hazard_kind: String = "", hazard_amount: float = 0.0, splash: float = 0.0, shot_style: String = "", shot_owner = null) -> void:
 	var arrow = ArrowScript.new()
-	arrow.setup(from, aim, amount, side, color, reach, road, self, bold, hits_gate, homing, from_id, hazard_kind, hazard_amount, splash)
+	arrow.setup(from, aim, amount, side, color, reach, road, self, bold, hits_gate, homing, from_id, hazard_kind, hazard_amount, splash, shot_style, shot_owner)
 	world.add_child(arrow)
 	if duel and Net.role == "host":
 		var start := _to_norm(from)
@@ -1505,6 +1656,106 @@ func register_damage() -> void:
 	damage_events += 1
 
 
+func arm_strike(owner, which: int) -> void:
+	strike_owner = owner
+	strike_side = which
+
+
+func note_harm(amount: float, dealer_side: int, victim_side: int) -> void:
+	if amount <= 0.0 or super_store >= SUPER_CAP:
+		return
+	var add := 0
+	var piece := int(round(amount))
+	if piece <= 0:
+		return
+	if dealer_side == 0:
+		add += piece
+	if victim_side == 0:
+		add += piece
+	if add <= 0:
+		return
+	super_store = mini(SUPER_CAP, super_store + add)
+
+
+func characters_on_road(road: int) -> Array:
+	var found: Array = []
+	for body in _bodies():
+		if body == null or not is_instance_valid(body) or not body.alive:
+			continue
+		if road >= 0 and not _on_road(body, road):
+			continue
+		found.append(body)
+	return found
+
+
+func strike_road(road: int, amount: float, dealer_side: int, owner, from_id: String) -> void:
+	arm_strike(owner, dealer_side)
+	for body in characters_on_road(road):
+		if body == owner or not body.has_method("take_damage"):
+			continue
+		body.take_damage(amount, false, from_id, 330.0)
+	arm_strike(null, -2)
+
+
+func _tick_mounts() -> void:
+	var riding := false
+	for unit in units:
+		if _live_super_horse(unit):
+			riding = true
+			break
+	for unit in units:
+		if not is_instance_valid(unit) or not unit.has_method("set_horse_aura"):
+			continue
+		if int(unit.side) != 0:
+			continue
+		if _live_super_horse(unit):
+			unit.set_horse_aura(false)
+			continue
+		if not unit.alive:
+			if not riding:
+				unit.set_horse_aura(false)
+			continue
+		unit.set_horse_aura(riding)
+	if hero != null and is_instance_valid(hero) and int(hero.side) == 0 and hero.has_method("set_horse_aura"):
+		if hero.alive:
+			hero.set_horse_aura(riding)
+		elif not riding:
+			hero.set_horse_aura(false)
+
+
+func _live_super_horse(unit) -> bool:
+	if unit == null or not is_instance_valid(unit) or not unit.alive:
+		return false
+	if int(unit.side) != 0:
+		return false
+	if not ("data" in unit) or not unit.data is Dictionary:
+		return false
+	return str(unit.data.get("id", "")) == "horse" and bool(unit.data.get("super", false))
+
+
+func _gift_level(unit) -> void:
+	if unit == null or not ("data" in unit) or not unit.data is Dictionary:
+		return
+	if str(unit.data.get("id", "")) != "level" or not bool(unit.data.get("super", false)):
+		return
+	var pool: Array = []
+	for ally in support_candidates(int(unit.side)):
+		if ally == unit or not is_instance_valid(ally) or not ally.alive:
+			continue
+		if not ally.has_method("grant_life_double"):
+			continue
+		pool.append(ally)
+	if pool.is_empty():
+		return
+	pool.shuffle()
+	var give := mini(2, pool.size())
+	var n := 0
+	while n < give:
+		var one = pool[n]
+		one.grant_life_double()
+		n += 1
+
+
 func note_gate_hit(side: int) -> void:
 	if hurt_flash == null:
 		return
@@ -1543,6 +1794,8 @@ func on_unit_down(unit) -> void:
 		return
 	unit.down_handled = true
 	units.erase(unit)
+	_gift_level(unit)
+	_tick_mounts()
 	var bounty := int(unit.data.get("bounty", 0))
 	if unit.side == 1 and bounty > 0:
 		player_value += float(bounty)
@@ -2009,6 +2262,7 @@ func _update_hud(delta: float) -> void:
 	var value_text := Tr.t("Value  %d    ·    %s" % [int(floor(player_value)), income_line(_shown_income())])
 	if value_label.text != value_text:
 		value_label.text = value_text
+	_paint_super()
 	if coin_label != null:
 		var coin_text := _coin_board_text()
 		if coin_label.text != coin_text:
@@ -2125,7 +2379,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	for i in loadout.size():
 		if event.is_action_pressed("slot%d" % (i + 1)):
-			summon_player(str(loadout[i]))
+			if super_armed:
+				if place_super(str(loadout[i])):
+					super_key_lock = true
+			elif not super_key_lock:
+				summon_player(str(loadout[i]))
 			get_viewport().set_input_as_handled()
 			return
 
@@ -2568,6 +2826,7 @@ func _build_skill_buttons() -> void:
 		UiSkin.apply(btn, cloth, 15, ink)
 		btn.add_theme_color_override("font_disabled_color", ink)
 		btn.set_meta("skill_id", id)
+		btn.disabled = true
 		if id == "ex":
 			btn.button_down.connect(_arm_explosion)
 		else:
@@ -2615,16 +2874,17 @@ func _paint_skills() -> void:
 			continue
 		var skill_id := str(skill_btn.get_meta("skill_id", ""))
 		var shown := Tr.t(skill_name(skill_id))
-		if cooling:
+		if cooling and skills_ready:
 			shown = Tr.t("%s\n%.1fs" % [skill_name(skill_id), shown_left])
 		if skill_btn.text != shown:
 			skill_btn.text = shown
-		if skill_btn.disabled != cooling:
-			skill_btn.disabled = cooling
+		var locked: bool = (not skills_ready) or cooling
+		if skill_btn.disabled != locked:
+			skill_btn.disabled = locked
 
 
 func _press_skill(id: String) -> void:
-	if finished or paused:
+	if not skills_ready or finished or paused:
 		return
 	if _skill_locked(_local_side()):
 		return
@@ -2638,7 +2898,7 @@ func _press_skill(id: String) -> void:
 
 
 func cast_skill(id: String, side: int, aim: Vector2 = Vector2(-99999, -99999)) -> bool:
-	if finished or paused or not is_skill(id):
+	if not skills_ready or finished or paused or not is_skill(id):
 		return false
 	if not owns_skill(id, side):
 		return false
@@ -2833,6 +3093,7 @@ func _band_has(body, road: int, x0: float, x1: float) -> bool:
 
 func _hurt_band(caster, x0: float, x1: float, road: int, amount: float, foes: bool, allies: bool) -> void:
 	var side := int(caster.side)
+	arm_strike(caster, side)
 	for body in _bodies():
 		if body == caster or not body.alive or not body.has_method("take_damage"):
 			continue
@@ -2844,6 +3105,7 @@ func _hurt_band(caster, x0: float, x1: float, road: int, amount: float, foes: bo
 		if not enemy and not allies:
 			continue
 		body.take_damage(amount, true, "hero", 400.0)
+	arm_strike(null, -2)
 
 
 func _root_allies(caster, road: int, x0: float, x1: float, seconds: float) -> void:
@@ -2860,7 +3122,7 @@ func _root_allies(caster, road: int, x0: float, x1: float, seconds: float) -> vo
 
 
 func _arm_explosion() -> void:
-	if finished or paused or ex_aiming:
+	if not skills_ready or finished or paused or ex_aiming:
 		return
 	if _skill_locked(_local_side()):
 		return
@@ -2930,6 +3192,7 @@ func _blast_radius() -> float:
 
 
 func _hurt_circle(caster, center: Vector2, radius: float, amount: float) -> void:
+	arm_strike(caster, int(caster.side))
 	for body in _bodies():
 		if body == caster or not body.alive or not body.has_method("take_damage"):
 			continue
@@ -2937,6 +3200,7 @@ func _hurt_circle(caster, center: Vector2, radius: float, amount: float) -> void
 		if at.distance_to(center) > radius:
 			continue
 		body.take_damage(amount, true, "hero", 400.0)
+	arm_strike(null, -2)
 
 
 func _cast_explosion_at(who, amount: float, center: Vector2) -> void:
@@ -2964,6 +3228,7 @@ func _lay_fire_circle(center: Vector2, radius: float, seconds: float, amount: fl
 		"tick": 0.25,
 		"dmg": amount,
 		"spare": spare,
+		"side": int(spare.side) if spare != null and is_instance_valid(spare) and "side" in spare else -2,
 	})
 	queue_redraw()
 	_redraw_fx()
@@ -3017,6 +3282,7 @@ func _in_any_lane(body, x0: float, x1: float) -> bool:
 
 func _hurt_forward(caster, x0: float, x1: float, amount: float) -> void:
 	var side := int(caster.side)
+	arm_strike(caster, side)
 	for body in _bodies():
 		if body == caster or not body.alive or not body.has_method("take_damage"):
 			continue
@@ -3025,6 +3291,7 @@ func _hurt_forward(caster, x0: float, x1: float, amount: float) -> void:
 		if not _in_any_lane(body, x0, x1):
 			continue
 		body.take_damage(amount, true, "hero", 400.0)
+	arm_strike(null, -2)
 
 
 func _cast_freeze(who, amount: float) -> void:
@@ -3111,6 +3378,7 @@ func _hold_cold(road: int, x0: float, x1: float) -> void:
 
 
 func splash_foes(at: Vector2, road: int, amount: float, side: int, radius: float = SPLASH_REACH) -> void:
+	arm_strike(null, side)
 	for body in _bodies():
 		if not body.alive or not body.has_method("take_damage"):
 			continue
@@ -3122,6 +3390,7 @@ func splash_foes(at: Vector2, road: int, amount: float, side: int, radius: float
 		if absf(float(body.position.x) - at.x) > radius:
 			continue
 		body.take_damage(amount, true, "hero", 400.0)
+	arm_strike(null, -2)
 
 
 func chill_pace(body) -> float:
@@ -3244,7 +3513,7 @@ func _tick_bursts(delta: float) -> void:
 	queue_redraw()
 
 
-func lay_hazard(kind: String, road: int, at: Vector2, seconds: float, amount: float) -> void:
+func lay_hazard(kind: String, road: int, at: Vector2, seconds: float, amount: float, from_side: int = -2) -> void:
 	var origin := at.x
 	hazards.append({
 		"kind": kind,
@@ -3257,6 +3526,7 @@ func lay_hazard(kind: String, road: int, at: Vector2, seconds: float, amount: fl
 		"age": 0.0,
 		"tick": 0.25,
 		"dmg": amount,
+		"side": from_side,
 	})
 	queue_redraw()
 
@@ -3280,6 +3550,7 @@ func lay_zone(kind: String, road: int, x0: float, x1: float, y: float, seconds: 
 		"tick": 0.25,
 		"dmg": amount,
 		"spare": spare,
+		"side": int(spare.side) if spare != null and is_instance_valid(spare) and "side" in spare else -2,
 	})
 	queue_redraw()
 	_redraw_fx()
@@ -3306,6 +3577,7 @@ func spread_road(road: int, toward_x: float, walls: Array) -> void:
 
 
 func blow_road(road: int, attacker_side: int, amount: float, from_id: String, fan_x: float) -> void:
+	arm_strike(null, attacker_side)
 	var road_len := absf(enemy_front - player_front)
 	var push := road_len * 0.25
 	var moved_any := false
@@ -3347,6 +3619,7 @@ func blow_road(road: int, attacker_side: int, amount: float, from_id: String, fa
 		poof(Vector2(px, puff_y), Color("d5e6f2"))
 	Sfx.play("wind", 0.92, -6.0)
 	float_text(Vector2(fan_x - reach * 0.5, puff_y - 28.0), "WIND", Color("d5e6f2"))
+	arm_strike(null, -2)
 
 
 func _living_berserker(unit) -> bool:
@@ -3506,6 +3779,7 @@ func _scorch(patch: Dictionary) -> void:
 	var kind := str(patch.get("kind", "fire"))
 	if amount <= 0.0:
 		return
+	arm_strike(null, int(patch.get("side", -2)))
 	var spare: Variant = patch.get("spare", null)
 	var bodies: Array = units.duplicate()
 	for body in bodies:
@@ -3517,12 +3791,14 @@ func _scorch(patch: Dictionary) -> void:
 		hero.take_damage(amount, true, kind)
 	if (spare == null or foe != spare) and _stands_in(foe, road, x0, x1):
 		foe.take_damage(amount, true, kind)
+	arm_strike(null, -2)
 
 
 func _scorch_round(patch: Dictionary) -> void:
 	var amount := float(patch.get("dmg", 0.0))
 	if amount <= 0.0:
 		return
+	arm_strike(null, int(patch.get("side", -2)))
 	var center := Vector2(float(patch.get("cx", 0.0)), float(patch.get("cy", 0.0)))
 	var radius := float(patch.get("radius", 0.0))
 	var spare: Variant = patch.get("spare", null)
@@ -3537,6 +3813,7 @@ func _scorch_round(patch: Dictionary) -> void:
 		if at.distance_to(center) > radius:
 			continue
 		body.take_damage(amount, true, "fire", 0.0)
+	arm_strike(null, -2)
 
 
 func _stands_in(body, road: int, x0: float, x1: float) -> bool:

@@ -5,6 +5,7 @@ const Painter = preload("res://scripts/painter.gd")
 const FrameBake = preload("res://scripts/frame_bake.gd")
 const Stamp = preload("res://scripts/stamp_bake.gd")
 const EnhanceFire = preload("res://scripts/enhance_fire.gd")
+const SuperFight = preload("res://scripts/super_fight.gd")
 
 var battle = null
 var side: int = 0
@@ -17,6 +18,9 @@ var level_stacks: int = 0
 var level_power: float = 0.0
 var alive: bool = true
 var attack_reach: float = 78.0
+var horse_on: bool = false
+var horse_bonus: float = 0.0
+var _mount: Node2D = null
 var sword_damage: float = 44.0
 var sword_interval: float = 0.55
 var shoot_damage: float = 36.0
@@ -164,13 +168,18 @@ func show_bones() -> void:
 	bone_t = 0.9
 
 
-func take_damage(amount: float, quiet: bool = false, _from_id: String = "", _from_reach: float = -1.0) -> bool:
+func take_damage(amount: float, quiet: bool = false, _from_id: String = "", _from_reach: float = -1.0, dealer_side: int = -99) -> bool:
 	if not alive or invuln > 0.0:
 		return false
 	hp -= amount
 	flash = 0.16
 	hurt = 1.0
 	battle.register_damage()
+	var dealer := dealer_side
+	if dealer < -10 and battle != null:
+		dealer = int(battle.strike_side)
+	if battle.has_method("note_harm"):
+		battle.note_harm(amount, dealer, side)
 	battle.float_text(position + Vector2(0, -58), str(int(round(amount))), Color("ffd27a"))
 	if not quiet:
 		Sfx.play("hit", 1.08, -6.0)
@@ -332,11 +341,15 @@ func _land_hero() -> void:
 		return
 	strike_sent = true
 	lunge = 1.0
+	if battle != null:
+		battle.arm_strike(self, side)
 	var boosted := blaze > 0.0
 	if pending_kind == "sword":
 		slash = 0.28
 		Sfx.play(Painter.hit_id("katana"), randf_range(0.97, 1.05), -4.0)
 		var power := sword_damage * damage_multiplier
+		if horse_on:
+			power *= 1.3
 		if boosted:
 			power *= 3.0 * blaze_factor
 		var melee = _nearest(sword_reach())
@@ -359,6 +372,8 @@ func _land_hero() -> void:
 		elif _gate_in(shoot_reach):
 			aim_x = gate_x
 		var shot := shoot_damage * damage_multiplier
+		if horse_on:
+			shot *= 1.3
 		var splash := 0.0
 		var burn_kind := ""
 		var burn := 0.0
@@ -369,15 +384,20 @@ func _land_hero() -> void:
 			burn = 9.0
 			if battle.has_method("ember_damage"):
 				burn = float(battle.ember_damage())
-		battle.fire_arrow(Vector2(position.x, road_y), Vector2(aim_x, road_y), shot, side, Color("fff6c8"), shoot_reach, road, true, _gate_in(shoot_reach), false, "hero", burn_kind, burn, splash)
+		battle.fire_arrow(Vector2(position.x, road_y), Vector2(aim_x, road_y), shot, side, Color("fff6c8"), shoot_reach, road, true, _gate_in(shoot_reach), false, "hero", burn_kind, burn, splash, "", self)
+	if battle != null:
+		battle.arm_strike(null, -2)
 
 
 func _pace() -> float:
+	var pace := 1.0
 	if root_left > 0.0:
-		return 0.0
-	if battle != null and battle.has_method("chill_pace"):
-		return float(battle.chill_pace(self))
-	return 1.0
+		pace = 0.0
+	elif battle != null and battle.has_method("chill_pace"):
+		pace = float(battle.chill_pace(self))
+	if horse_on and pace > 0.0:
+		pace *= 2.0
+	return pace
 
 
 func _tick_blaze(delta: float) -> void:
@@ -400,6 +420,8 @@ func _bleed(amount: float) -> void:
 	hp -= amount
 	if battle != null:
 		battle.register_damage()
+		if battle.has_method("note_harm"):
+			battle.note_harm(amount, -2, side)
 		battle.float_text(position + Vector2(0, -58), str(int(round(amount))), Color("ff7a2a"))
 	if hp <= 0.0:
 		hp = 0.0
@@ -428,7 +450,7 @@ func _blaze_melee(melee, power: float) -> void:
 	var burn := 9.0
 	if battle.has_method("ember_damage"):
 		burn = float(battle.ember_damage())
-	battle.lay_hazard("fire", lane, at, 3.0, burn)
+	battle.lay_hazard("fire", lane, at, 3.0, burn, side)
 
 
 func _act_clock() -> Vector2:
@@ -458,6 +480,8 @@ func shove_back(at_x: float) -> void:
 	var lost: float = hp - left
 	hp = left
 	if lost >= 1.0:
+		if battle != null and battle.has_method("note_harm"):
+			battle.note_harm(lost, -2, side)
 		battle.float_text(position + Vector2(0, -58), str(int(round(lost))), Color("9fd4ff"))
 
 
@@ -618,6 +642,48 @@ func _mark_sprite(tex: Texture2D, offset: Vector2) -> Sprite2D:
 func _sync_picture() -> void:
 	_sync_body()
 	_sync_overlays()
+	_sync_mount()
+
+
+func set_horse_aura(on: bool) -> void:
+	if on == horse_on:
+		_sync_mount()
+		return
+	if on:
+		if not alive:
+			return
+		horse_bonus = max_hp * 0.3
+		horse_on = true
+		max_hp += horse_bonus
+		hp += horse_bonus
+		_sync_mount()
+		return
+	var give := horse_bonus
+	horse_on = false
+	horse_bonus = 0.0
+	max_hp = maxf(1.0, max_hp - give)
+	if alive:
+		hp = maxf(1.0, hp - give)
+	_sync_mount()
+
+
+func grant_life_double() -> void:
+	if not alive:
+		return
+	hp *= 2.0
+	base_max_hp *= 2.0
+	max_hp = maxf(max_hp * 2.0, hp)
+	sword_damage *= 2.0
+	shoot_damage *= 2.0
+
+
+func _sync_mount() -> void:
+	if _mount == null:
+		_mount = SuperFight.mount_root(self)
+	if _mount == null:
+		return
+	_mount.visible = horse_on and alive
+	_mount.scale = Vector2(1.0 if facing >= 0.0 else -1.0, 1.0)
 
 
 func _sheet_look() -> Dictionary:

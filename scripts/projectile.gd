@@ -21,6 +21,8 @@ var from_id: String = ""
 var hazard: String = ""
 var hazard_dmg: float = 0.0
 var splash: float = 0.0
+var shot_style: String = ""
+var shot_owner = null
 var trail: Array[Vector2] = []
 var _shaft: Sprite2D
 var _flick_a: Sprite2D
@@ -28,7 +30,7 @@ var _flick_b: Sprite2D
 var _flames: Array[Sprite2D] = []
 
 
-func setup(from: Vector2, aim: Vector2, amount: float, side: int, color: Color, reach: float, road: int, field, heavy: bool = false, may_hit_gate: bool = true, seek_cross: bool = false, shot_from: String = "", hazard_kind: String = "", hazard_amount: float = 0.0, splash_reach: float = 0.0) -> void:
+func setup(from: Vector2, aim: Vector2, amount: float, side: int, color: Color, reach: float, road: int, field, heavy: bool = false, may_hit_gate: bool = true, seek_cross: bool = false, shot_from: String = "", hazard_kind: String = "", hazard_amount: float = 0.0, splash_reach: float = 0.0, style: String = "", owner = null) -> void:
 	battle = field
 	position = from
 	damage = amount
@@ -44,6 +46,8 @@ func setup(from: Vector2, aim: Vector2, amount: float, side: int, color: Color, 
 	hazard = hazard_kind
 	hazard_dmg = hazard_amount
 	splash = splash_reach
+	shot_style = style
+	shot_owner = owner
 	var delta := aim - from
 	if not seek_cross:
 		delta.y = 0.0
@@ -66,6 +70,10 @@ func _ready() -> void:
 		dir = Vector2.RIGHT
 	_shaft.rotation = dir.angle()
 	add_child(_shaft)
+	if shot_style == "road":
+		cosmetic = true
+		_shaft.scale = Vector2(2.6, 2.6)
+		call_deferred("_hit_road")
 	if hazard == "fire" and from_id == "hero":
 		EnhanceFire.ensure()
 		var flame_i: int = 0
@@ -105,6 +113,7 @@ func _process(delta: float) -> void:
 		return
 	if cosmetic:
 		return
+	battle.arm_strike(shot_owner, shooter_side)
 	for foe in battle.hostile_targets(shooter_side):
 		if _perch_miss(foe):
 			continue
@@ -118,9 +127,11 @@ func _process(delta: float) -> void:
 				battle.splash_foes(at, road, damage, shooter_side, splash)
 			else:
 				foe.take_damage(damage, false, from_id, max_dist)
+			battle.arm_strike(null, -2)
 			_end()
 			return
 	if not hits_gate:
+		battle.arm_strike(null, -2)
 		return
 	var gate = battle.gate_for_attacker(shooter_side)
 	if gate != null and gate.hp > 0.0:
@@ -131,7 +142,10 @@ func _process(delta: float) -> void:
 			gate.take_damage(damage)
 			if splash > 0.0 and battle.has_method("splash_foes"):
 				battle.splash_foes(gate_at, lane, damage, shooter_side, splash)
+			battle.arm_strike(null, -2)
 			_end()
+			return
+	battle.arm_strike(null, -2)
 
 
 func _perch_miss(foe) -> bool:
@@ -160,7 +174,12 @@ func _hits(foe) -> bool:
 func _drop_hazard(at: Vector2, road: int) -> void:
 	if hazard == "" or battle == null or not battle.has_method("lay_hazard"):
 		return
-	battle.lay_hazard(hazard, road, at, 3.0, hazard_dmg)
+	battle.lay_hazard(hazard, road, at, 3.0, hazard_dmg, shooter_side)
+
+
+func _hit_road() -> void:
+	if battle != null and battle.has_method("strike_road"):
+		battle.strike_road(lane, damage, shooter_side, shot_owner, from_id)
 
 
 func _end() -> void:

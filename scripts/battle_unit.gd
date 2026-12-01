@@ -4,6 +4,7 @@ const Buff = preload("res://scripts/level_buff.gd")
 const Painter = preload("res://scripts/painter.gd")
 const FrameBake = preload("res://scripts/frame_bake.gd")
 const Stamp = preload("res://scripts/stamp_bake.gd")
+const SuperFight = preload("res://scripts/super_fight.gd")
 
 const BERSERK_TOP := -22.0
 const BERSERK_BOTTOM := 20.0
@@ -115,6 +116,25 @@ var _bar_hp: int = -99999
 var _bar_max: int = -99999
 var _bar_stacks: int = -99999
 var _bar_bits: int = -1
+var super_life: int = 1
+var super_lives: int = 1
+var super_wait: float = 0.0
+var super_base_hp: float = 1.0
+var super_phase: String = ""
+var chain_hits: int = 0
+var burst_left: int = 0
+var super_clock: float = 0.0
+var super_focus = null
+var regen_t: float = 0.0
+var slash_t: float = 0.0
+var horse_on: bool = false
+var horse_bonus: float = 0.0
+var _mount: Node2D = null
+var _lance: Sprite2D = null
+var _saber_root: Node2D = null
+var _saber_blade: Sprite2D = null
+var _saber_sparks: Array = []
+var _saber_arcs: Array = []
 
 
 func setup(field, entry: Dictionary, which_side: int) -> void:
@@ -180,6 +200,9 @@ func setup(field, entry: Dictionary, which_side: int) -> void:
 	bars.z_index = 1
 	add_child(bars)
 	_bar_shell = bars
+	super_base_hp = max_hp
+	if bool(data.get("super", false)):
+		_arm_super_body()
 
 
 func damage_rating() -> float:
@@ -230,7 +253,7 @@ func is_airborne() -> bool:
 	return role == "moth"
 
 
-func take_damage(amount: float, quiet: bool = false, from_id: String = "", from_reach: float = -1.0) -> bool:
+func take_damage(amount: float, quiet: bool = false, from_id: String = "", from_reach: float = -1.0, dealer_side: int = -99) -> bool:
 	if not alive:
 		return false
 	if perched and from_id != "archer":
@@ -248,10 +271,19 @@ func take_damage(amount: float, quiet: bool = false, from_id: String = "", from_
 	hurt = 1.0
 	lunge = maxf(lunge, 0.2)
 	battle.register_damage()
+	var dealer := dealer_side
+	if dealer < -10 and battle != null:
+		dealer = int(battle.strike_side)
+	if battle.has_method("note_harm"):
+		battle.note_harm(amount, dealer, side)
 	battle.float_text(position + Vector2(0, -48), str(int(round(amount))), Color("ffd27a"))
 	if not quiet:
 		Sfx.play("hit", randf_range(0.92, 1.08), -10.0)
+	if from_id != "thorn":
+		_reflect_thorn(amount)
 	if hp <= 0.0:
+		if _open_next_life():
+			return true
 		hp = 0.0
 		alive = false
 		_report_down()
@@ -296,6 +328,8 @@ func _process(delta: float) -> void:
 		if Painter.strike_due(weapon, int(clock.x), clock.y):
 			strike_sent = true
 			_resolve_strike()
+	if battle != null:
+		battle.arm_strike(null, -2)
 	if act <= 0.0:
 		winding = false
 	if lunge <= 0.0:
@@ -331,12 +365,17 @@ func _process(delta: float) -> void:
 	call_flash = maxf(0.0, call_flash - delta)
 	if not perched:
 		hang = move_toward(hang, 0.0, delta * 4.0)
+	_tick_super(delta)
 	if numb > 0.0:
 		winding = false
 		act = 0.0
 		strike_sent = true
 		moving = false
-	if gust_lock > 0.0 or numb > 0.0:
+	if super_wait > 0.0 or super_phase != "":
+		moving = false
+		winding = false
+		act = 0.0
+	elif gust_lock > 0.0 or numb > 0.0:
 		moving = false
 	elif (role == "crow" or role == "cow") and roost > 0.0:
 		roost -= delta
@@ -363,11 +402,14 @@ func _process(delta: float) -> void:
 
 
 func _pace() -> float:
+	var pace := 1.0
 	if root_left > 0.0:
-		return 0.0
-	if battle != null and battle.has_method("chill_pace"):
-		return float(battle.chill_pace(self))
-	return 1.0
+		pace = 0.0
+	elif battle != null and battle.has_method("chill_pace"):
+		pace = float(battle.chill_pace(self))
+	if horse_on and pace > 0.0:
+		pace *= 2.0
+	return pace
 
 
 func _walk(delta: float, rush: float = 1.0) -> void:
@@ -441,8 +483,22 @@ func _support(delta: float) -> void:
 			support_pulse = true
 			pending_foe = target
 		elif role == "buff":
-			battle.set_buff_link(self, target)
-			if target != null and attack_timer <= 0.0 and not winding:
+			if _is_super():
+				var group := _pick_allies(4, false)
+				if not group.is_empty():
+					target = group[0]
+				var power := 0.2 * float(data.get("rank_factor", 1.0)) * float(data.get("buff_power_mult", 1.0))
+				battle.set_buff_group(self, group, power)
+				if not group.is_empty() and attack_timer <= 0.0 and not winding:
+					attack_timer = float(data["interval"])
+					act = 1.0
+					cast_t = 0.55
+					winding = true
+					strike_sent = false
+					support_pulse = false
+			else:
+				battle.set_buff_link(self, target)
+			if not _is_super() and target != null and attack_timer <= 0.0 and not winding:
 				attack_timer = float(data["interval"])
 				act = 1.0
 				cast_t = 0.55
@@ -464,6 +520,9 @@ func _support(delta: float) -> void:
 
 
 func _hunt(delta: float) -> void:
+	if _is_super():
+		_super_hunt(delta)
+		return
 	_try_blink()
 	var prey = _closest_prey()
 	var gate = battle.gate_for_attacker(side)
@@ -628,13 +687,21 @@ func _swing_step(delta: float) -> void:
 	dive_prey = null
 	if landed != null and is_instance_valid(landed) and landed.alive and _is_prey(landed):
 		var swing := float(data.get("swing", data["damage"])) * damage_multiplier
+		if horse_on:
+			swing *= 1.3
+		if battle != null:
+			battle.arm_strike(self, side)
 		landed.take_damage(swing, true, "howler", 70.0)
+		if battle != null:
+			battle.arm_strike(null, -2)
 		lunge = 1.0
 		Sfx.play("hit_blunt", randf_range(0.9, 1.02), -5.0)
 	attack_timer = float(data["interval"])
 
 
 func _try_strike(foe, gate) -> void:
+	if super_phase != "" or super_wait > 0.0:
+		return
 	if attack_timer > 0.0 or winding or gust_lock > 0.0 or numb > 0.0 or loading > 0.0:
 		return
 	attack_timer = float(data["interval"])
@@ -654,25 +721,39 @@ func _act_clock() -> Vector2:
 
 
 func _resolve_strike() -> void:
+	if battle != null:
+		battle.arm_strike(self, side)
 	if support_pulse:
 		support_pulse = false
-		var ally = pending_foe
-		if ally != null and is_instance_valid(ally) and ally.alive:
-			var healed := 40.0 * float(data.get("rank_factor", 1.0))
-			ally.hp = minf(ally.max_hp, ally.hp + healed)
-			if ally.has_method("clear_numb"):
-				ally.clear_numb()
+		var healed := 40.0 * float(data.get("rank_factor", 1.0)) * float(data.get("heal_power", 1.0))
+		var patients: Array = []
+		if _is_super() and role == "heal":
+			patients = _pick_allies(4, true)
+		else:
+			var ally = pending_foe
+			if ally != null:
+				patients.append(ally)
+		for patient in patients:
+			if patient == null or not is_instance_valid(patient) or not patient.alive:
+				continue
+			patient.hp = minf(patient.max_hp, patient.hp + healed)
+			if patient.has_method("clear_numb"):
+				patient.clear_numb()
 			heal_flash = 0.55
 			cast_t = 0.55
-			if "heal_flash" in ally:
-				ally.heal_flash = 0.55
-			battle.float_text(ally.position + Vector2(0, -46), "+%d" % int(round(healed)), Color("8ee0a2"))
+			if "heal_flash" in patient:
+				patient.heal_flash = 0.55
+			battle.float_text(patient.position + Vector2(0, -46), "+%d" % int(round(healed)), Color("8ee0a2"))
 			Sfx.play("heal", randf_range(0.96, 1.05), -8.0)
+		if battle != null:
+			battle.arm_strike(null, -2)
 		return
 	if role == "buff" or role == "drum" or role == "aria":
 		cast_t = 0.55
 		return
 	var amount := float(data["damage"]) * damage_multiplier
+	if horse_on:
+		amount *= 1.3
 	if role == "fan":
 		_strike_fan(amount)
 		return
@@ -700,6 +781,13 @@ func _resolve_strike() -> void:
 		_gunshot(amount, foe, gate, reach)
 		return
 	if role == "ranged":
+		if _is_super() and str(data.get("id", "")) == "archer":
+			if foe != null and _along(foe) <= reach + 8.0:
+				var road_aim := Vector2(position.x + facing * 1600.0, position.y - 16.0)
+				battle.fire_arrow(position + Vector2(0, -16), road_aim, amount, side, Color("fff6c8"), 1800.0, lane, true, false, false, from_id, "", 0.0, 0.0, "road", self)
+			if battle != null:
+				battle.arm_strike(null, -2)
+			return
 		if foe != null and _along(foe) <= reach + 8.0:
 			var cross := int(foe.lane) != lane
 			var aim_y := position.y
@@ -743,8 +831,12 @@ func _resolve_strike() -> void:
 			strike_to = foe.position
 			show_strike = true
 		foe.take_damage(amount, true, from_id, reach)
+		_after_hit(foe)
 	elif gate != null and abs(position.x - gate.front_x) <= siege + 6.0:
 		gate.take_damage(amount)
+		_after_hit(null)
+	if battle != null:
+		battle.arm_strike(null, -2)
 
 
 func _fan(delta: float) -> void:
@@ -1071,6 +1163,8 @@ func catch_gust(at_x: float) -> void:
 	var lost := hp - left
 	hp = left
 	if lost >= 1.0:
+		if battle != null and battle.has_method("note_harm"):
+			battle.note_harm(lost, -2, side)
 		battle.float_text(position + Vector2(0, -48), str(int(round(lost))), Color("9fd4ff"))
 
 
@@ -1335,7 +1429,9 @@ func _support_target():
 	var best = null
 	var best_score := -1.0
 	for ally in battle.support_candidates(side):
-		if ally == self or not ally.alive or int(ally.lane) != lane:
+		if ally == self or not ally.alive:
+			continue
+		if not _is_super() and int(ally.lane) != lane:
 			continue
 		var along: float = float(ally.position.x - position.x) * facing
 		if along < -4.0 or along > float(data["reach"]):
@@ -1425,6 +1521,9 @@ func _body_shift(sc: float) -> float:
 func _keep_picture() -> void:
 	_sync_body()
 	_sync_bars()
+	_sync_mount()
+	_sync_lance()
+	_sync_saber()
 
 
 func _sync_body() -> void:
@@ -1762,6 +1861,395 @@ func _draw_link(ci: Node2D, to: Vector2, ink: Color) -> void:
 	for mote_i in 3:
 		var u := fposmod(bob_time * 0.55 + float(mote_i) * 0.33, 1.0)
 		ci.draw_circle(from.lerp(to, u), 2.6, Color(ink.r, ink.g, ink.b, 0.9))
+
+
+func _is_super() -> bool:
+	return bool(data.get("super", false))
+
+
+func _arm_super_body() -> void:
+	var id := str(data.get("id", ""))
+	if id == "berserker":
+		super_life = 1
+		super_lives = 3
+	if id == "lancer":
+		_lance = SuperFight.lance_sprite(self)
+	if id == "saber":
+		var pack: Dictionary = SuperFight.saber_fx(self)
+		_saber_root = pack["root"]
+		_saber_blade = pack["blade"]
+		_saber_sparks = pack["sparks"]
+		_saber_arcs = pack["arcs"]
+
+
+func _open_next_life() -> bool:
+	if not _is_super() or str(data.get("id", "")) != "berserker":
+		return false
+	if super_life >= 3:
+		return false
+	super_life += 1
+	base_max_hp = super_base_hp * 1.25
+	var nxt := base_max_hp * (1.0 + float(level_power)) + horse_bonus
+	max_hp = nxt
+	hp = nxt
+	super_wait = 3.0
+	alive = true
+	reported = false
+	winding = false
+	act = 0.0
+	strike_sent = true
+	return true
+
+
+func _reflect_thorn(amount: float) -> void:
+	if not _is_super() or str(data.get("id", "")) != "berserker" or super_life < 3:
+		return
+	if battle == null:
+		return
+	var who = battle.strike_owner
+	if who == null or who == self or not is_instance_valid(who) or not who.alive:
+		return
+	if not who.has_method("take_damage"):
+		return
+	who.take_damage(amount * 0.25, true, "thorn", 70.0, side)
+
+
+func _after_hit(foe) -> void:
+	if not _is_super():
+		return
+	var id := str(data.get("id", ""))
+	if id == "shield" and foe != null and is_instance_valid(foe) and foe.alive:
+		if foe.has_method("apply_numb"):
+			foe.apply_numb(1.0)
+		_shove(foe)
+	if (id == "lancer" or id == "saber") and super_phase == "":
+		_note_chain(foe)
+
+
+func _shove(body) -> void:
+	var away := signf(float(body.position.x) - position.x)
+	if absf(away) < 0.1:
+		away = facing
+	body.position.x += away * 84.0
+	if body.has_method("_clamp_x"):
+		body._clamp_x()
+	elif "min_x" in body:
+		body.position.x = clampf(float(body.position.x), float(body.min_x), float(body.max_x))
+
+
+func _note_chain(foe) -> void:
+	chain_hits += 1
+	if chain_hits < 3:
+		return
+	chain_hits = 0
+	super_focus = foe
+	var id := str(data.get("id", ""))
+	if id == "lancer":
+		super_phase = "burst"
+		super_clock = 0.0
+		burst_left = 3
+		attack_timer = 10.0
+		_burst_hit()
+	else:
+		super_phase = "cast"
+		super_clock = 1.0
+		cast_t = 1.0
+		attack_timer = 10.0
+		slash_t = 0.0
+
+
+func _tick_super(delta: float) -> void:
+	if super_wait > 0.0:
+		super_wait = maxf(0.0, super_wait - delta)
+	slash_t = maxf(0.0, slash_t - delta)
+	if _is_super() and str(data.get("id", "")) == "heal" and alive:
+		regen_t += delta
+		if regen_t >= 1.0:
+			regen_t -= 1.0
+			hp = minf(max_hp, hp + max_hp * 0.2)
+	if super_phase == "burst":
+		super_clock += delta
+		var want := mini(3, int(super_clock / 0.25))
+		var done := 3 - burst_left
+		while done < want and burst_left > 0:
+			_burst_hit()
+			burst_left -= 1
+			done = 3 - burst_left
+		if super_clock >= 1.0:
+			super_phase = "rest"
+			super_clock = 2.0
+			attack_timer = 2.0
+	elif super_phase == "cast":
+		super_clock = maxf(0.0, super_clock - delta)
+		cast_t = maxf(cast_t, super_clock)
+		if super_clock <= 0.0:
+			_saber_slash()
+			super_phase = "rest"
+			super_clock = 2.0
+			attack_timer = 2.0
+			slash_t = 0.4
+	elif super_phase == "rest":
+		super_clock = maxf(0.0, super_clock - delta)
+		if super_clock <= 0.0:
+			super_phase = ""
+	_sync_saber()
+
+
+func _burst_hit() -> void:
+	var amount := float(data["damage"]) * damage_multiplier
+	if horse_on:
+		amount *= 1.3
+	var foe = super_focus
+	if foe == null or not is_instance_valid(foe) or not foe.alive:
+		foe = _nearest_foe()
+	if battle != null:
+		battle.arm_strike(self, side)
+	if foe != null and is_instance_valid(foe) and foe.alive:
+		foe.take_damage(amount, true, str(data.get("id", "")), float(data["reach"]))
+		lunge = 1.0
+	else:
+		var gate = battle.gate_for_attacker(side)
+		var reach := float(data["reach"])
+		if gate != null and abs(position.x - gate.front_x) <= reach + 8.0:
+			gate.take_damage(amount)
+	if battle != null:
+		battle.arm_strike(null, -2)
+
+
+func _saber_slash() -> void:
+	var amount := float(data["damage"]) * damage_multiplier * 4.0
+	if horse_on:
+		amount *= 1.3
+	var reach := 330.0
+	if battle != null:
+		battle.arm_strike(self, side)
+	for body in battle.characters_on_road(-1):
+		if body == self or not body.alive or not body.has_method("take_damage"):
+			continue
+		var along := (float(body.position.x) - position.x) * facing
+		if along < -40.0 or along > reach:
+			continue
+		body.take_damage(amount, true, "saber", reach)
+	if battle != null:
+		battle.arm_strike(null, -2)
+	lunge = 1.0
+	Sfx.play(Painter.hit_id("katana"), 0.86, -4.0)
+
+
+func _super_hunt(delta: float) -> void:
+	var prey = _long_prey()
+	var gate = battle.gate_for_attacker(side)
+	var reach := float(data["reach"])
+	if prey == null:
+		if blink_wait <= 0.0 and attack_timer <= 0.0:
+			_cut_gate(gate)
+		else:
+			moving = true
+			_walk(delta)
+			_clamp_x()
+		return
+	var same := int(prey.lane) == lane
+	var along := _along(prey)
+	if blink_wait <= 0.0 and (not same or along > reach or along < 0.0):
+		_blink_before(prey)
+		if int(prey.lane) == lane and _along(prey) <= reach:
+			_try_strike(prey, gate)
+		return
+	if not same:
+		moving = true
+		_step_toward_lane(int(prey.lane), delta)
+		return
+	if along <= reach:
+		moving = false
+		_try_strike(prey, gate)
+		return
+	moving = true
+	_walk(delta)
+	_clamp_x()
+
+
+func _long_prey():
+	var best = null
+	var best_d := 100000.0
+	for foe in battle.hostile_targets(side):
+		if not foe.alive or _banned_lancer(foe):
+			continue
+		if _reach_of(foe) < 140.0:
+			continue
+		var dist := absf(float(foe.position.x) - position.x) + absf(float(foe.position.y) - position.y) * 0.25
+		if dist < best_d:
+			best_d = dist
+			best = foe
+	return best
+
+
+func _reach_of(body) -> float:
+	var reach := 0.0
+	if "attack_reach" in body:
+		reach = float(body.attack_reach)
+	if "shoot_reach" in body:
+		reach = maxf(reach, float(body.shoot_reach))
+	return reach
+
+
+func _banned_lancer(body) -> bool:
+	if not ("data" in body):
+		return false
+	var info = body.data
+	if not info is Dictionary:
+		return false
+	return str(info.get("id", "")) == "lancer" and bool(info.get("super", false))
+
+
+func _blink_before(prey) -> void:
+	var old := position
+	lane = int(prey.lane)
+	position.y = battle.lane_y(lane)
+	var dest := float(prey.position.x) - facing * 36.0
+	dest = clampf(dest, battle.player_front + 8.0, battle.enemy_front - 8.0)
+	position.x = dest
+	blink_wait = 0.45
+	battle.poof(old, Color("d7c4ff"))
+	battle.poof(position, Color("f3e6c8"))
+	Sfx.play("blink", 1.0, -4.0)
+
+
+func _cut_gate(gate) -> void:
+	if gate == null:
+		return
+	var old := position
+	var dest := float(gate.front_x) - facing * 42.0
+	dest = clampf(dest, battle.player_front + 8.0, battle.enemy_front - 8.0)
+	position.x = dest
+	battle.poof(old, Color("d7c4ff"))
+	battle.poof(position, Color("f3e6c8"))
+	var amount := float(data["damage"]) * damage_multiplier * 3.0
+	if horse_on:
+		amount *= 1.3
+	if battle != null:
+		battle.arm_strike(self, side)
+	gate.take_damage(amount)
+	if battle != null:
+		battle.arm_strike(null, -2)
+	blink_wait = float(data["interval"])
+	attack_timer = float(data["interval"])
+	Sfx.play("blink", 1.0, -4.0)
+
+
+func _pick_allies(limit: int, lowest: bool) -> Array:
+	var picked: Array = []
+	var guard := 0
+	while picked.size() < limit and guard < 8:
+		guard += 1
+		var best = null
+		var best_score := -1.0
+		for ally in battle.support_candidates(side):
+			if ally == self or not ally.alive or picked.has(ally):
+				continue
+			var along: float = float(ally.position.x - position.x) * facing
+			if along < -4.0 or along > float(data["reach"]):
+				continue
+			if lowest and ally.hp >= ally.max_hp - 0.5:
+				continue
+			var score := float(ally.damage_rating())
+			if lowest:
+				score = 100000.0 - float(ally.hp)
+			if score > best_score:
+				best_score = score
+				best = ally
+		if best == null:
+			break
+		picked.append(best)
+	return picked
+
+
+func set_horse_aura(on: bool) -> void:
+	if on == horse_on:
+		_sync_mount()
+		return
+	if on:
+		if not alive:
+			return
+		horse_bonus = max_hp * 0.3
+		horse_on = true
+		max_hp += horse_bonus
+		hp += horse_bonus
+		_sync_mount()
+		return
+	var give := horse_bonus
+	horse_on = false
+	horse_bonus = 0.0
+	max_hp = maxf(1.0, max_hp - give)
+	if alive:
+		hp = maxf(1.0, hp - give)
+	_sync_mount()
+
+
+func grant_life_double() -> void:
+	if not alive:
+		return
+	hp *= 2.0
+	base_max_hp *= 2.0
+	max_hp = maxf(max_hp, hp)
+	var dmg := int(data.get("damage", 0))
+	if dmg > 0:
+		data["damage"] = dmg * 2
+
+
+func _sync_mount() -> void:
+	if horse_on and _mount == null:
+		_mount = SuperFight.mount_root(self)
+	if _mount == null:
+		return
+	_mount.visible = horse_on and alive
+	_mount.scale = Vector2(1.0 if facing >= 0.0 else -1.0, 1.0)
+
+
+func _sync_lance() -> void:
+	if _lance == null:
+		return
+	var length := maxf(36.0, float(data.get("reach", 140.0)) * 0.55)
+	_lance.position = Vector2(facing * 18.0, -18.0)
+	_lance.scale = Vector2(facing * length, 3.0)
+
+
+func _sync_saber() -> void:
+	if _saber_root == null:
+		return
+	var show := super_phase == "cast" or slash_t > 0.0
+	_saber_root.visible = show
+	if not show:
+		return
+	var gather := 1.0
+	if super_phase == "cast":
+		gather = 1.0 - clampf(super_clock, 0.0, 1.0)
+	var swing := 0.0
+	if slash_t > 0.0:
+		swing = 1.0 - clampf(slash_t / 0.4, 0.0, 1.0)
+	if _saber_blade != null:
+		var tilt := 0.0
+		if slash_t > 0.0:
+			tilt = swing
+		_saber_blade.rotation = lerpf(-PI * 0.5, PI * 0.5, tilt)
+		_saber_blade.position = Vector2(0, -58)
+	var tip := Vector2(0, -96)
+	var spark_i := 0
+	while spark_i < _saber_sparks.size():
+		var spark: Sprite2D = _saber_sparks[spark_i]
+		var ang := bob_time * 3.2 + float(spark_i) * TAU / 6.0
+		var rad := lerpf(52.0, 6.0, gather)
+		spark.position = tip + Vector2(cos(ang), sin(ang)) * rad
+		spark.visible = super_phase == "cast"
+		spark_i += 1
+	var arc_i := 0
+	while arc_i < _saber_arcs.size():
+		var arc: Sprite2D = _saber_arcs[arc_i]
+		arc.visible = slash_t > 0.0
+		if battle != null and arc_i < battle.lane_ys.size():
+			var local_y := float(battle.lane_ys[arc_i]) - position.y
+			arc.position = Vector2(facing * 90.0, local_y)
+			arc.scale = Vector2(1.8 * facing, 1.15)
+		arc_i += 1
 
 
 class BarShell extends Node2D:
