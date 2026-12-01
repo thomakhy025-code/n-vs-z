@@ -103,5 +103,21 @@ service cloud.firestore {
         && request.resource.data.updated is timestamp;
       allow delete: if false;
     }
+    // invasions/{uid}.plan is waves~gems~skills.
+    // A full plan of real ids fits in 927 characters: walker costs 4,
+    // so waves 60, 80, 100, 100, 100 hold 15+20+25+25+25 of them (779),
+    // ten longest gem ids add 77, ten dispel skills add 69, and two separators add 2.
+    match /invasions/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['plan', 'updated'])
+        && request.resource.data.plan is string
+        && request.resource.data.plan.size() > 0
+        && request.resource.data.plan.size() <= 927
+        && request.resource.data.plan.matches('^[A-Za-z0-9,;|~]+$')
+        && request.resource.data.updated is timestamp;
+      allow delete: if false;
+    }
   }
 }

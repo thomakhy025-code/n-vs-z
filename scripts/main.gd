@@ -298,6 +298,10 @@ var invasion_gems: String = ""
 var invasion_skills: String = ""
 var invasion_plan: Dictionary = {}
 var invasion_found: bool = false
+var invasion_remote: bool = false
+var invasion_owner: String = ""
+var invasion_wait: bool = false
+var invasion_left: float = 0.0
 
 
 func _ready() -> void:
@@ -849,6 +853,12 @@ func _show_code() -> void:
 
 
 func _process(_delta: float) -> void:
+	if invasion_wait:
+		invasion_left -= _delta
+		if invasion_left <= 0.0:
+			_use_builtin_invasion()
+			if screen == "invasion_defend":
+				_show_invasion_defend()
 	if not OS.has_feature("web"):
 		return
 	if screen == "code" and code_note != null:
@@ -3420,6 +3430,7 @@ func _bind_cloud() -> void:
 	Cloud.save_arrived.connect(_on_cloud_save)
 	Cloud.profile_arrived.connect(_on_profile)
 	Cloud.board_arrived.connect(_on_board)
+	Cloud.invasions_arrived.connect(_on_invasions)
 
 
 func _on_account() -> void:
@@ -4451,6 +4462,9 @@ func _on_rematch() -> void:
 
 func _show_invasion() -> void:
 	invasion_found = false
+	invasion_remote = false
+	invasion_owner = ""
+	invasion_wait = false
 	screen = "invasion"
 	var box := _open_page("Invasion")
 	var lead := UiSkin.label("You build five waves, then save them. You do not fight that battle live.", 16, Color("3a2a22"))
@@ -4489,28 +4503,105 @@ func _show_invasion_attack() -> void:
 func _show_invasion_defend() -> void:
 	screen = "invasion_defend"
 	var box := _open_page("Invasion")
-	var line := "Search for another player's saved attack, then fight it on the three roads."
-	if invasion_found:
-		line = "No other saved invasion was found. A built-in attack is ready."
-	var lead := UiSkin.label(line, 16, Color("3a2a22"))
+	var lead := UiSkin.label(_invasion_status(), 16, Color("3a2a22"))
 	lead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lead.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(lead)
-	if not invasion_found:
-		box.add_child(_menu_button("Search", Color("7d9a6a"), _search_invasion, 420))
-	else:
-		box.add_child(_menu_button("Fight", Color("c44536"), _launch_invasion, 420))
+	if not invasion_wait:
+		if not invasion_found:
+			box.add_child(_menu_button("Search", Color("7d9a6a"), _search_invasion, 420))
+		else:
+			box.add_child(_menu_button("Fight", Color("c44536"), _launch_invasion, 420))
 	var back := _menu_button("Back", Color("f3e6c8"), _show_invasion, 220, 18)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(back)
 
 
+func _invasion_status() -> String:
+	if invasion_wait:
+		return "Searching for a saved attack."
+	if invasion_remote:
+		if invasion_owner == "":
+			return "A saved attack by another player is ready."
+		return Tr.t("A saved attack by %s is ready.") % invasion_owner
+	if invasion_found:
+		return "No other saved invasion was found. A built-in attack is ready."
+	return "Search for another player's saved attack, then fight it on the three roads."
+
+
 func _search_invasion() -> void:
-	# Profiles have no field the current rules would accept for this plan.
+	if not Cloud.signed_in:
+		_use_builtin_invasion()
+		_show_invasion_defend()
+		return
+	invasion_wait = true
+	invasion_left = 20.0
+	invasion_found = false
+	invasion_remote = false
+	invasion_owner = ""
+	_show_invasion_defend()
+	Cloud.search_invasions()
+
+
+func _use_builtin_invasion() -> void:
 	invasion_plan = Invasion.fallback_plan()
 	invasion_found = true
-	_show_invasion_defend()
+	invasion_remote = false
+	invasion_owner = ""
+	invasion_wait = false
+
+
+func _on_invasions(rows: Array) -> void:
+	if not invasion_wait:
+		return
+	invasion_wait = false
+	var choices: Array = []
+	var mine := Cloud.uid()
+	for item in rows:
+		if not (item is Dictionary):
+			continue
+		var row: Dictionary = item
+		var row_uid := str(row.get("uid", ""))
+		if row_uid == "" or row_uid == mine:
+			continue
+		var loaded := Invasion.unpack_text(str(row.get("plan", "")))
+		if Invasion.plan_ids(loaded).is_empty():
+			continue
+		choices.append({"plan": loaded, "name": _invasion_name(str(row.get("name", "")))})
+	if choices.is_empty():
+		_use_builtin_invasion()
+	else:
+		var picked: Variant = choices[randi() % choices.size()]
+		_take_invasion_choice(picked)
+	if screen == "invasion_defend":
+		_show_invasion_defend()
+
+
+func _take_invasion_choice(picked: Variant) -> void:
+	invasion_plan = Invasion.fallback_plan()
+	invasion_owner = ""
+	invasion_remote = false
+	invasion_found = true
+	if not (picked is Dictionary):
+		return
+	var pick: Dictionary = picked
+	var body: Variant = pick.get("plan", {})
+	if not (body is Dictionary):
+		return
+	var plan: Dictionary = body
+	if Invasion.plan_ids(plan).is_empty():
+		return
+	invasion_plan = plan
+	invasion_owner = str(pick.get("name", ""))
+	invasion_remote = true
+
+
+func _invasion_name(raw: String) -> String:
+	var cleaned := _clean_name(raw)
+	if cleaned.length() < 2:
+		return ""
+	return cleaned
 
 
 func _on_invasion_saved(waves_text: String, gems_text: String, skills_text: String) -> void:
@@ -4518,6 +4609,11 @@ func _on_invasion_saved(waves_text: String, gems_text: String, skills_text: Stri
 	invasion_gems = gems_text
 	invasion_skills = skills_text
 	_save_progress()
+	if not Cloud.signed_in:
+		return
+	var shared := Invasion.share_text(invasion_waves, invasion_gems, invasion_skills)
+	if shared != "":
+		Cloud.push_invasion(shared)
 
 
 func _launch_invasion() -> void:
@@ -4549,9 +4645,10 @@ func _open_invasion() -> void:
 func invasion_again() -> void:
 	Engine.time_scale = 1.0
 	_drop_battle()
+	invasion_wait = false
 	invasion_found = true
-	if invasion_plan.is_empty():
-		invasion_plan = Invasion.fallback_plan()
+	if invasion_plan.is_empty() or Invasion.plan_ids(invasion_plan).is_empty():
+		_use_builtin_invasion()
 	_show_invasion_defend()
 
 

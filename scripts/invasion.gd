@@ -1,8 +1,10 @@
 extends RefCounted
 
 # One saved attack: five waves, a diamond order, and a wave-5 skill order.
-# The plan is stored in its own progress keys. A cloud profile has no field
-# that can hold it, so a defender searches this device and then a built-in attack.
+# The plan is stored in its own progress keys. A signed-in Save also uploads
+# invasions/{uid} as one plan string. Search reads another account's plan.
+
+const PLAN_CAP := 927
 
 const Catalog = preload("res://scripts/unit_catalog.gd")
 const Story = preload("res://scripts/story.gd")
@@ -160,6 +162,48 @@ static func pack_plan(plan: Dictionary) -> Dictionary:
 		"gems": _pack_gems(plan.get("gems", [])),
 		"skills": _pack_skills(plan.get("skills", [])),
 	}
+
+
+static func pack_text(plan: Dictionary) -> String:
+	var packed := pack_plan(plan)
+	return str(packed.get("waves", "")) + "~" + str(packed.get("gems", "")) + "~" + str(packed.get("skills", ""))
+
+
+static func share_text(waves_text: String, gems_text: String, skills_text: String) -> String:
+	if not _waves_fit(waves_text):
+		return ""
+	var plan := read_plan(waves_text, gems_text, skills_text, known_ids())
+	if plan_ids(plan).is_empty() or not within_budget(plan):
+		return ""
+	var text := pack_text(plan)
+	if text.length() == 0 or text.length() > PLAN_CAP or not _plan_chars(text):
+		return ""
+	return text
+
+
+static func unpack_text(text: String) -> Dictionary:
+	if text.length() == 0 or text.length() > PLAN_CAP or not _plan_chars(text):
+		return empty_plan()
+	var bits: PackedStringArray = text.split("~", true)
+	if bits.size() != 3:
+		return empty_plan()
+	var waves_text := str(bits[0])
+	var gems_text := str(bits[1])
+	var skills_text := str(bits[2])
+	if not _waves_fit(waves_text):
+		return empty_plan()
+	var plan := read_plan(waves_text, gems_text, skills_text, known_ids())
+	if plan_ids(plan).is_empty() or not within_budget(plan):
+		return empty_plan()
+	return plan
+
+
+static func known_ids() -> Array:
+	var ids: Array = []
+	var seen: Dictionary = {}
+	_collect_ids(ids, seen, Catalog.player_roster())
+	_collect_ids(ids, seen, Catalog.enemy_roster())
+	return ids
 
 
 static func pack_waves(raw: Variant) -> String:
@@ -346,6 +390,57 @@ static func _row(id: String) -> Dictionary:
 	if row.is_empty():
 		row = Catalog.find_in(Catalog.enemy_roster(), id)
 	return row
+
+
+static func _collect_ids(ids: Array, seen: Dictionary, roster: Array) -> void:
+	for row in roster:
+		if row is Dictionary:
+			var entry: Dictionary = row
+			_push_id(ids, seen, str(entry.get("id", "")))
+
+
+static func _waves_fit(waves_text: String) -> bool:
+	if waves_text == "":
+		return true
+	var parts: PackedStringArray = waves_text.split("|", true)
+	if parts.size() != 5:
+		return false
+	var wave_i := 0
+	while wave_i < 5:
+		var spent := 0
+		var lane_bits: PackedStringArray = str(parts[wave_i]).split(";", true)
+		if lane_bits.size() != 3:
+			return false
+		var lane_i := 0
+		while lane_i < 3:
+			var lane_text := str(lane_bits[lane_i])
+			if lane_text != "":
+				var id_bits: PackedStringArray = lane_text.split(",", false)
+				for part in id_bits:
+					var ident := str(part).strip_edges()
+					var cost := cost_of(ident)
+					if cost <= 0:
+						return false
+					spent += cost
+			lane_i += 1
+		if spent > BUDGETS[wave_i]:
+			return false
+		wave_i += 1
+	return true
+
+
+static func _plan_chars(text: String) -> bool:
+	var i := 0
+	while i < text.length():
+		var code := text.unicode_at(i)
+		var digit := code >= 48 and code <= 57
+		var upper := code >= 65 and code <= 90
+		var lower := code >= 97 and code <= 122
+		var mark := code == 44 or code == 59 or code == 124 or code == 126
+		if not digit and not upper and not lower and not mark:
+			return false
+		i += 1
+	return true
 
 
 static func _push_id(ids: Array, seen: Dictionary, id: String) -> void:

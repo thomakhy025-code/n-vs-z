@@ -1,12 +1,14 @@
 extends Node
 ## Website accounts. Guest play stays in the local progress file.
 ## Google sign-in stores that same progress under the player's account.
+## A signed-in invasion plan is uploaded to invasions/{uid} for other accounts to search.
 ## Desktop builds never call the JavaScript bridge.
 
 signal account_changed
 signal save_arrived(data: Dictionary)
 signal profile_arrived(data: Dictionary)
 signal board_arrived(rows: Array)
+signal invasions_arrived(rows: Array)
 
 const API_KEY := "AIzaSyCyiYPfJ2oS2Dx4UTXzKVmbLgDVUUyHZYk"
 const AUTH_DOMAIN := "n-vs-z-saves.firebaseapp.com"
@@ -28,12 +30,13 @@ var _last_push: String = ""
 var _last_profile: String = ""
 var _last_board: String = ""
 var _last_profile_push: String = ""
+var _last_invasion_push: String = ""
 var _wait: float = 0.0
 
 const BOOT := """
 (function(){
   if (window.__acct) return;
-  window.__acct = {status:'boot', uid:'', name:'', email:'', error:'', saveJson:'', profileJson:'', boardJson:'', gen:0, started:false, want:false, cfg:null, auth:null, db:null, pendingToken:'', wantBoard:false, wantSignIn:false, boardTimer:0, boardBusy:false};
+  window.__acct = {status:'boot', uid:'', name:'', email:'', error:'', saveJson:'', profileJson:'', boardJson:'', invasionJson:'', gen:0, started:false, want:false, cfg:null, auth:null, db:null, pendingToken:'', wantBoard:false, wantSignIn:false, boardTimer:0, boardBusy:false};
   function keepLetters(raw) {
     var out = '';
     var text = String(raw || '');
@@ -76,10 +79,12 @@ const BOOT := """
     var save = a.saveJson || '';
     var profile = a.profileJson || '';
     var board = a.boardJson || '';
+    var invasion = a.invasionJson || '';
     a.saveJson = '';
     a.profileJson = '';
     a.boardJson = '';
-    return [a.gen, a.status, clean(a.uid), clean(a.name), clean(a.email), clean(a.error), save, profile, board].join('<<NV>>');
+    a.invasionJson = '';
+    return [a.gen, a.status, clean(a.uid), clean(a.name), clean(a.email), clean(a.error), save, profile, board, invasion].join('<<NV>>');
   };
   function loadScript(src, next, fail) {
     var tag = document.createElement('script');
@@ -283,6 +288,79 @@ const BOOT := """
     });
     return '1';
   };
+  function planTextOk(text) {
+    if (!text || text.length > 927) return false;
+    return /^[A-Za-z0-9,;|~]+$/.test(text);
+  }
+  window.nvAcctPushInvasion = function(plan) {
+    var a = window.__acct;
+    if (!a.auth || !a.auth.currentUser || !a.db) return '0';
+    var text = String(plan || '');
+    if (!planTextOk(text)) return '0';
+    a.db.collection('invasions').doc(a.auth.currentUser.uid).set({
+      plan: text,
+      updated: firebase.firestore.FieldValue.serverTimestamp()
+    }).catch(function() {
+      a.error = 'Could not save the invasion.';
+    });
+    return '1';
+  };
+  window.nvAcctSearchInvasions = function() {
+    var a = window.__acct;
+    function publish(rows) {
+      a.invasionJson = JSON.stringify(rows || []);
+      a.gen += 1;
+    }
+    if (!a.db || !a.auth || !a.auth.currentUser) {
+      publish([]);
+      return;
+    }
+    var mine = a.auth.currentUser.uid;
+    function namesOf(ps) {
+      var names = {};
+      if (!ps) return names;
+      ps.forEach(function(doc) {
+        var d = doc.data() || {};
+        names[doc.id] = keepLetters(d.name);
+      });
+      return names;
+    }
+    var people = new Promise(function(resolve) {
+      var settled = false;
+      var timer = setTimeout(function() {
+        if (settled) return;
+        settled = true;
+        resolve(null);
+      }, 8000);
+      a.db.collection('profiles').get().then(function(ps) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(ps);
+      }).catch(function() {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(null);
+      });
+    });
+    a.db.collection('invasions').get().then(function(snap) {
+      return people.then(function(ps) {
+        var names = namesOf(ps);
+        var rows = [];
+        snap.forEach(function(doc) {
+          if (doc.id === mine) return;
+          var d = doc.data() || {};
+          var plan = String(d.plan || '');
+          if (!planTextOk(plan)) return;
+          rows.push({uid: doc.id, plan: plan, name: names[doc.id] || ''});
+        });
+        publish(rows);
+      });
+    }).catch(function() {
+      publish([]);
+    });
+  };
   function clearBoardNote(a) {
     if (a.error === 'Could not load the ranking.' || a.error === 'Sign in with Google to see the ranking.' || a.error === 'Could not reach Google.' || a.error === 'Still connecting. Try again in a moment.') {
       a.error = '';
@@ -438,6 +516,24 @@ func load_board() -> void:
 	JavaScriptBridge.eval("nvAcctLoadBoard()", true)
 
 
+func push_invasion(plan: String) -> void:
+	if not OS.has_feature("web") or not configured() or not signed_in:
+		return
+	if plan == "" or plan == _last_invasion_push:
+		return
+	var sent: Variant = JavaScriptBridge.eval("nvAcctPushInvasion(" + JSON.stringify(plan) + ")", true)
+	if str(sent) != "1":
+		return
+	_last_invasion_push = plan
+
+
+func search_invasions() -> void:
+	if not OS.has_feature("web") or not configured() or not signed_in:
+		invasions_arrived.emit([])
+		return
+	JavaScriptBridge.eval("nvAcctSearchInvasions()", true)
+
+
 func _poll() -> void:
 	var raw: Variant = JavaScriptBridge.eval("nvAcctState()", true)
 	var text := str(raw)
@@ -463,6 +559,7 @@ func _poll() -> void:
 	if not signed_in:
 		hold_push = true
 		profile_ready = false
+		_last_invasion_push = ""
 		if was_signed:
 			_last_push = ""
 			_last_profile = ""
@@ -499,3 +596,13 @@ func _poll() -> void:
 		else:
 			last_error = "Could not load the ranking."
 			account_changed.emit()
+	if parts.size() < 10:
+		return
+	var found_text := str(parts[9])
+	if found_text == "":
+		return
+	var found_parsed: Variant = JSON.parse_string(found_text)
+	if found_parsed is Array:
+		invasions_arrived.emit(found_parsed)
+	else:
+		invasions_arrived.emit([])
