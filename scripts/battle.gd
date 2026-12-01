@@ -336,6 +336,7 @@ func begin_duel(local_ids: Array, other_ids: Array, side: int, runs_world: bool,
 
 func _build_world() -> void:
 	var scenery = SceneryScript.new()
+	scenery.level_no = level_no
 	add_child(scenery)
 	var metrics: Dictionary = scenery.metrics()
 	vp = metrics["size"]
