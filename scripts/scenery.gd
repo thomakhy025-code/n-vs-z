@@ -821,35 +821,42 @@ class Meadow:
 	func _home_life(foot: Vector2) -> void:
 		if company.is_empty():
 			return
-		var fire := foot + Vector2(250.0, 78.0)
+		var view := get_viewport_rect().size
+		if view.x < 200.0:
+			view = Vector2(1280, 720)
+		var right := view.x - 560.0
+		var tree := foot + Vector2(-188.0, 18.0)
+		var fire := Vector2(foot.x + 284.0, view.y * 0.86)
+		if fire.x > right - 180.0:
+			fire.x = right - 180.0
 		_campfire(fire)
-		if _home_has("berserker"):
-			_villager("berserker", fire + Vector2(-108.0, -18.0), 1.0, 1.35, "sit")
-		if _home_has("shield"):
-			_villager("shield", fire + Vector2(-36.0, -48.0), 1.0, 1.15, "sit")
-		if _home_has("hero"):
-			_villager("hero", fire + Vector2(-92.0, 36.0), 1.0, 1.4, "sit")
-		if _home_has("heal"):
-			_villager("heal", fire + Vector2(96.0, -8.0), -1.0, 1.2, "sit")
-		if _home_has("level"):
-			_villager("level", fire + Vector2(28.0, 58.0), -1.0, 1.15, "read")
-		if _home_has("sword"):
-			_villager("sword", foot + Vector2(70.0, 58.0), 1.0, 1.2, "clean")
-		if _home_has("saber"):
-			_villager("saber", foot + Vector2(188.0, 108.0), 1.0, 1.2, "clean")
 		if _home_has("archer") and _home_has("lancer"):
-			_villager("archer", foot + Vector2(360.0, -16.0), 1.0, 1.15, "talk")
-			_villager("lancer", foot + Vector2(430.0, -4.0), -1.0, 1.15, "talk")
+			_villager("archer", Vector2(minf(foot.x + 284.0, right - 150.0), view.y * 0.52), 1.0, 1.1, "talk")
+			_villager("lancer", Vector2(right - 8.0, view.y * 0.56), -1.0, 1.1, "talk")
 		elif _home_has("archer"):
-			_villager("archer", foot + Vector2(370.0, -8.0), -1.0, 1.15, "talk")
+			_villager("archer", Vector2(lerpf(foot.x + 220.0, right, 0.55), view.y * 0.54), -1.0, 1.15, "talk")
 		elif _home_has("lancer"):
-			_villager("lancer", foot + Vector2(380.0, -8.0), 1.0, 1.15, "talk")
+			_villager("lancer", Vector2(lerpf(foot.x + 220.0, right, 0.55), view.y * 0.56), 1.0, 1.15, "talk")
+		if _home_has("shield"):
+			_villager("shield", Vector2(minf(foot.x + 174.0, right - 220.0), view.y * 0.60), 1.0, 1.15, "sit")
 		if _home_has("horse"):
-			_villager("horse", foot + Vector2(-200.0, 112.0), 1.0, 1.05, "graze")
+			_villager("horse", Vector2(minf(foot.x + 324.0, right - 110.0), view.y * 0.64), -1.0, 1.05, "graze")
 		if _home_has("assassin"):
-			_villager("assassin", foot + Vector2(-48.0, 148.0), 1.0, 1.1, "sleep")
+			_villager("assassin", tree + Vector2(-15.0, -61.0), 1.0, 1.1, "sleep")
 		if _home_has("suicide"):
-			_villager("suicide", foot + Vector2(300.0, 150.0), -1.0, 1.05, "sleep")
+			_villager("suicide", tree + Vector2(22.0, -60.0), -1.0, 1.05, "sleep")
+		if _home_has("berserker"):
+			_villager("berserker", Vector2(foot.x + 224.0, view.y * 0.77), 1.0, 1.3, "sit")
+		if _home_has("sword"):
+			_villager("sword", foot + Vector2(104.0, 128.0), 1.0, 1.15, "clean")
+		if _home_has("heal"):
+			_villager("heal", Vector2(right - 40.0, view.y * 0.83), -1.0, 1.15, "sit")
+		if _home_has("saber"):
+			_villager("saber", Vector2(foot.x + 34.0, view.y - 48.0), 1.0, 1.15, "clean")
+		if _home_has("hero"):
+			_villager("hero", Vector2(foot.x + 234.0, view.y - 56.0), 1.0, 1.35, "sit")
+		if _home_has("level"):
+			_villager("level", Vector2(right - 80.0, view.y - 48.0), -1.0, 1.1, "read")
 
 	func _home_has(kind: String) -> bool:
 		return company.has(kind)
@@ -899,7 +906,8 @@ class Meadow:
 		if job == "sleep":
 			var font := ThemeDB.fallback_font
 			var drift := sin(clock * 1.6) * 4.0
-			draw_string(font, at + Vector2(16.0, -36.0 + drift), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.96, 0.95, 0.88, 0.75))
+			var z_side := -28.0 if face > 0.0 else 28.0
+			draw_string(font, at + Vector2(z_side, -22.0 + drift), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.96, 0.95, 0.88, 0.75))
 
 
 class Festive:
