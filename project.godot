@@ -9,6 +9,11 @@ config/description="A side-view gate battle. Choose six soldiers, hold your gate
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0.07, 0.055, 0.047, 1)
+boot_splash/show_image=true
+boot_splash/image="res://art/load_poster.png"
+boot_splash/fullsize=true
+boot_splash/use_filter=true
 
 [autoload]
 
