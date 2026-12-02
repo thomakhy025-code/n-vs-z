@@ -44,10 +44,20 @@ func mood(place: String) -> void:
 	var id := _mood_id(place)
 	if id == _mood and _bed != null and _bed.playing:
 		return
-	_mood = id
+	_play_bed(id)
+
+
+func gate() -> void:
+	if _mood == "gate_loop" and _bed != null and _bed.playing:
+		return
+	_play_bed("gate_loop")
+
+
+func _play_bed(id: String) -> void:
 	var stream := _stream(id)
 	if stream == null or _bed == null:
 		return
+	_mood = id
 	if stream is AudioStreamWAV:
 		var wave := (stream as AudioStreamWAV).duplicate() as AudioStreamWAV
 		wave.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -111,17 +121,17 @@ func hush() -> void:
 
 
 func stop_mood() -> void:
-	_mood = ""
 	_voice_len = 0.0
-	if _bed != null:
-		_bed.stop()
 	if _voice != null:
 		_voice.stop()
 	if _shout != null:
 		_shout.stop()
+	gate()
 
 
 func _mood_db(id: String) -> float:
+	if id == "gate_loop":
+		return -18.0
 	if id == "story_dread" or id == "story_war":
 		return -16.0
 	return -13.0
