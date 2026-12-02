@@ -1,5 +1,7 @@
 extends Node2D
 
+const PainterScript = preload("res://scripts/painter.gd")
+
 var stars: PackedVector2Array = PackedVector2Array()
 var ash: Array = []
 var level_no: int = 0
@@ -525,6 +527,7 @@ class Meadow:
 	extends Node2D
 
 	var diamonds: int = 0
+	var company: Array = []
 	var flies: Array = []
 	var clock: float = 0.0
 
@@ -576,6 +579,7 @@ class Meadow:
 		_plant(Vector2(36.0, size.y - 18.0), 1.15)
 		_plant(Vector2(78.0, size.y - 8.0), 0.85)
 		_plant(Vector2(foot.x - 150.0, size.y - 12.0), 0.7)
+		_home_life(foot)
 		var fly_i := 0
 		while fly_i < flies.size():
 			var raw: Variant = flies[fly_i]
@@ -813,6 +817,89 @@ class Meadow:
 		]), Color("f6d76a"))
 		if font != null:
 			draw_string(font, board.position + Vector2(32.0, 25.0), caption, HORIZONTAL_ALIGNMENT_LEFT, board.size.x - 40.0, 18, Color("3a2414"))
+
+	func _home_life(foot: Vector2) -> void:
+		if company.is_empty():
+			return
+		var fire := foot + Vector2(250.0, 78.0)
+		_campfire(fire)
+		if _home_has("berserker"):
+			_villager("berserker", fire + Vector2(-108.0, -18.0), 1.0, 1.35, "sit")
+		if _home_has("shield"):
+			_villager("shield", fire + Vector2(-36.0, -48.0), 1.0, 1.15, "sit")
+		if _home_has("hero"):
+			_villager("hero", fire + Vector2(-92.0, 36.0), 1.0, 1.4, "sit")
+		if _home_has("heal"):
+			_villager("heal", fire + Vector2(96.0, -8.0), -1.0, 1.2, "sit")
+		if _home_has("level"):
+			_villager("level", fire + Vector2(28.0, 58.0), -1.0, 1.15, "read")
+		if _home_has("sword"):
+			_villager("sword", foot + Vector2(70.0, 58.0), 1.0, 1.2, "clean")
+		if _home_has("saber"):
+			_villager("saber", foot + Vector2(188.0, 108.0), 1.0, 1.2, "clean")
+		if _home_has("archer") and _home_has("lancer"):
+			_villager("archer", foot + Vector2(360.0, -16.0), 1.0, 1.15, "talk")
+			_villager("lancer", foot + Vector2(430.0, -4.0), -1.0, 1.15, "talk")
+		elif _home_has("archer"):
+			_villager("archer", foot + Vector2(370.0, -8.0), -1.0, 1.15, "talk")
+		elif _home_has("lancer"):
+			_villager("lancer", foot + Vector2(380.0, -8.0), 1.0, 1.15, "talk")
+		if _home_has("horse"):
+			_villager("horse", foot + Vector2(-200.0, 112.0), 1.0, 1.05, "graze")
+		if _home_has("assassin"):
+			_villager("assassin", foot + Vector2(-48.0, 148.0), 1.0, 1.1, "sleep")
+		if _home_has("suicide"):
+			_villager("suicide", foot + Vector2(300.0, 150.0), -1.0, 1.05, "sleep")
+
+	func _home_has(kind: String) -> bool:
+		return company.has(kind)
+
+	func _campfire(at: Vector2) -> void:
+		var flick := 0.82 + 0.18 * sin(clock * 7.0)
+		draw_ellipse(at + Vector2(0.0, 10.0), 34.0, 9.0, Color(0, 0, 0, 0.28))
+		draw_line(at + Vector2(-18.0, 6.0), at + Vector2(16.0, 2.0), Color("4a2e1c"), 5.0)
+		draw_line(at + Vector2(-14.0, 1.0), at + Vector2(18.0, 7.0), Color("6b4428"), 5.0)
+		draw_circle(at + Vector2(0.0, -6.0), 16.0 * flick, Color(1.0, 0.42, 0.12, 0.28))
+		draw_colored_polygon(PackedVector2Array([
+			at + Vector2(-8.0, 4.0),
+			at + Vector2(8.0, 4.0),
+			at + Vector2(0.0, -22.0 * flick),
+		]), Color("f08a2a"))
+		draw_colored_polygon(PackedVector2Array([
+			at + Vector2(-4.0, 2.0),
+			at + Vector2(4.0, 2.0),
+			at + Vector2(0.0, -14.0 * flick),
+		]), Color("ffe08a"))
+
+	func _villager(kind: String, at: Vector2, face: float, zoom: float, job: String) -> void:
+		var look: Dictionary = PainterScript.look(kind)
+		var weapon := str(look.get("weapon", "katana"))
+		var phase := "idle"
+		var beat := 0
+		var along := 0.0
+		var rot := 0.0
+		if job == "clean":
+			phase = "act"
+			beat = PainterScript.contact_beat(weapon)
+			along = 0.28 + 0.28 * absf(sin(clock * 1.3 + face))
+		elif job == "read" or job == "talk":
+			phase = "model"
+		elif job == "sleep":
+			phase = "idle"
+			rot = 1.2 * face
+		draw_set_transform(at, rot, Vector2(face * zoom, zoom))
+		PainterScript.paint_local(self, look, {
+			"phase": phase,
+			"t": along,
+			"clock": clock,
+			"flash": 0.0,
+			"beat": beat,
+		})
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if job == "sleep":
+			var font := ThemeDB.fallback_font
+			var drift := sin(clock * 1.6) * 4.0
+			draw_string(font, at + Vector2(16.0, -36.0 + drift), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.96, 0.95, 0.88, 0.75))
 
 
 class Festive:

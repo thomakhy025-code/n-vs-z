@@ -35,7 +35,16 @@ func open(squads: Array, next: Callable) -> void:
 	then = next
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# A full-rect preset applied after this node enters the tree keeps the
+	# empty rect (negative offsets). Size it from the parent instead.
+	if size.x < 8.0:
+		var parent_control := get_parent() as Control
+		var parent_size := Vector2(1280.0, 720.0)
+		if parent_control != null and parent_control.size.x > 8.0:
+			parent_size = parent_control.size
+		layout_mode = 0
+		position = Vector2.ZERO
+		size = parent_size
 	_build_ui()
 	_queue(squads)
 
@@ -71,20 +80,30 @@ func _process(_delta: float) -> void:
 
 
 func _build_ui() -> void:
-	var dim := ColorRect.new()
-	dim.color = Color("14110f")
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(dim)
+	var poster := SoldierPoster.new()
+	poster.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	poster.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(poster)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
+	var plate := PanelContainer.new()
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shade := StyleBoxFlat.new()
+	shade.bg_color = Color(0.07, 0.06, 0.05, 0.78)
+	shade.set_corner_radius_all(18)
+	shade.content_margin_left = 28
+	shade.content_margin_right = 28
+	shade.content_margin_top = 18
+	shade.content_margin_bottom = 18
+	plate.add_theme_stylebox_override("panel", shade)
+	center.add_child(plate)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 18)
 	box.custom_minimum_size = Vector2(BAR_W, 168)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.add_child(box)
+	plate.add_child(box)
 	var title := UiSkin.label("Loading", 42, Color("f3e6c8"))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -368,3 +387,78 @@ func _add_call(out: PackedStringArray, seen: Dictionary, kind: String) -> void:
 		return
 	seen[wav_id] = true
 	out.append(wav_id)
+
+
+class SoldierPoster:
+	extends Control
+
+	var clock: float = 0.0
+
+	func _process(delta: float) -> void:
+		clock += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		if size.x < 8.0:
+			return
+		draw_rect(Rect2(Vector2.ZERO, size), Color("141820"))
+		var horizon := size.y * 0.42
+		var band := 0
+		while band < 24:
+			var t := float(band) / 23.0
+			var y := horizon * float(band) / 23.0
+			var ink := Color("0c1844").lerp(Color("c46a62"), t)
+			draw_rect(Rect2(0, y, size.x, horizon / 23.0 + 1.0), ink)
+			band += 1
+		draw_rect(Rect2(0, horizon, size.x, size.y - horizon), Color("2a3a28"))
+		draw_rect(Rect2(0, size.y * 0.72, size.x, size.y), Color("243228"))
+		var line: Array = ["ward", "knives", "javelin", "firebow", "fan", "drum", "crow"]
+		var jobs: Array = ["brace", "lunge", "ready", "aim", "open", "beat", "hover"]
+		var i := 0
+		while i < line.size():
+			var kind := str(line[i])
+			var x := size.x * (0.08 + 0.84 * float(i) / 6.0)
+			var y := size.y * 0.78
+			var zoom := clampf(size.y / 280.0, 1.6, 2.8)
+			if kind == "crow":
+				y = size.y * 0.70
+				zoom *= 0.9
+			_soldier(kind, Vector2(x, y), 1.0 if i < 4 else -1.0, zoom, str(jobs[i]))
+			i += 1
+
+	func _soldier(kind: String, at: Vector2, face: float, zoom: float, job: String) -> void:
+		var look: Dictionary = Painter.look(kind)
+		var weapon := str(look.get("weapon", "spear"))
+		var phase := "act"
+		var beat := Painter.contact_beat(weapon)
+		var along := 0.55
+		var spin := clock
+		if job == "brace":
+			along = 0.72
+		elif job == "lunge":
+			along = 0.38 + 0.2 * absf(sin(clock * 1.6))
+		elif job == "ready":
+			phase = "model"
+			beat = 0
+			along = 0.0
+		elif job == "aim":
+			beat = 3
+			along = 0.42
+		elif job == "open":
+			along = 0.82
+		elif job == "beat":
+			along = 0.25 + 0.35 * absf(sin(clock * 2.4))
+		elif job == "hover":
+			phase = "idle"
+			beat = 0
+			along = 0.0
+			spin = clock * 2.2
+		draw_set_transform(at, 0.0, Vector2(face * zoom, zoom))
+		Painter.paint_local(self, look, {
+			"phase": phase,
+			"t": along,
+			"clock": spin,
+			"flash": 0.0,
+			"beat": beat,
+		})
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

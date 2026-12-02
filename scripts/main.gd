@@ -545,6 +545,9 @@ func _show_menu() -> void:
 	add_child(root)
 	var yard := SceneryScript.Meadow.new()
 	yard.diamonds = diamonds
+	var home_ids: Array = Story.known_ids(cleared)
+	home_ids.append("hero")
+	yard.company = home_ids
 	root.add_child(yard)
 	var shell := PanelContainer.new()
 	shell.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -2180,6 +2183,7 @@ func load_fight(then: Callable, squads: Array) -> void:
 	screen = "loading"
 	var gate: Control = FightGateScript.new()
 	gate.name = "FightGate"
+	gate.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(gate)
 	gate.open(squads, then)
 
