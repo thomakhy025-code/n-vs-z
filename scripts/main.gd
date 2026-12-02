@@ -18,6 +18,7 @@ const InvasionDesk = preload("res://scripts/invasion_desk.gd")
 const FightGateScript = preload("res://scripts/fight_gate.gd")
 
 const SAVE_PATH := "user://progress.cfg"
+const GUEST_PATH := "user://guest.cfg"
 
 const HOW_TO := "This is a side-view gate battle. Your clan gate is on the left. The cursed gate is on the right. Both have 2000 blood.
 
@@ -111,6 +112,10 @@ var rank_wait: bool = false
 var profile_from_rank: bool = false
 var profile_own: bool = false
 var was_cloud_signed: bool = false
+var applied_uid: String = ""
+var switch_open: bool = false
+var switch_from_uid: String = ""
+var held_profile: Dictionary = {}
 const ROAD_DIAMONDS := 100
 const AUTO_STOCK := 50
 const AUTO_RETURN := 5
@@ -330,7 +335,7 @@ func _ready() -> void:
 	elif _has_arg("--smoke"):
 		_start_battle(["sword", "archer", "shield", "lancer", "berserker", "heal"], "smoke")
 	else:
-		_show_menu()
+		_show_start()
 
 
 func _has_arg(flag: String) -> bool:
@@ -528,6 +533,100 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _account_pending() -> bool:
+	if not Cloud.signed_in or Cloud.uid() == "":
+		return false
+	if Cloud.last_error != "" and not switch_open and applied_uid == "":
+		return false
+	return applied_uid != Cloud.uid() or not Cloud.profile_ready
+
+
+func _start_note() -> String:
+	if _account_pending():
+		if Cloud.last_error != "":
+			return Cloud.last_error
+		return "Opening your account."
+	if Cloud.signed_in:
+		var who := game_name
+		if who == "":
+			who = Cloud.display_name
+		if who == "":
+			who = Cloud.email
+		if who == "":
+			who = "Google"
+		return Tr.t("Saved to Google · ") + who
+	return "Playing as guest. Progress stays on this device."
+
+
+func _show_start() -> void:
+	screen = "start"
+	_clear_screens()
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+	var yard := SceneryScript.Meadow.new()
+	yard.diamonds = diamonds
+	var home_ids: Array = Story.known_ids(cleared)
+	home_ids.append("hero")
+	yard.company = home_ids
+	root.add_child(yard)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(center)
+	var plate := PanelContainer.new()
+	plate.custom_minimum_size = Vector2(520, 0)
+	plate.mouse_filter = Control.MOUSE_FILTER_STOP
+	plate.add_theme_stylebox_override("panel", UiSkin.wood_frame())
+	center.add_child(plate)
+	var sheet := PanelContainer.new()
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sheet.add_theme_stylebox_override("panel", UiSkin.parchment())
+	plate.add_child(sheet)
+	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_left", 28)
+	margin.add_theme_constant_override("margin_right", 28)
+	margin.add_theme_constant_override("margin_top", 26)
+	margin.add_theme_constant_override("margin_bottom", 26)
+	sheet.add_child(margin)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(box)
+	var title := UiSkin.label("N-vs-Z", 48, Color("6b3a1e"))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(title)
+	var note := UiSkin.label(_start_note(), 18, Color("6b3a1e"))
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(440, 0)
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(note)
+	var ready := _menu_button("Ready", Color("c44536"), _enter_from_start, 440, 26)
+	ready.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	if _account_pending():
+		ready.disabled = true
+		_solid_disabled(ready, Color("8a5a4a"), Color("f3e6c8"))
+	box.add_child(ready)
+	if _wants_account_row():
+		var switch_b := _menu_button("Switch account", Color("fff8ea"), _switch_account, 440, 18)
+		switch_b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(switch_b)
+		if Cloud.signed_in:
+			var guest := _menu_button("Play as guest", Color("f3e6c8"), _play_guest, 440, 18)
+			guest.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			box.add_child(guest)
+
+
+func _enter_from_start() -> void:
+	if _account_pending():
+		return
+	load_fight(Callable(self, "_show_menu"), [{"ids": ["sword"], "pack": {}, "session": true}])
+
+
 func _show_menu() -> void:
 	if OS.has_feature("web") and Cloud.signed_in and not Cloud.profile_ready:
 		_show_opening()
@@ -603,6 +702,7 @@ func _show_menu() -> void:
 		account.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		account.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		box.add_child(account)
+		box.add_child(_home_button("Switch account", Color("fff8ea"), _switch_account))
 		if Cloud.signed_in and game_name.length() >= 2:
 			box.add_child(_home_button("Profile", Color("f3e6c8"), _show_own_profile))
 	var nxt := _next_index()
@@ -758,7 +858,7 @@ func _settings_card() -> PanelContainer:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sheet.add_child(box)
 	if _wants_account_row():
-		var account_text := "Sign out" if Cloud.signed_in else "Sign in with Google"
+		var account_text := "Sign out" if Cloud.signed_in else "Switch account"
 		var account_color := Color("8d6a45") if Cloud.signed_in else Color("fff8ea")
 		box.add_child(_grouped_pair(
 			account_text, account_color, _on_account_button,
@@ -3494,6 +3594,16 @@ func _snapshot() -> Dictionary:
 		"code_paid": code_paid,
 		"story_version": story_version,
 		"story_seen": _cloud_seen(),
+		"skill_marks": _pack_marks(),
+		"level_pay": _pack_pay(),
+		"intros": _pack_intros(),
+		"duel_celebrated": duel_celebrated,
+		"invasion_waves": invasion_waves,
+		"invasion_gems": invasion_gems,
+		"invasion_skills": invasion_skills,
+		"auto_left": auto_left,
+		"auto_at": auto_at,
+		"early": Early.token(),
 	}
 
 
@@ -3522,7 +3632,19 @@ func _on_account_button() -> void:
 	if Cloud.signed_in:
 		Cloud.sign_out()
 	else:
-		Cloud.sign_in()
+		_switch_account()
+
+
+func _switch_account() -> void:
+	if not _wants_account_row() or not Cloud.configured():
+		return
+	if Cloud.signed_in and applied_uid == Cloud.uid() and not Cloud.hold_push:
+		Cloud.push(_snapshot())
+		_push_profile()
+	switch_open = true
+	switch_from_uid = Cloud.uid()
+	held_profile = {}
+	Cloud.sign_in()
 
 
 func _bind_cloud() -> void:
@@ -3539,15 +3661,24 @@ func _on_account() -> void:
 	var signed_out := was_cloud_signed and not Cloud.signed_in
 	was_cloud_signed = Cloud.signed_in
 	if signed_out:
-		game_name = ""
-		favorite = ""
-		favorite_skin = ""
-		best_rank = 0
-		_save_progress()
-		if profile_own and screen == "profile":
-			profile_own = false
-			_show_menu()
-			return
+		switch_open = false
+		profile_own = false
+		rank_wait = false
+		_restore_guest()
+		_show_start()
+		return
+	var uid := Cloud.uid()
+	if uid != "" and uid != applied_uid and (switch_open or applied_uid != ""):
+		held_profile = {}
+		profile_own = false
+		rank_wait = false
+		_show_start()
+		return
+	if switch_open and uid == switch_from_uid:
+		switch_open = false
+	if screen == "start":
+		_show_start()
+		return
 	if screen == "rank":
 		if _board_problem() != "":
 			rank_wait = false
@@ -3560,6 +3691,16 @@ func _on_account() -> void:
 
 
 func _on_cloud_save(data: Dictionary) -> void:
+	var uid := Cloud.uid()
+	var take_over := uid != "" and applied_uid != uid and (switch_open or applied_uid != "")
+	if take_over:
+		_replace_from_cloud(data)
+		_show_start()
+		return
+	if uid != "" and applied_uid == "":
+		applied_uid = uid
+	if switch_open and uid == switch_from_uid:
+		switch_open = false
 	_merge_from_cloud(data)
 
 
@@ -3582,9 +3723,141 @@ func _whole(value: Variant, fallback: int) -> int:
 	return fallback
 
 
+func _remember_guest() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK:
+		return
+	cfg.save(GUEST_PATH)
+
+
+func _reset_progress_fields() -> void:
+	unlocked = 1
+	cleared = 0
+	intros = {}
+	duel_celebrated = false
+	duel_celebrate = false
+	diamonds = 0
+	coins = 0
+	level_pay = {}
+	auto_left = AUTO_STOCK
+	auto_at = 0.0
+	upgrades = {}
+	skill_marks = {}
+	favourites = []
+	saber_skin = false
+	saber_worn = "none"
+	sheet_owned = {}
+	sheet_worn = {}
+	diamond_paid = 1
+	code_paid = false
+	tester = false
+	navy_settled = true
+	rank_cleared = 0
+	rank_time = 0.0
+	game_name = ""
+	favorite = ""
+	favorite_skin = ""
+	best_rank = 0
+	story_version = Story.VERSION
+	story_seen = {}
+	invasion_waves = ""
+	invasion_gems = ""
+	invasion_skills = ""
+
+
+func _restore_guest() -> void:
+	applied_uid = ""
+	held_profile = {}
+	switch_open = false
+	var cfg := ConfigFile.new()
+	if cfg.load(GUEST_PATH) == OK:
+		cfg.save(SAVE_PATH)
+		_load_progress()
+		return
+	_reset_progress_fields()
+	Early.roll()
+	early_fresh = true
+	_normalize_progress()
+	_apply_skins()
+	_refresh_auto()
+	_save_progress()
+
+
+func _replace_from_cloud(data: Dictionary) -> void:
+	if applied_uid == "":
+		_remember_guest()
+	var lang := saved_lang
+	_reset_progress_fields()
+	saved_lang = lang
+	if data.has("diamonds"):
+		var cloud_version := _whole(data.get("story_version", 0), 0)
+		if cloud_version >= Story.CAMPAIGN:
+			unlocked = clampi(_whole(data.get("unlocked", 1), 1), 1, Levels.count())
+			cleared = clampi(_whole(data.get("cleared", 0), 0), 0, Levels.count())
+		diamonds = clampi(_whole(data.get("diamonds", 0), 0), 0, 200000000)
+		coins = clampi(_whole(data.get("coins", 0), 0), 0, 20000000)
+		diamond_paid = clampi(_whole(data.get("diamond_paid", 1), 1), 1, Levels.count())
+		code_paid = _flag(data.get("code_paid", false))
+		var upgrade_text := str(data.get("upgrades", ""))
+		upgrades = _unpack_ranks(upgrade_text)
+		tester = _tester_marked(upgrade_text)
+		var fav_pack: Dictionary = _cloud_favourite_payload(upgrade_text)
+		if bool(fav_pack.get("found", false)):
+			_read_favourites(str(fav_pack.get("text", "")))
+		sheet_owned = _unpack_keys(str(data.get("sheet_owned", "")))
+		sheet_worn = _unpack_keys(str(data.get("sheet_worn", "")))
+		if cloud_version >= Story.VERSION:
+			var cloud_seen: Dictionary = _unpack_seen(str(data.get("story_seen", "")))
+			for key in cloud_seen.keys():
+				var seen_id := str(key)
+				if not seen_id.begins_with("nv:"):
+					story_seen[seen_id] = true
+		if data.has("skill_marks"):
+			_unpack_marks(str(data.get("skill_marks", "")))
+		if data.has("level_pay"):
+			level_pay = _unpack_pay(str(data.get("level_pay", "")))
+		if data.has("intros"):
+			intros = _unpack_intros(str(data.get("intros", "")))
+		if data.has("duel_celebrated"):
+			duel_celebrated = _flag(data.get("duel_celebrated", false))
+		else:
+			duel_celebrated = Story.duel_open(cleared)
+		if data.has("invasion_waves"):
+			invasion_waves = str(data.get("invasion_waves", ""))
+			invasion_gems = str(data.get("invasion_gems", ""))
+			invasion_skills = str(data.get("invasion_skills", ""))
+		if data.has("auto_left"):
+			auto_left = clampi(_whole(data.get("auto_left", AUTO_STOCK), AUTO_STOCK), 0, AUTO_STOCK)
+			var raw_at: Variant = data.get("auto_at", 0.0)
+			auto_at = float(raw_at) if raw_at != null else 0.0
+		rank_cleared = cleared
+		rank_time = 0.0
+	var early_text := ""
+	if data.has("early"):
+		early_text = str(data.get("early", ""))
+	if early_text != "" and Early.apply_token(early_text):
+		early_fresh = false
+	else:
+		Early.roll()
+		early_fresh = true
+	if _duel_is_open() and not duel_celebrated:
+		duel_celebrate = true
+	_normalize_progress()
+	_refresh_auto()
+	_apply_skins()
+	applied_uid = Cloud.uid()
+	switch_open = false
+	if held_profile.is_empty():
+		_save_progress()
+	else:
+		_apply_profile(held_profile)
+
+
 func _merge_from_cloud(data: Dictionary) -> void:
 	if data.is_empty() or not data.has("diamonds"):
 		_save_progress()
+		if screen == "start":
+			_show_start()
 		return
 	var was_open := _duel_is_open()
 	var cloud_version := _whole(data.get("story_version", 0), 0)
@@ -3639,6 +3912,29 @@ func _merge_from_cloud(data: Dictionary) -> void:
 	var cloud_worn := _unpack_keys(str(data.get("sheet_worn", "")))
 	if not cloud_worn.is_empty():
 		sheet_worn = cloud_worn
+	if data.has("skill_marks"):
+		var kept_marks: Dictionary = skill_marks.duplicate()
+		_unpack_marks(str(data.get("skill_marks", "")))
+		for mark_key in kept_marks.keys():
+			skill_marks[mark_key] = true
+	if data.has("level_pay"):
+		var cloud_pay: Dictionary = _unpack_pay(str(data.get("level_pay", "")))
+		for pay_key in cloud_pay.keys():
+			level_pay[pay_key] = maxi(int(level_pay.get(pay_key, 0)), int(cloud_pay[pay_key]))
+	if data.has("intros"):
+		var cloud_intros: Dictionary = _unpack_intros(str(data.get("intros", "")))
+		for intro_key in cloud_intros.keys():
+			intros[str(intro_key)] = true
+	if data.has("duel_celebrated"):
+		duel_celebrated = duel_celebrated or _flag(data.get("duel_celebrated", false))
+	if data.has("invasion_waves") and invasion_waves == "" and invasion_gems == "" and invasion_skills == "":
+		invasion_waves = str(data.get("invasion_waves", ""))
+		invasion_gems = str(data.get("invasion_gems", ""))
+		invasion_skills = str(data.get("invasion_skills", ""))
+	if data.has("early"):
+		var merged_early := str(data.get("early", ""))
+		if merged_early != "":
+			Early.apply_token(merged_early)
 	if not was_open and _duel_is_open() and not duel_celebrated:
 		duel_celebrate = true
 	_normalize_progress()
@@ -3647,6 +3943,8 @@ func _merge_from_cloud(data: Dictionary) -> void:
 	_save_progress()
 	if screen == "menu":
 		_show_menu()
+	elif screen == "start":
+		_show_start()
 	elif screen == "shop":
 		_show_shop()
 	elif screen == "skin":
@@ -4075,7 +4373,15 @@ func _rank_before(a: Variant, b: Variant) -> bool:
 
 
 func _on_profile(data: Dictionary) -> void:
+	held_profile = data.duplicate()
+	if Cloud.uid() != "" and applied_uid != Cloud.uid():
+		if screen == "start":
+			_show_start()
+		return
 	_apply_profile(data)
+	if screen == "start":
+		_show_start()
+		return
 	if screen == "opening" or screen == "name" or screen == "menu":
 		_show_menu()
 

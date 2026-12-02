@@ -124,6 +124,8 @@ const BOOT := """
       a.gen += 1;
     }).catch(function() {
       a.error = 'Could not load the profile.';
+      a.profileJson = '{}';
+      a.gen += 1;
     });
   }
   function pullSave(a, user) {
@@ -142,7 +144,13 @@ const BOOT := """
     a.name = user.displayName || user.email || 'Google';
     a.email = user.email || '';
     a.error = '';
-    if (fresh) { pullSave(a, user); pullProfile(a, user); }
+    if (fresh) {
+      a.saveJson = '';
+      a.profileJson = '';
+      a.gen += 1;
+      pullSave(a, user);
+      pullProfile(a, user);
+    }
   }
   window.nvAcctTry = function() {
     var a = window.__acct;
@@ -171,6 +179,9 @@ const BOOT := """
           a.uid = '';
           a.name = '';
           a.email = '';
+          a.saveJson = '';
+          a.profileJson = '';
+          a.gen += 1;
           if (a.error === 'Still connecting. Try again in a moment.') a.error = '';
         }
         if (a.wantBoard) fetchBoard(a);
@@ -247,9 +258,20 @@ const BOOT := """
       upgrades: String(data.upgrades || ''),
       story_version: whole(data.story_version),
       story_seen: String(data.story_seen || ''),
+      skill_marks: String(data.skill_marks || ''),
+      level_pay: String(data.level_pay || ''),
+      intros: String(data.intros || ''),
+      duel_celebrated: !!data.duel_celebrated,
+      invasion_waves: String(data.invasion_waves || ''),
+      invasion_gems: String(data.invasion_gems || ''),
+      invasion_skills: String(data.invasion_skills || ''),
+      auto_left: whole(data.auto_left),
+      auto_at: Number(data.auto_at) || 0,
+      early: String(data.early || ''),
       updated: firebase.firestore.FieldValue.serverTimestamp()
     };
-    a.db.collection('saves').doc(a.auth.currentUser.uid).set(body).catch(function() {
+    var saveUid = a.auth.currentUser.uid;
+    a.db.collection('saves').doc(saveUid).set(body).catch(function() {
       a.error = 'Could not save to Google.';
     });
     return '1';
@@ -283,7 +305,8 @@ const BOOT := """
       best_rank: Math.min(100000, whole(data.best_rank)),
       updated: firebase.firestore.FieldValue.serverTimestamp()
     };
-    a.db.collection('profiles').doc(a.auth.currentUser.uid).set(body).catch(function() {
+    var profileUid = a.auth.currentUser.uid;
+    a.db.collection('profiles').doc(profileUid).set(body).catch(function() {
       a.error = 'Could not save the profile.';
     });
     return '1';
@@ -297,7 +320,8 @@ const BOOT := """
     if (!a.auth || !a.auth.currentUser || !a.db) return '0';
     var text = String(plan || '');
     if (!planTextOk(text)) return '0';
-    a.db.collection('invasions').doc(a.auth.currentUser.uid).set({
+    var invasionUid = a.auth.currentUser.uid;
+    a.db.collection('invasions').doc(invasionUid).set({
       plan: text,
       updated: firebase.firestore.FieldValue.serverTimestamp()
     }).catch(function() {
@@ -500,7 +524,7 @@ func push(data: Dictionary) -> void:
 
 
 func push_profile(data: Dictionary) -> void:
-	if not OS.has_feature("web") or not configured() or not signed_in or not profile_ready:
+	if not OS.has_feature("web") or not configured() or not signed_in or not profile_ready or hold_push:
 		return
 	var json := JSON.stringify(data)
 	if json == _last_profile_push:
@@ -549,23 +573,34 @@ func _poll() -> void:
 	var err := str(parts[5])
 	var save_text := str(parts[6])
 	var was_signed := signed_in
-	var changed := status != _status or uid != _uid or err != last_error or name != display_name
+	var uid_changed := uid != _uid
+	var changed := status != _status or uid_changed or err != last_error or name != display_name
 	_status = status
 	_uid = uid
 	display_name = name
 	email = mail
 	last_error = err
 	signed_in = status == "signed" and uid != ""
+	if signed_in and uid_changed:
+		hold_push = true
+		profile_ready = false
+		_last_push = ""
+		_last_save = ""
+		_last_profile = ""
+		_last_profile_push = ""
 	if not signed_in:
 		hold_push = true
 		profile_ready = false
 		_last_invasion_push = ""
+		_last_save = ""
 		if was_signed:
 			_last_push = ""
 			_last_profile = ""
 			_last_profile_push = ""
 	if changed:
 		account_changed.emit()
+	if uid_changed:
+		save_text = ""
 	if save_text != "" and save_text != _last_save:
 		_last_save = save_text
 		var parsed: Variant = JSON.parse_string(save_text)
@@ -579,6 +614,8 @@ func _poll() -> void:
 		return
 	var profile_text := str(parts[7])
 	var board_text := str(parts[8])
+	if uid_changed:
+		profile_text = ""
 	if signed_in and profile_text != "" and profile_text != _last_profile:
 		_last_profile = profile_text
 		var profile_parsed: Variant = JSON.parse_string(profile_text)
