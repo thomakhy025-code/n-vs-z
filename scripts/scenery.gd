@@ -531,12 +531,13 @@ class Meadow:
 	func _ready() -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 19
-		for i in 28:
+		for i in 46:
 			flies.append({
-				"x": rng.randf_range(0.03, 0.56),
-				"y": rng.randf_range(0.38, 0.94),
+				"x": rng.randf_range(0.02, 0.62),
+				"y": rng.randf_range(0.22, 0.96),
 				"p": rng.randf() * TAU,
-				"s": rng.randf_range(0.6, 1.5),
+				"s": rng.randf_range(0.55, 1.6),
+				"r": rng.randf_range(1.6, 3.4),
 			})
 
 	func _process(delta: float) -> void:
@@ -547,174 +548,271 @@ class Meadow:
 		var size := get_viewport_rect().size
 		if size.x < 200.0:
 			size = Vector2(1280, 720)
-		var horizon := size.y * 0.46
-		var bands := 18
-		for band in bands:
-			var t := float(band) / float(bands - 1)
-			var y := horizon * float(band) / float(bands)
-			draw_rect(Rect2(0, y, size.x, horizon / float(bands) + 1.0), _sky(t))
-		var star_i := 0
-		while star_i < 70:
-			var sx := fmod(float(star_i) * 173.0, size.x)
-			var sy := fmod(float(star_i) * 47.0, horizon * 0.82)
-			var sr := 1.1 + fmod(float(star_i), 3.0) * 0.45
-			draw_circle(Vector2(sx, sy), sr, Color("f7f1df"))
-			star_i += 1
-		var moon := Vector2(size.x * 0.38, horizon * 0.30)
+		var horizon := size.y * 0.50
+		_paint_sky(size, horizon)
+		_paint_stars(size, horizon)
+		var moon := Vector2(size.x * 0.40, horizon * 0.24)
 		_moon(moon, _sky(moon.y / horizon))
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(0, horizon * 0.98),
-			Vector2(size.x * 0.16, horizon * 0.62),
-			Vector2(size.x * 0.34, horizon * 0.9),
-			Vector2(size.x * 0.52, horizon * 0.56),
-			Vector2(size.x * 0.74, horizon * 0.86),
-			Vector2(size.x, horizon * 0.5),
-			Vector2(size.x, horizon + 2.0),
-			Vector2(0, horizon + 2.0),
-		]), Color("243652"))
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(0, horizon * 0.99),
-			Vector2(size.x * 0.22, horizon * 0.74),
-			Vector2(size.x * 0.48, horizon * 0.96),
-			Vector2(size.x * 0.7, horizon * 0.7),
-			Vector2(size.x, horizon * 0.88),
-			Vector2(size.x, horizon + 8.0),
-			Vector2(0, horizon + 8.0),
-		]), Color("1c3044"))
-		draw_rect(Rect2(0, horizon - 2.0, size.x, size.y - horizon + 4.0), Color("2f6b3c"))
-		draw_rect(Rect2(0, horizon + size.y * 0.08, size.x, size.y), Color("3c8746"))
-		draw_rect(Rect2(0, size.y * 0.72, size.x, size.y), Color("4a9a4c"))
+		_roll(size, horizon * 0.78, 36.0, 110.0, Color("6d92b8"), 0.4)
+		_roll(size, horizon * 0.86, 28.0, 96.0, Color("5b82aa"), 1.7)
+		_roll(size, horizon * 0.98, 22.0, 88.0, Color("4a7398"), 3.1)
+		_roll(size, horizon + 18.0, 26.0, 120.0, Color("3e6d56"), 0.8)
+		_roll(size, horizon + 46.0, 18.0, 130.0, Color("4e8a44"), 2.2)
+		draw_rect(Rect2(0, horizon - 10.0, size.x, 36.0), Color(0.98, 0.74, 0.5, 0.16))
+		_roll(size, horizon + 70.0, 16.0, 150.0, Color("3f7c38"), 1.1)
+		_roll(size, size.y * 0.78, 12.0, 160.0, Color("2c642c"), 2.6)
+		_roll(size, size.y * 0.92, 8.0, 140.0, Color("245828"), 0.3)
 		var tuft := 0
-		while tuft < 46:
-			var tx := fmod(float(tuft) * 97.3, size.x)
-			var ty := horizon + 18.0 + fmod(float(tuft) * 61.0, size.y - horizon - 24.0)
-			_tuft(Vector2(tx, ty))
+		while tuft < 70:
+			var tx := fmod(float(tuft) * 83.7, size.x * 0.64)
+			var ty := horizon + 24.0 + fmod(float(tuft) * 53.0, size.y - horizon - 20.0)
+			_tuft(Vector2(tx, ty), 1.0 + fmod(float(tuft), 3.0) * 0.25)
 			tuft += 1
-		var foot := Vector2(clampf(size.x * 0.22, 200.0, 360.0), size.y * 0.64)
-		_round_tree(foot + Vector2(-168.0, 8.0))
+		var foot := Vector2(clampf(size.x * 0.20, 210.0, 290.0), size.y * 0.69)
+		_round_tree(foot + Vector2(-188.0, 18.0))
 		_cottage(foot)
-		_fence(foot + Vector2(150.0, 6.0), Vector2(minf(size.x * 0.58, foot.x + 420.0), foot.y - 28.0))
-		_sign(foot + Vector2(126.0, 28.0))
+		_fence(foot + Vector2(138.0, -8.0), Vector2(minf(size.x * 0.60, foot.x + 470.0), foot.y - 78.0))
+		_sign(foot + Vector2(-96.0, 52.0))
+		_plant(Vector2(36.0, size.y - 18.0), 1.15)
+		_plant(Vector2(78.0, size.y - 8.0), 0.85)
+		_plant(Vector2(foot.x - 150.0, size.y - 12.0), 0.7)
 		var fly_i := 0
 		while fly_i < flies.size():
 			var raw: Variant = flies[fly_i]
 			var spot: Dictionary = raw
 			var wobble := sin(clock * float(spot["s"]) + float(spot["p"]))
-			var px := float(spot["x"]) * size.x + wobble * 12.0
-			var py := float(spot["y"]) * size.y + cos(clock * 0.7 * float(spot["s"]) + float(spot["p"])) * 8.0
-			var glow := 0.4 + 0.6 * absf(sin(clock * 2.2 + float(spot["p"])))
-			draw_circle(Vector2(px, py), 8.0, Color(1.0, 0.9, 0.35, 0.16 * glow))
-			draw_circle(Vector2(px, py), 2.3, Color(1.0, 0.96, 0.62, 0.9 * glow))
+			var px := float(spot["x"]) * size.x + wobble * 14.0
+			var py := float(spot["y"]) * size.y + cos(clock * 0.7 * float(spot["s"]) + float(spot["p"])) * 9.0
+			var glow := 0.35 + 0.65 * absf(sin(clock * 2.1 + float(spot["p"])))
+			var rad := float(spot["r"])
+			draw_circle(Vector2(px, py), rad * 3.4, Color(1.0, 0.88, 0.35, 0.14 * glow))
+			draw_circle(Vector2(px, py), rad, Color(1.0, 0.96, 0.62, 0.92 * glow))
 			fly_i += 1
 
+	func _paint_sky(size: Vector2, horizon: float) -> void:
+		var bands := 72
+		for band in bands:
+			var t := float(band) / float(bands - 1)
+			var y := horizon * float(band) / float(bands)
+			draw_rect(Rect2(0, y, size.x, horizon / float(bands) + 1.0), _sky(t))
+
+	func _paint_stars(size: Vector2, horizon: float) -> void:
+		var star_i := 0
+		while star_i < 110:
+			var sx := fmod(float(star_i) * 173.0 + 18.0, size.x)
+			var sy := fmod(float(star_i) * 47.0, horizon * 0.78)
+			var sr := 0.8 + fmod(float(star_i), 4.0) * 0.45
+			var tw := 0.45 + 0.55 * absf(sin(clock * 1.3 + float(star_i)))
+			draw_circle(Vector2(sx, sy), sr, Color(0.98, 0.96, 0.88, tw))
+			if star_i % 11 == 0:
+				draw_line(Vector2(sx - 4.0, sy), Vector2(sx + 4.0, sy), Color(1, 1, 0.9, tw * 0.7), 1.0)
+				draw_line(Vector2(sx, sy - 4.0), Vector2(sx, sy + 4.0), Color(1, 1, 0.9, tw * 0.7), 1.0)
+			star_i += 1
+
 	func _sky(t: float) -> Color:
-		var u := clampf(t, 0.0, 1.0)
-		var dusk := Color("0b1a38").lerp(Color("6a3a68"), u * 0.85)
-		return dusk.lerp(Color("e7a06a"), pow(u, 1.65))
+		var keys: Array[Color] = [
+			Color("0c1844"),
+			Color("1a3270"),
+			Color("3d457f"),
+			Color("7a4c78"),
+			Color("e07a72"),
+			Color("f0b06a"),
+		]
+		var u := clampf(t, 0.0, 1.0) * float(keys.size() - 1)
+		var step := mini(int(u), keys.size() - 2)
+		return keys[step].lerp(keys[step + 1], u - float(step))
+
+	func _roll(size: Vector2, base_y: float, lift: float, radius: float, tint: Color, phase: float) -> void:
+		var x := -radius * 0.4
+		while x < size.x + radius:
+			var wave := sin(x * 0.005 + phase) * lift + sin(x * 0.013 + phase * 1.7) * lift * 0.35
+			draw_circle(Vector2(x, base_y + radius * 0.25 + wave), radius, tint)
+			x += radius * 0.42
 
 	func _moon(at: Vector2, cover: Color) -> void:
-		draw_circle(at, 34.0, Color("f6e7b4"))
-		draw_circle(at + Vector2(16.0, -4.0), 28.0, cover)
+		draw_circle(at, 64.0, Color(1.0, 0.94, 0.72, 0.10))
+		draw_circle(at, 26.0, Color("f8ecc0"))
+		draw_circle(at + Vector2(-11.0, -3.0), 22.0, cover)
 
-	func _tuft(at: Vector2) -> void:
-		draw_line(at, at + Vector2(-6.0, -14.0), Color("246b34"), 2.0)
-		draw_line(at, at + Vector2(0.0, -16.0), Color("2f7a3c"), 2.0)
-		draw_line(at, at + Vector2(6.0, -12.0), Color("1f5c2e"), 2.0)
+	func _tuft(at: Vector2, scale: float) -> void:
+		draw_line(at, at + Vector2(-5.0 * scale, -13.0 * scale), Color("245c30"), 1.6)
+		draw_line(at, at + Vector2(0.0, -16.0 * scale), Color("3d8a40"), 1.6)
+		draw_line(at, at + Vector2(5.0 * scale, -11.0 * scale), Color("1d4e28"), 1.6)
 
 	func _cottage(foot: Vector2) -> void:
-		draw_circle(foot + Vector2(8.0, -80.0), 130.0, Color(1.0, 0.62, 0.28, 0.14))
-		draw_ellipse(foot + Vector2(6.0, 16.0), 120.0, 16.0, Color(0, 0, 0, 0.28))
-		var wall := Rect2(foot.x - 108.0, foot.y - 156.0, 216.0, 156.0)
-		draw_rect(wall, Color("f3e0c0"))
-		draw_rect(Rect2(wall.position.x, wall.position.y, 16.0, wall.size.y), Color("e4cba6"))
-		draw_rect(Rect2(wall.position.x, wall.position.y, wall.size.x, 10.0), Color("6b4428"))
-		draw_rect(Rect2(wall.position.x, wall.end.y - 12.0, wall.size.x, 12.0), Color("6b4428"))
-		draw_rect(Rect2(wall.position.x, wall.position.y, 10.0, wall.size.y), Color("6b4428"))
-		draw_rect(Rect2(wall.end.x - 10.0, wall.position.y, 10.0, wall.size.y), Color("6b4428"))
-		draw_rect(Rect2(wall.position.x, wall.position.y + 68.0, wall.size.x, 8.0), Color("6b4428"))
-		draw_line(wall.position + Vector2(18.0, 10.0), wall.position + Vector2(54.0, 68.0), Color("6b4428"), 6.0)
-		draw_line(wall.position + Vector2(54.0, 10.0), wall.position + Vector2(18.0, 68.0), Color("6b4428"), 6.0)
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(foot.x - 128.0, foot.y - 148.0),
-			Vector2(foot.x, foot.y - 232.0),
-			Vector2(foot.x + 128.0, foot.y - 148.0),
-		]), Color("7a4a32"))
+		var pulse := 0.82 + 0.18 * sin(clock * 1.8)
+		draw_circle(foot + Vector2(10.0, -90.0), 150.0, Color(1.0, 0.72, 0.32, 0.10 * pulse))
+		draw_ellipse(foot + Vector2(4.0, 18.0), 132.0, 16.0, Color(0.05, 0.08, 0.04, 0.28))
+		var wall := Rect2(foot.x - 116.0, foot.y - 150.0, 232.0, 150.0)
+		draw_rect(wall, Color("f4e2c4"))
+		draw_rect(Rect2(wall.position.x, wall.position.y, 18.0, wall.size.y), Color("e6d0aa"))
+		var peak := Vector2(foot.x - 4.0, foot.y - 248.0)
+		var eave_l := Vector2(foot.x - 142.0, foot.y - 142.0)
+		var eave_r := Vector2(foot.x + 138.0, foot.y - 142.0)
+		draw_colored_polygon(PackedVector2Array([eave_l, peak, eave_r]), Color("6a3c28"))
 		var row := 0
-		while row < 6:
-			var t := float(row) / 6.0
-			var y := lerpf(foot.y - 150.0, foot.y - 220.0, t)
-			var half := lerpf(120.0, 22.0, t)
-			draw_line(Vector2(foot.x - half, y), Vector2(foot.x + half, y), Color("5c3424"), 2.0)
+		while row < 10:
+			var t := float(row) / 10.0
+			var y := lerpf(eave_l.y, peak.y, t)
+			var lx := lerpf(eave_l.x, peak.x, t)
+			var rx := lerpf(eave_r.x, peak.x, t)
+			draw_line(Vector2(lx, y), Vector2(rx, y), Color("4a2818"), 2.0)
+			var ticks := int((rx - lx) / 16.0)
+			var tick := 0
+			while tick < ticks:
+				var x := lx + (rx - lx) * (float(tick) + 0.5) / float(maxi(ticks, 1))
+				draw_line(Vector2(x, y), Vector2(x + 1.0, y + 8.0), Color("3a2014"), 1.4)
+				tick += 1
 			row += 1
-		var chim := Vector2(foot.x - 52.0, foot.y - 196.0)
-		draw_rect(Rect2(chim.x, chim.y, 22.0, 46.0), Color("8d7b72"))
-		draw_rect(Rect2(chim.x - 3.0, chim.y - 6.0, 28.0, 8.0), Color("6e625c"))
-		_smoke(chim + Vector2(11.0, -6.0))
-		_glow_window(foot + Vector2(-56.0, -100.0))
-		_glow_window(foot + Vector2(54.0, -100.0))
-		draw_rect(Rect2(foot.x - 22.0, foot.y - 84.0, 44.0, 84.0), Color("4a2e1c"))
-		draw_rect(Rect2(foot.x - 16.0, foot.y - 78.0, 32.0, 78.0), Color("f0b429"))
-		draw_rect(Rect2(foot.x - 16.0, foot.y - 78.0, 12.0, 78.0), Color("ffe08a"))
+		draw_line(eave_l, eave_r, Color("3e2416"), 6.0)
+		_stones(Rect2(wall.position.x - 4.0, wall.end.y - 42.0, wall.size.x + 8.0, 46.0))
+		draw_rect(Rect2(wall.position.x - 2.0, wall.position.y, 12.0, wall.size.y), Color("5a3824"))
+		draw_rect(Rect2(wall.end.x - 10.0, wall.position.y, 12.0, wall.size.y), Color("5a3824"))
+		draw_rect(Rect2(wall.position.x, wall.position.y + 4.0, wall.size.x, 8.0), Color("5a3824"))
+		var chim := Vector2(foot.x - 78.0, foot.y - 214.0)
+		_chimney(chim)
+		_smoke(chim + Vector2(12.0, -8.0))
+		_glow_window(foot + Vector2(-62.0, -108.0), 16.0, 20.0, pulse)
+		_glow_window(foot + Vector2(-58.0, -48.0), 22.0, 26.0, pulse)
+		var door := Rect2(foot.x + 28.0, foot.y - 92.0, 52.0, 92.0)
+		draw_rect(door.grow(5.0), Color("4a2c1a"))
+		draw_rect(door, Color("ffd36a"))
+		draw_rect(Rect2(door.position.x, door.position.y, 16.0, door.size.y), Color("ffe7a0"))
 		draw_colored_polygon(PackedVector2Array([
-			Vector2(foot.x - 16.0, foot.y),
-			Vector2(foot.x + 16.0, foot.y),
-			Vector2(foot.x + 52.0, foot.y + 34.0),
-			Vector2(foot.x - 40.0, foot.y + 34.0),
-		]), Color(1.0, 0.75, 0.35, 0.3))
+			Vector2(door.position.x, door.position.y + 6.0),
+			Vector2(door.position.x + 18.0, door.position.y + 2.0),
+			Vector2(door.position.x + 22.0, door.end.y),
+			Vector2(door.position.x - 4.0, door.end.y),
+		]), Color("6b4228"))
+		draw_circle(door.position + Vector2(16.0, door.size.y * 0.55), 3.0, Color("e6c36a"))
+		var pool := door.position + Vector2(door.size.x * 0.45, door.size.y + 18.0)
+		draw_ellipse(pool, 78.0, 22.0, Color(1.0, 0.78, 0.36, 0.22 * pulse))
+		draw_ellipse(pool + Vector2(6.0, 16.0), 46.0, 14.0, Color(1.0, 0.86, 0.5, 0.28 * pulse))
+		_bush(foot + Vector2(-96.0, 6.0), 22.0)
+		_bush(foot + Vector2(108.0, 8.0), 18.0)
+
+	func _stones(rect: Rect2) -> void:
+		draw_rect(rect, Color("6e6762"))
+		var row := 0
+		while row < 2:
+			var x := rect.position.x + (8.0 if row == 1 else 0.0)
+			var y := rect.position.y + float(row) * rect.size.y * 0.48
+			var h := rect.size.y * 0.46
+			while x < rect.end.x - 8.0:
+				var w := 18.0 + fmod(x * 1.3 + float(row) * 9.0, 16.0)
+				draw_rect(Rect2(x, y, w - 2.0, h - 2.0), Color("8d8680"))
+				draw_rect(Rect2(x, y, w - 2.0, 3.0), Color("a39890"))
+				x += w
+			row += 1
+
+	func _chimney(at: Vector2) -> void:
+		draw_rect(Rect2(at.x, at.y, 26.0, 52.0), Color("7a736c"))
+		draw_rect(Rect2(at.x - 3.0, at.y - 6.0, 32.0, 8.0), Color("5e5854"))
+		var block := 0
+		while block < 3:
+			draw_line(Vector2(at.x, at.y + 12.0 + float(block) * 14.0), Vector2(at.x + 26.0, at.y + 12.0 + float(block) * 14.0), Color("5e5854"), 1.5)
+			block += 1
+
+	func _bush(at: Vector2, radius: float) -> void:
+		draw_circle(at + Vector2(-radius * 0.4, 4.0), radius * 0.7, Color("24562c"))
+		draw_circle(at + Vector2(radius * 0.35, 2.0), radius * 0.62, Color("2f6a34"))
+		draw_circle(at + Vector2(0.0, -radius * 0.2), radius * 0.55, Color("3d7c40"))
 
 	func _smoke(from: Vector2) -> void:
 		var i := 0
-		while i < 5:
-			var age := fmod(clock * 0.35 + float(i) * 0.55, 2.4)
-			var puff := from + Vector2(sin(clock * 0.8 + float(i)) * 8.0 + age * 7.0, -age * 26.0)
-			var alpha := clampf(0.32 - age * 0.12, 0.0, 0.32)
-			draw_circle(puff, 7.0 + age * 6.0, Color(0.9, 0.91, 0.93, alpha))
+		while i < 7:
+			var age := fmod(clock * 0.28 + float(i) * 0.42, 2.8)
+			var curl := sin(age * 1.6 + float(i)) * 16.0 - age * 6.0
+			var puff := from + Vector2(curl, -age * 34.0)
+			var alpha := clampf(0.38 - age * 0.12, 0.0, 0.38)
+			draw_circle(puff, 6.0 + age * 7.0, Color(0.90, 0.92, 0.94, alpha))
 			i += 1
 
-	func _glow_window(at: Vector2) -> void:
-		draw_circle(at, 28.0, Color(1.0, 0.75, 0.3, 0.16))
-		draw_rect(Rect2(at.x - 20.0, at.y - 24.0, 40.0, 48.0), Color("6b4428"))
-		draw_rect(Rect2(at.x - 14.0, at.y - 18.0, 28.0, 36.0), Color("f6c453"))
-		draw_rect(Rect2(at.x - 14.0, at.y - 18.0, 12.0, 16.0), Color("ffe7a3"))
-		draw_line(at + Vector2(0.0, -18.0), at + Vector2(0.0, 18.0), Color("6b4428"), 3.0)
-		draw_line(at + Vector2(-14.0, 0.0), at + Vector2(14.0, 0.0), Color("6b4428"), 3.0)
+	func _glow_window(at: Vector2, half_w: float, half_h: float, pulse: float) -> void:
+		draw_circle(at, half_w * 2.4, Color(1.0, 0.72, 0.28, 0.16 * pulse))
+		draw_rect(Rect2(at.x - half_w - 4.0, at.y - half_h - 4.0, (half_w + 4.0) * 2.0, (half_h + 4.0) * 2.0), Color("5a3824"))
+		draw_rect(Rect2(at.x - half_w, at.y - half_h, half_w * 2.0, half_h * 2.0), Color("ffc14a"))
+		draw_rect(Rect2(at.x - half_w, at.y - half_h, half_w * 0.8, half_h * 0.7), Color("ffe7a6"))
+		draw_line(at + Vector2(0.0, -half_h), at + Vector2(0.0, half_h), Color("5a3824"), 3.0)
+		draw_line(at + Vector2(-half_w, 0.0), at + Vector2(half_w, 0.0), Color("5a3824"), 3.0)
 
 	func _round_tree(at: Vector2) -> void:
-		draw_rect(Rect2(at.x - 7.0, at.y - 64.0, 14.0, 72.0), Color("5c3a28"))
-		draw_circle(at + Vector2(0.0, -86.0), 42.0, Color("2f6a3a"))
-		draw_circle(at + Vector2(-26.0, -66.0), 28.0, Color("3d7d48"))
-		draw_circle(at + Vector2(24.0, -70.0), 26.0, Color("2a5c34"))
+		draw_colored_polygon(PackedVector2Array([
+			at + Vector2(-12.0, 10.0),
+			at + Vector2(-22.0, -78.0),
+			at + Vector2(-4.0, -110.0),
+			at + Vector2(10.0, -86.0),
+			at + Vector2(16.0, 10.0),
+		]), Color("4a301c"))
+		draw_line(at + Vector2(-10.0, -72.0), at + Vector2(-58.0, -118.0), Color("3e2818"), 6.0)
+		draw_line(at + Vector2(2.0, -90.0), at + Vector2(48.0, -132.0), Color("3e2818"), 5.0)
+		draw_circle(at + Vector2(-6.0, -150.0), 78.0, Color(0.08, 0.22, 0.1, 0.35))
+		var puffs: Array[Vector2] = [
+			Vector2(-6.0, -158.0), Vector2(-54.0, -132.0), Vector2(36.0, -140.0),
+			Vector2(-78.0, -96.0), Vector2(62.0, -104.0), Vector2(-24.0, -114.0),
+			Vector2(10.0, -184.0), Vector2(-40.0, -170.0), Vector2(44.0, -168.0),
+			Vector2(-16.0, -138.0), Vector2(18.0, -112.0),
+		]
+		var radii: Array[float] = [58.0, 44.0, 40.0, 34.0, 32.0, 36.0, 30.0, 28.0, 24.0, 22.0, 20.0]
+		var greens: Array[Color] = [
+			Color("1a4626"), Color("245c30"), Color("2e6c38"), Color("163e22"),
+			Color("3a7c40"), Color("286432"), Color("4a8a48"), Color("1e522c"),
+			Color("5a9a52"), Color("2a6234"), Color("34743c"),
+		]
+		var puff_i := 0
+		while puff_i < puffs.size():
+			draw_circle(at + puffs[puff_i], radii[puff_i], greens[puff_i])
+			draw_circle(at + puffs[puff_i] + Vector2(-6.0, -8.0), radii[puff_i] * 0.35, Color(0.55, 0.75, 0.4, 0.28))
+			puff_i += 1
 
 	func _fence(a: Vector2, b: Vector2) -> void:
-		draw_line(a + Vector2(0.0, -26.0), b + Vector2(0.0, -34.0), Color("6b4a2e"), 4.0)
-		draw_line(a + Vector2(0.0, -10.0), b + Vector2(0.0, -14.0), Color("6b4a2e"), 4.0)
-		var posts := 5
+		var posts := 6
 		for i in posts:
 			var t := float(i) / float(posts - 1)
 			var p := a.lerp(b, t)
-			draw_rect(Rect2(p.x - 4.0, p.y - 38.0, 8.0, 42.0), Color("7a5534"))
+			var h := lerpf(46.0, 30.0, t)
+			draw_rect(Rect2(p.x - 4.0, p.y - h, 8.0, h + 6.0), Color("6b4a30"))
+			draw_rect(Rect2(p.x - 5.0, p.y - h - 3.0, 10.0, 5.0), Color("8a6240"))
+		draw_line(a + Vector2(0.0, -34.0), b + Vector2(0.0, -24.0), Color("7a5536"), 4.0)
+		draw_line(a + Vector2(0.0, -16.0), b + Vector2(0.0, -10.0), Color("6b4a30"), 4.0)
+
+	func _plant(at: Vector2, scale: float) -> void:
+		draw_line(at, at + Vector2(-8.0 * scale, -28.0 * scale), Color("1d4a28"), 2.0)
+		draw_line(at, at + Vector2(2.0 * scale, -34.0 * scale), Color("245c30"), 2.0)
+		draw_line(at, at + Vector2(12.0 * scale, -24.0 * scale), Color("1a4022"), 2.0)
+		draw_colored_polygon(PackedVector2Array([
+			at + Vector2(-16.0 * scale, -18.0 * scale),
+			at + Vector2(-4.0 * scale, -30.0 * scale),
+			at + Vector2(2.0 * scale, -16.0 * scale),
+		]), Color("2f6a34"))
+		draw_colored_polygon(PackedVector2Array([
+			at + Vector2(4.0 * scale, -16.0 * scale),
+			at + Vector2(16.0 * scale, -32.0 * scale),
+			at + Vector2(18.0 * scale, -12.0 * scale),
+		]), Color("3d7c40"))
 
 	func _sign(at: Vector2) -> void:
-		draw_rect(Rect2(at.x - 2.0, at.y - 44.0, 7.0, 50.0), Color("6b4a2e"))
 		var font := Tr.font()
 		var caption := str(diamonds)
 		var text_w := 64.0
 		if font != null:
-			text_w = font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		var board_w := maxf(96.0, text_w + 40.0)
-		draw_rect(Rect2(at.x + board_w - 28.0, at.y - 44.0, 7.0, 50.0), Color("6b4a2e"))
-		var board := Rect2(at.x - 14.0, at.y - 54.0, board_w, 34.0)
-		draw_rect(board, Color("8a5a32"))
-		draw_rect(Rect2(board.position.x + 3.0, board.position.y + 3.0, board.size.x - 6.0, board.size.y - 6.0), Color("c4925a"))
-		var gem := board.position + Vector2(16.0, 17.0)
+			text_w = font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		var board_w := maxf(108.0, text_w + 48.0)
+		var board := Rect2(at.x - board_w * 0.5, at.y - 62.0, board_w, 38.0)
+		draw_rect(Rect2(board.position.x + 14.0, board.end.y - 4.0, 8.0, 58.0), Color("5c3a24"))
+		draw_rect(Rect2(board.end.x - 22.0, board.end.y - 4.0, 8.0, 58.0), Color("5c3a24"))
+		draw_rect(board.grow(3.0), Color("6b4424"))
+		draw_rect(board, Color("e0b06a"))
+		draw_rect(Rect2(board.position.x + 3.0, board.position.y + 3.0, board.size.x - 6.0, board.size.y - 6.0), Color("c4924e"))
+		var gem := board.position + Vector2(18.0, 19.0)
 		draw_colored_polygon(PackedVector2Array([
-			gem + Vector2(0.0, -7.0),
-			gem + Vector2(6.0, 0.0),
-			gem + Vector2(0.0, 7.0),
-			gem + Vector2(-6.0, 0.0),
-		]), Color("f4d56a"))
+			gem + Vector2(0.0, -8.0),
+			gem + Vector2(7.0, 0.0),
+			gem + Vector2(0.0, 8.0),
+			gem + Vector2(-7.0, 0.0),
+		]), Color("f6d76a"))
 		if font != null:
-			draw_string(font, board.position + Vector2(28.0, 23.0), caption, HORIZONTAL_ALIGNMENT_LEFT, board.size.x - 34.0, 16, Color("3a2414"))
+			draw_string(font, board.position + Vector2(32.0, 25.0), caption, HORIZONTAL_ALIGNMENT_LEFT, board.size.x - 40.0, 18, Color("3a2414"))
 
 
 class Festive:
