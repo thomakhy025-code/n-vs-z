@@ -2017,6 +2017,8 @@ static func _motion(phase: String, t: float, clock: float, cycle: String, beat: 
 				rear = Vector2(3.0, 8.0)
 				front = Vector2(8.0, 4.0)
 				tip = Vector2(10.0, 2.0)
+		"poster":
+			return _poster_pose(tale)
 	return {
 		"lean": lean,
 		"squat": squat,
@@ -2927,6 +2929,10 @@ static func _paint_beast(ci: CanvasItem, paint: String, phase: String, beat: int
 			chop = lerpf(-0.15, 1.0, t)
 		else:
 			chop = lerpf(1.0, 0.05, t)
+	if phase == "poster":
+		_poster_beast(ci, paint, str(pose.get("tale", "")))
+		_tilt = 0.0
+		return
 	_tilt = 0.0
 	match paint:
 		"howler":
@@ -3177,6 +3183,10 @@ static func _paint_court(ci: CanvasItem, paint: String, phase: String, beat: int
 			chop = lerpf(-0.15, 1.0, t)
 		else:
 			chop = lerpf(1.0, 0.2, t)
+	if phase == "poster":
+		_poster_court(ci, paint, str(pose.get("tale", "")))
+		_tilt = 0.0
+		return
 	var roost := float(pose.get("roost", 0.0))
 	var spears := int(pose.get("spears", 0))
 	_tilt = 0.0
@@ -3749,3 +3759,503 @@ static func _beast_brood(ci: CanvasItem, phase: String, chop: float, step: float
 	_line(ci, body + Vector2(4 * scale, -2 * scale), bite + Vector2(0, -3 * scale), Color("e7d2b0"), 1.6)
 	_line(ci, body + Vector2(4 * scale, 2 * scale), bite + Vector2(0, 3 * scale), Color("e7d2b0"), 1.6)
 	_dot(ci, body + Vector2(6 * scale, -3 * scale), 1.1, Color("c44536"))
+
+
+# Poses used only by the opening poster. The fight never asks for phase "poster".
+static func _poster_pose(name: String) -> Dictionary:
+	var row := _poster_row(name)
+	return {
+		"lean": float(row[0]),
+		"squat": float(row[1]),
+		"step": float(row[2]),
+		"breath": 0.0,
+		"rise": float(row[4]),
+		"tilt": float(row[5]),
+		"rear": Vector2(float(row[6]), float(row[7])),
+		"front": Vector2(float(row[8]), float(row[9])),
+		"tip": Vector2(float(row[10]), float(row[11])),
+	}
+
+
+static func _poster_row(name: String) -> Array:
+	match name:
+		"highguard":
+			return _tk(-5, 2, -0.45, 0, 0, -0.5, -12, -2, 2, -20, -6, -42)
+		"kneel":
+			return _tk(2, 12, 0.9, 0, 0, 0.08, -6, 8, 0, -30, 0, -30)
+		"leap":
+			return _tk(7, -2, 0.15, 0, -18, -0.35, -18, 8, 8, -10, -6, -30)
+		"shoulder":
+			return _tk(1, 1, 0.25, 0, 0, 0.28, 6, -6, 10, -16, -8, -34)
+		"plant":
+			return _tk(6, 4, 0.8, 0, 0, 0.1, 2, 24, 5, 2, -2, -38)
+		"drawup":
+			return _tk(-3, 1, -0.2, 0, 0, -0.55, -1, -14, 16, -12, 16, -12)
+		"overhead":
+			return _tk(-3, 5, -0.55, 0, 0, -0.62, -14, -2, -2, -20, -18, -36)
+		"offer":
+			return _tk(1, 3, 0.15, 0, 0, 0.32, -8, 1, 12, 5, 12, 5)
+		"lantern":
+			return _tk(-2, 1, 0.1, 0, -4, -0.2, -14, 8, 4, -18, 6, -32)
+		"crouch":
+			return _tk(9, 15, 1.15, 0, 0, 0.48, 2, 8, 16, 10, 26, 16)
+		"staffplant":
+			return _tk(2, 2, 0.35, 0, 0, 0.12, -16, -12, 5, 2, 3, -30)
+		"wide":
+			return _tk(0, 9, 1.45, 0, 0, 0.0, 1, 2, 5, -8, 2, -42)
+		_:
+			return _tk(0, 1, 0.2, 0, 0, 0, -4, 6, 8, 2, 14, -10)
+
+
+static func _poster_court(ci: CanvasItem, paint: String, name: String) -> void:
+	match paint:
+		"ward":
+			_poster_ward(ci)
+		"knives":
+			_poster_knives(ci)
+		"javelin":
+			_poster_javelin(ci)
+		"firebow":
+			_poster_firebow(ci)
+		"fan":
+			_poster_fan(ci)
+		"drum":
+			_poster_drum(ci)
+		"crow":
+			_poster_crow(ci)
+		"bomber":
+			_poster_bomber(ci)
+		"cow":
+			_poster_cow(ci)
+		"smog":
+			_poster_smog(ci)
+		"buck":
+			_poster_buck(ci)
+		"scope":
+			_poster_scope(ci)
+		"aria":
+			_poster_aria(ci)
+		_:
+			_poster_hooded(ci, Color("243044"), Color("d7b56a"), 0.4, 0.0, name)
+
+
+static func _poster_hooded(ci: CanvasItem, cloth: Color, trim: Color, step: float, squat: float, _name: String) -> Vector2:
+	var boot := Color("1c1e22")
+	var hip := 6.0 + squat
+	_ellipse(ci, Vector2(0, 18), 16, 4.0, Color(0, 0, 0, 0.28))
+	_line(ci, Vector2(-5, hip), Vector2(-9.0 - step * 10.0, 17), boot, 4.2)
+	_line(ci, Vector2(5, hip), Vector2(8.0 + step * 8.0, 17), boot, 4.2)
+	var top := -22.0 + squat
+	_poly(ci, PackedVector2Array([
+		Vector2(-12, top),
+		Vector2(12, top),
+		Vector2(13, hip + 2.0),
+		Vector2(-13, hip + 2.0),
+	]), cloth)
+	_poly(ci, PackedVector2Array([
+		Vector2(-8, top + 2.0),
+		Vector2(8, top + 2.0),
+		Vector2(7, hip - 2.0),
+		Vector2(-7, hip - 2.0),
+	]), cloth.darkened(0.18))
+	_line(ci, Vector2(-7, top + 12.0), Vector2(8, hip), trim, 2.0)
+	var head := Vector2(-1.0, top - 10.0)
+	_ellipse(ci, head, 8.4, 8.6, cloth.darkened(0.42))
+	_ellipse(ci, head + Vector2(3.4, 1.4), 6.0, 6.4, Color("161214"))
+	_line(ci, head + Vector2(1.2, 0.4), head + Vector2(7.2, 1.4), Color("8e2430"), 2.0)
+	_dot(ci, head + Vector2(6.0, -0.2), 1.15, Color("e23b3b"))
+	return Vector2(1, top + 8.0)
+
+
+static func _poster_ward(ci: CanvasItem) -> void:
+	_tilt = 0.15
+	var chest := _poster_hooded(ci, Color("243044"), Color("d7b56a"), 0.2, 10.0, "")
+	_line(ci, Vector2(-6, 12), Vector2(-4, 16), Color("1c1e22"), 4.0)
+	var shield := chest + Vector2(4, -18)
+	_poly(ci, PackedVector2Array([
+		shield + Vector2(-14, -6),
+		shield + Vector2(14, -10),
+		shield + Vector2(12, 16),
+		shield + Vector2(-16, 14),
+	]), Color("c4a574"))
+	_poly(ci, PackedVector2Array([
+		shield + Vector2(-8, -2),
+		shield + Vector2(8, -4),
+		shield + Vector2(7, 10),
+		shield + Vector2(-9, 9),
+	]), Color("e6d3a1"))
+	_tilt = 0.0
+
+
+static func _poster_knives(ci: CanvasItem) -> void:
+	_tilt = -0.08
+	var chest := _poster_hooded(ci, Color("9a3030"), Color("e6c36a"), 0.85, 4.0, "")
+	_court_blade(ci, chest + Vector2(-2, -4), chest + Vector2(-18, -28))
+	_court_blade(ci, chest + Vector2(2, -2), chest + Vector2(20, -26))
+	_tilt = 0.0
+
+
+static func _poster_javelin(ci: CanvasItem) -> void:
+	_tilt = -0.35
+	var chest := _poster_hooded(ci, Color("243048"), Color("c4a574"), -0.3, 1.0, "")
+	var hand := chest + Vector2(-6, -6)
+	var tip := hand + Vector2(-22, -8)
+	_court_blade(ci, hand, tip)
+	_line(ci, chest + Vector2(6, 2), chest + Vector2(18, -2), Color("d7c4a2"), 2.4)
+	_tilt = 0.0
+
+
+static func _poster_firebow(ci: CanvasItem) -> void:
+	_tilt = -0.7
+	var chest := _poster_hooded(ci, Color("2a2420"), Color("e24b3b"), 0.15, 2.0, "")
+	var grip := chest + Vector2(2, -2)
+	var tube := grip + Vector2(8, -16)
+	_box(ci, Rect2(tube.x - 3.0, tube.y, 8.0, 22.0), Color("3a4048"))
+	_box(ci, Rect2(tube.x - 4.0, tube.y - 6.0, 10.0, 8.0), Color("5a3030"))
+	_poly(ci, PackedVector2Array([
+		tube + Vector2(-3, -6),
+		tube + Vector2(5, -6),
+		tube + Vector2(1, -18),
+	]), Color("ff7a2a"))
+	_dot(ci, tube + Vector2(1, -8), 2.2, Color("ffe08a"))
+	_tilt = 0.0
+
+
+static func _poster_fan(ci: CanvasItem) -> void:
+	_tilt = 0.25
+	var chest := _poster_hooded(ci, Color("3a4650"), Color("5d8a48"), 1.1, 2.0, "")
+	var pivot := chest + Vector2(2, -16)
+	_box(ci, Rect2(pivot.x - 4.0, pivot.y - 3.0, 10.0, 8.0), Color("2c343c"))
+	var i := 0
+	while i < 6:
+		var ang := -1.3 + float(i) * 0.42
+		var tip := pivot + Vector2(cos(ang), sin(ang)) * 18.0
+		_line(ci, pivot, tip, Color("5a646e"), 2.2)
+		i += 1
+	_arc(ci, pivot, 16.0, -1.3, 0.9, 10, Color("d7e6e2"), 1.6)
+	_tilt = 0.0
+
+
+static func _poster_drum(ci: CanvasItem) -> void:
+	_tilt = -0.4
+	var chest := _poster_hooded(ci, Color("6a3a55"), Color("e6c36a"), 0.3, 1.0, "")
+	var drum := chest + Vector2(8, 12)
+	_ellipse(ci, drum, 12, 8, Color("8e2f2a"))
+	_ellipse(ci, drum + Vector2(0, -3), 10, 3.4, Color("e6c36a"))
+	_line(ci, chest + Vector2(-2, -4), chest + Vector2(-4, -28), Color("6a5438"), 2.2)
+	_dot(ci, chest + Vector2(-4, -28), 2.2, Color("d7c4a2"))
+	_court_note(ci, chest + Vector2(16, -30))
+	_tilt = 0.0
+
+
+static func _poster_crow(ci: CanvasItem) -> void:
+	_tilt = 0.55
+	var ink := Color("1c2228")
+	var body := Vector2(2, -2)
+	_ellipse(ci, Vector2(6, 16), 12, 3.0, Color(0, 0, 0, 0.22))
+	_box(ci, Rect2(body.x - 12.0, body.y - 5.0, 24.0, 10.0), ink)
+	_ellipse(ci, body + Vector2(10, -1), 3.0, 3.0, Color("7ec8ff"))
+	var hubs: Array = [Vector2(-18, -14), Vector2(8, -16), Vector2(-14, 12), Vector2(16, 8)]
+	var hub_i := 0
+	while hub_i < hubs.size():
+		var hub: Vector2 = body + (hubs[hub_i] as Vector2)
+		_line(ci, body, hub, Color("8d97a3"), 1.6)
+		var blade := Vector2(cos(0.6 + float(hub_i)), sin(0.6 + float(hub_i))) * 8.0
+		_line(ci, hub - blade, hub + blade, Color("d7dde6"), 1.8)
+		_dot(ci, hub, 1.6, Color("e6c36a"))
+		hub_i += 1
+	_tilt = 0.0
+
+
+static func _poster_bomber(ci: CanvasItem) -> void:
+	_tilt = -0.2
+	var chest := _poster_hooded(ci, Color("241418"), Color("e24b3b"), 0.55, 2.0, "")
+	var bomb := chest + Vector2(0, -26)
+	_ellipse(ci, bomb, 8.0, 8.0, Color("1a1214"))
+	_dot(ci, bomb + Vector2(1, -2), 2.4, Color("e24b3b"))
+	_line(ci, bomb + Vector2(2, -6), bomb + Vector2(6, -14), Color("e7c07a"), 1.6)
+	_line(ci, chest + Vector2(-6, -6), bomb + Vector2(-4, 4), Color("d7c4a2"), 2.6)
+	_line(ci, chest + Vector2(6, -6), bomb + Vector2(4, 4), Color("d7c4a2"), 2.6)
+	_tilt = 0.0
+
+
+static func _poster_cow(ci: CanvasItem) -> void:
+	_tilt = 0.35
+	var hide := Color("8a5a32")
+	var body := Vector2(0, 2)
+	_ellipse(ci, Vector2(4, 16), 16, 3.2, Color(0, 0, 0, 0.26))
+	_line(ci, body + Vector2(-10, 4), body + Vector2(-16, 14), Color("2a2420"), 3.0)
+	_line(ci, body + Vector2(-2, 5), body + Vector2(2, 15), Color("2a2420"), 3.0)
+	_line(ci, body + Vector2(8, 4), body + Vector2(6, 8), Color("2a2420"), 3.0)
+	_ellipse(ci, body, 16, 8, hide)
+	_ellipse(ci, body + Vector2(2, 4), 7, 3, Color("f0e2c8"))
+	var head := body + Vector2(14, 6)
+	_ellipse(ci, head, 6.2, 5.0, hide)
+	_line(ci, head + Vector2(-2, -3), head + Vector2(-8, 2), Color("f4efe4"), 1.8)
+	_line(ci, head + Vector2(1, -3), head + Vector2(2, 4), Color("f4efe4"), 1.8)
+	_line(ci, body + Vector2(-14, -2), body + Vector2(-22, -8), hide, 1.8)
+	_tilt = 0.0
+
+
+static func _poster_smog(ci: CanvasItem) -> void:
+	_tilt = -0.45
+	var chest := _poster_hooded(ci, Color("c9a227"), Color("f4efe4"), 0.2, 0.0, "")
+	_box(ci, Rect2(-18, chest.y, 8, 14), Color("b23a2f"))
+	var nozzle := chest + Vector2(6, -22)
+	_line(ci, chest + Vector2(-8, 4), nozzle, Color("2a3038"), 3.2)
+	_box(ci, Rect2(nozzle.x - 2.0, nozzle.y - 3.0, 8.0, 6.0), Color("d7dde6"))
+	_ellipse(ci, nozzle + Vector2(2, -14), 8, 6, Color(0.92, 0.93, 0.92, 0.55))
+	_ellipse(ci, nozzle + Vector2(8, -24), 6, 5, Color(0.85, 0.86, 0.86, 0.4))
+	_tilt = 0.0
+
+
+static func _poster_buck(ci: CanvasItem) -> void:
+	_tilt = 0.15
+	var chest := _poster_hooded(ci, Color("3a4654"), Color("d7b56a"), 0.7, 6.0, "")
+	var stock := chest + Vector2(-4, 8)
+	var muzzle := chest + Vector2(20, 14)
+	_line(ci, stock, muzzle, Color("2a3038"), 5.0)
+	_box(ci, Rect2(muzzle.x, muzzle.y - 4.0, 12.0, 8.0), Color("1c1e22"))
+	_line(ci, stock + Vector2(4, -2), stock + Vector2(2, 8), Color("6a5438"), 3.0)
+	_tilt = 0.0
+
+
+static func _poster_scope(ci: CanvasItem) -> void:
+	_tilt = -0.15
+	var chest := _poster_hooded(ci, Color("3d4a38"), Color("8d97a3"), 0.2, 1.0, "")
+	var grip := chest + Vector2(4, 2)
+	_arc(ci, grip, 16.0, -2.4, -0.2, 12, Color("8d97a3"), 2.4)
+	_line(ci, grip + Vector2(-2, -15), grip + Vector2(6, 2), Color("f3e6c8"), 1.3)
+	_line(ci, grip + Vector2(6, 2), grip + Vector2(2, 16), Color("f3e6c8"), 1.3)
+	_tilt = 0.0
+
+
+static func _poster_aria(ci: CanvasItem) -> void:
+	_tilt = -0.25
+	var chest := _poster_hooded(ci, Color("6a3a55"), Color("f4efe4"), 0.4, 1.0, "")
+	_line(ci, chest + Vector2(-4, 0), chest + Vector2(-6, -24), Color("f4efe4"), 2.4)
+	_ellipse(ci, chest + Vector2(-6, -28), 4.5, 5.0, Color("f4efe4"))
+	_line(ci, chest + Vector2(4, 2), chest + Vector2(16, 8), Color("d7c4a2"), 2.4)
+	_court_note(ci, chest + Vector2(18, -22))
+	_court_note(ci, chest + Vector2(8, -32))
+	_tilt = 0.0
+
+
+static func _poster_beast(ci: CanvasItem, paint: String, _name: String) -> void:
+	match paint:
+		"walker":
+			_poster_walker(ci)
+		"runner":
+			_poster_runner(ci)
+		"howler":
+			_poster_howler(ci)
+		"viper":
+			_poster_viper(ci)
+		"storm":
+			_poster_storm(ci)
+		"herald":
+			_poster_herald(ci)
+		"shell":
+			_poster_shell(ci)
+		"reaver":
+			_poster_reaver(ci)
+		"moth":
+			_poster_moth(ci)
+		"elder":
+			_poster_elder(ci)
+		"glut":
+			_poster_glut(ci)
+		"brood":
+			_poster_brood(ci)
+		"oni":
+			_poster_oni(ci)
+		_:
+			_poster_walker(ci)
+
+
+static func _poster_walker(ci: CanvasItem) -> void:
+	var cloth := Color("4e5a3a")
+	_tilt = 0.35
+	_ellipse(ci, Vector2(2, 18), 14, 3.4, Color(0, 0, 0, 0.28))
+	_line(ci, Vector2(-6, 8), Vector2(-10, 17), cloth.darkened(0.3), 4.0)
+	_line(ci, Vector2(4, 8), Vector2(8, 17), cloth, 4.0)
+	_ellipse(ci, Vector2(0, 2), 12, 12, cloth)
+	_ellipse(ci, Vector2(4, -12), 7, 7, Color("2a241c"))
+	_dot(ci, Vector2(6, -12), 1.2, Color("d6f5a8"))
+	_line(ci, Vector2(-2, 4), Vector2(-14, 16), Color("d5dde6"), 2.4)
+	_tilt = 0.0
+
+
+static func _poster_runner(ci: CanvasItem) -> void:
+	var cloth := Color("5c6844")
+	_tilt = -0.9
+	_ellipse(ci, Vector2(10, 14), 16, 3.0, Color(0, 0, 0, 0.24))
+	_line(ci, Vector2(-8, 4), Vector2(-18, 10), cloth.darkened(0.25), 3.6)
+	_line(ci, Vector2(2, 6), Vector2(16, 12), cloth, 3.6)
+	_ellipse(ci, Vector2(0, -2), 14, 8, cloth)
+	_ellipse(ci, Vector2(12, -6), 6, 5.5, Color("2a241c"))
+	_dot(ci, Vector2(14, -6), 1.1, Color("d6f5a8"))
+	_line(ci, Vector2(4, 0), Vector2(18, -8), Color("c9c3b2"), 2.2)
+	_tilt = 0.0
+
+
+static func _poster_howler(ci: CanvasItem) -> void:
+	var fur := Color("6a4a32")
+	_ellipse(ci, Vector2(0, 18), 16, 4, Color(0, 0, 0, 0.28))
+	_line(ci, Vector2(-6, 6), Vector2(-10, 16), fur.darkened(0.2), 4.4)
+	_line(ci, Vector2(6, 6), Vector2(10, 16), fur, 4.4)
+	_ellipse(ci, Vector2(0, -2), 14, 16, fur)
+	_line(ci, Vector2(-4, -8), Vector2(-22, -20), fur, 5.0)
+	_line(ci, Vector2(4, -8), Vector2(22, -18), fur, 5.0)
+	_dot(ci, Vector2(-22, -20), 3.4, Color("5c4a3c"))
+	_dot(ci, Vector2(22, -18), 3.4, Color("5c4a3c"))
+	_ellipse(ci, Vector2(2, -20), 9, 8, fur)
+	_ellipse(ci, Vector2(8, -20), 5, 4, Color("5c4a3c"))
+	_poly(ci, PackedVector2Array([Vector2(-2, -26), Vector2(-6, -36), Vector2(2, -24)]), fur)
+	_poly(ci, PackedVector2Array([Vector2(6, -26), Vector2(12, -36), Vector2(10, -22)]), fur.darkened(0.1))
+	_dot(ci, Vector2(10, -20), 1.3, Color("d6f5a8"))
+
+
+static func _poster_viper(ci: CanvasItem) -> void:
+	var hide := Color("3d6a45")
+	_ellipse(ci, Vector2(0, 16), 14, 3.2, Color(0, 0, 0, 0.24))
+	_line(ci, Vector2(-14, 12), Vector2(-6, 4), hide, 7.0)
+	_line(ci, Vector2(-6, 4), Vector2(8, 8), hide.lightened(0.08), 7.0)
+	_line(ci, Vector2(8, 8), Vector2(4, -8), hide, 6.0)
+	_line(ci, Vector2(4, -8), Vector2(14, -22), hide.lightened(0.12), 5.0)
+	_ellipse(ci, Vector2(16, -26), 6, 5, hide)
+	_dot(ci, Vector2(18, -27), 1.2, Color("e24b3b"))
+	_line(ci, Vector2(20, -26), Vector2(28, -24), Color("e7d2b0"), 1.4)
+
+
+static func _poster_storm(ci: CanvasItem) -> void:
+	var cloth := Color("1c2438")
+	_ellipse(ci, Vector2(0, 16), 12, 3, Color(0, 0, 0, 0.2))
+	_tilt = -0.4
+	_line(ci, Vector2(-4, 4), Vector2(-8, 16), cloth, 3.6)
+	_line(ci, Vector2(5, 4), Vector2(4, 16), cloth.lightened(0.1), 3.6)
+	_ellipse(ci, Vector2(0, -6), 12, 14, cloth)
+	_ellipse(ci, Vector2(3, -20), 7, 7, Color("d5e8f6"))
+	_line(ci, Vector2(2, -4), Vector2(4, -36), Color("7ec8ff"), 3.0)
+	_dot(ci, Vector2(4, -38), 3.2, Color("e8f6ff"))
+	_arc(ci, Vector2(4, -34), 10, -0.4, 2.2, 8, Color(0.6, 0.85, 1.0, 0.45), 1.6)
+	_tilt = 0.0
+
+
+static func _poster_herald(ci: CanvasItem) -> void:
+	var cloth := Color("4a3048")
+	_ellipse(ci, Vector2(0, 16), 14, 3.4, Color(0, 0, 0, 0.26))
+	_line(ci, Vector2(-8, 8), Vector2(-12, 16), cloth.darkened(0.2), 4.0)
+	_line(ci, Vector2(6, 10), Vector2(10, 16), cloth, 4.0)
+	_ellipse(ci, Vector2(0, -2), 13, 12, cloth)
+	_line(ci, Vector2(-4, -8), Vector2(-10, -22), Color("e6c36a"), 3.2)
+	_line(ci, Vector2(4, -8), Vector2(12, -22), Color("e6c36a"), 3.2)
+	_ellipse(ci, Vector2(1, -26), 8, 6, Color("e6c36a"))
+	_ellipse(ci, Vector2(4, -16), 6, 6, Color("2a1820"))
+	_dot(ci, Vector2(6, -16), 1.1, Color("e6c36a"))
+
+
+static func _poster_shell(ci: CanvasItem) -> void:
+	var iron := Color("7a8490")
+	_ellipse(ci, Vector2(2, 14), 16, 3.4, Color(0, 0, 0, 0.28))
+	_ellipse(ci, Vector2(0, 0), 18, 12, iron)
+	_ellipse(ci, Vector2(0, -2), 12, 7, iron.lightened(0.12))
+	_ellipse(ci, Vector2(14, 2), 6, 5, Color("8a9a78"))
+	_dot(ci, Vector2(16, 1), 1.1, Color("1c140e"))
+	_line(ci, Vector2(10, 6), Vector2(18, 12), iron.darkened(0.2), 3.0)
+
+
+static func _poster_reaver(ci: CanvasItem) -> void:
+	var cloth := Color("3a1818")
+	_ellipse(ci, Vector2(0, 16), 16, 3.6, Color(0, 0, 0, 0.28))
+	_line(ci, Vector2(-8, 8), Vector2(-14, 16), cloth, 4.2)
+	_line(ci, Vector2(6, 10), Vector2(12, 16), cloth.lightened(0.08), 4.2)
+	_ellipse(ci, Vector2(0, 0), 14, 12, cloth)
+	_ellipse(ci, Vector2(4, -14), 7, 7, Color("1a1010"))
+	_dot(ci, Vector2(7, -14), 1.2, Color("e24b3b"))
+	_line(ci, Vector2(-4, 2), Vector2(-18, 14), Color("6a5438"), 3.2)
+	_poly(ci, PackedVector2Array([
+		Vector2(-14, 12),
+		Vector2(-24, 16),
+		Vector2(-8, 16),
+	]), Color("e24b3b"))
+
+
+static func _poster_moth(ci: CanvasItem) -> void:
+	var wing := Color("c4a574")
+	var body := Color("5c4030")
+	_ellipse(ci, Vector2(0, 14), 12, 3, Color(0, 0, 0, 0.2))
+	_poly(ci, PackedVector2Array([
+		Vector2(-4, -4), Vector2(-28, -18), Vector2(-22, 8), Vector2(-6, 6),
+	]), wing)
+	_poly(ci, PackedVector2Array([
+		Vector2(4, -4), Vector2(28, -16), Vector2(22, 10), Vector2(6, 6),
+	]), wing.lightened(0.08))
+	_ellipse(ci, Vector2(0, -2), 6, 14, body)
+	_ellipse(ci, Vector2(2, -16), 5, 5, body.lightened(0.1))
+	_dot(ci, Vector2(4, -16), 1.1, Color("e6c36a"))
+
+
+static func _poster_elder(ci: CanvasItem) -> void:
+	var cloth := Color("4a4038")
+	_tilt = 0.55
+	_ellipse(ci, Vector2(4, 16), 14, 3.2, Color(0, 0, 0, 0.26))
+	_line(ci, Vector2(-2, 6), Vector2(0, 16), cloth, 3.8)
+	_line(ci, Vector2(6, 6), Vector2(12, 16), cloth.darkened(0.15), 3.8)
+	_ellipse(ci, Vector2(2, -2), 12, 13, cloth)
+	_ellipse(ci, Vector2(8, -14), 7, 7, Color("e6d3c0"))
+	_line(ci, Vector2(4, 2), Vector2(2, 18), Color("c9c3b2"), 2.6)
+	_dot(ci, Vector2(2, 18), 2.4, Color("6b4a32"))
+	_tilt = 0.0
+
+
+static func _poster_glut(ci: CanvasItem) -> void:
+	var hide := Color("6a4030")
+	_ellipse(ci, Vector2(0, 16), 20, 4, Color(0, 0, 0, 0.3))
+	_ellipse(ci, Vector2(0, 4), 18, 14, hide)
+	_ellipse(ci, Vector2(2, 8), 12, 8, Color("c4a070"))
+	_line(ci, Vector2(-10, 8), Vector2(-16, 16), hide.darkened(0.15), 4.0)
+	_line(ci, Vector2(10, 8), Vector2(16, 16), hide, 4.0)
+	_ellipse(ci, Vector2(2, -12), 9, 8, hide.lightened(0.05))
+	_dot(ci, Vector2(5, -12), 1.2, Color("1c140e"))
+	_line(ci, Vector2(-6, 0), Vector2(-4, 8), hide.darkened(0.1), 3.4)
+	_line(ci, Vector2(8, 0), Vector2(10, 8), hide, 3.4)
+
+
+static func _poster_brood(ci: CanvasItem) -> void:
+	var ink := Color("2a2428")
+	var leg := Color("4a3840")
+	_ellipse(ci, Vector2(0, 14), 14, 3, Color(0, 0, 0, 0.24))
+	var leg_i := 0
+	while leg_i < 6:
+		var side := -1.0 if leg_i < 3 else 1.0
+		var slot := float(leg_i % 3)
+		var hip := Vector2(side * 4.0, -6.0 + slot * 6.0)
+		var foot := hip + Vector2(side * 18.0, 12.0 - slot * 2.0)
+		_line(ci, hip, foot, leg, 2.2)
+		leg_i += 1
+	_ellipse(ci, Vector2(-2, 2), 10, 8, ink)
+	_ellipse(ci, Vector2(8, -4), 7, 6, ink.lightened(0.08))
+	_dot(ci, Vector2(10, -6), 1.1, Color("c44536"))
+
+
+static func _poster_oni(ci: CanvasItem) -> void:
+	var hide := Color("6a3030")
+	var iron := Color("3a4048")
+	_ellipse(ci, Vector2(0, 20), 20, 4.6, Color(0, 0, 0, 0.32))
+	_line(ci, Vector2(-8, 6), Vector2(-14, 18), iron, 5.0)
+	_line(ci, Vector2(8, 6), Vector2(12, 18), iron, 5.0)
+	_ellipse(ci, Vector2(0, -4), 18, 16, hide)
+	_poly(ci, PackedVector2Array([Vector2(-14, -10), Vector2(-24, -4), Vector2(-8, -2)]), iron)
+	_ellipse(ci, Vector2(2, -24), 9, 8, Color("1a1214"))
+	_dot(ci, Vector2(6, -24), 1.3, Color("e23b3b"))
+	_poly(ci, PackedVector2Array([Vector2(-4, -30), Vector2(-10, -44), Vector2(0, -30)]), Color("e6c36a"))
+	_poly(ci, PackedVector2Array([Vector2(6, -30), Vector2(16, -42), Vector2(4, -28)]), Color("e6c36a"))
+	_line(ci, Vector2(-8, -2), Vector2(-14, 6), hide, 4.0)
+	_line(ci, Vector2(8, -2), Vector2(14, 6), hide, 4.0)
+	_line(ci, Vector2(-6, -10), Vector2(-16, 16), Color("6a5438"), 3.6)
+	_poly(ci, PackedVector2Array([
+		Vector2(-20, 12),
+		Vector2(-10, 14),
+		Vector2(-16, 22),
+	]), Color("d7dde6"))
