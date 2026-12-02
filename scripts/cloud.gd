@@ -271,7 +271,10 @@ const BOOT := """
       updated: firebase.firestore.FieldValue.serverTimestamp()
     };
     var saveUid = a.auth.currentUser.uid;
-    a.db.collection('saves').doc(saveUid).set(body).catch(function() {
+    a.db.collection('saves').doc(saveUid).set(body).then(function() {
+      if (a.error === 'Could not save to Google.') a.error = '';
+      a.gen += 1;
+    }).catch(function() {
       a.error = 'Could not save to Google.';
     });
     return '1';

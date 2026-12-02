@@ -948,3 +948,39 @@ class Festive:
 			var rad := radius if i % 2 == 0 else radius * 0.4
 			pts.append(at + Vector2(cos(ang), sin(ang)) * rad)
 		draw_colored_polygon(pts, ink)
+
+
+# The start screen's fight. These stances exist only here.
+class GatePoster:
+	extends Node2D
+
+	func _draw() -> void:
+		var size := get_viewport_rect().size
+		if size.x < 200.0:
+			size = Vector2(1280, 720)
+		var horizon := size.y * 0.46
+		var band := 0
+		while band < 16:
+			var t := float(band) / 15.0
+			var y := horizon * float(band) / 15.0
+			draw_rect(Rect2(0, y, size.x, horizon / 15.0 + 1.0), Color("0c1844").lerp(Color("c45a48"), t))
+			band += 1
+		draw_rect(Rect2(0, horizon, size.x, size.y - horizon), Color("243628"))
+		draw_rect(Rect2(0, horizon, size.x, 18), Color("3d5a32"))
+		draw_circle(Vector2(size.x * 0.12, size.y * 0.10), size.y * 0.055, Color(0.96, 0.94, 0.88, 0.92))
+		draw_circle(Vector2(size.x * 0.135, size.y * 0.085), size.y * 0.042, Color("1a2748"))
+		var cast: Array = [
+			["archer", 0.12, 0.74, 3.7, 1.0],
+			["firebow", 0.86, 0.70, 3.7, -1.0],
+			["saber", 0.30, 0.82, 4.3, 1.0],
+			["viper", 0.70, 0.76, 4.1, -1.0],
+			["hero", 0.42, 0.88, 4.7, 1.0],
+			["shell", 0.58, 0.88, 4.6, -1.0],
+		]
+		for item in cast:
+			var row: Array = item
+			var zoom := size.y / 720.0 * float(row[3])
+			var face := float(row[4])
+			draw_set_transform(Vector2(size.x * float(row[1]), size.y * float(row[2])), 0.0, Vector2(zoom * face, zoom))
+			PainterScript.paint_gate(self, str(row[0]))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

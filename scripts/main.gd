@@ -565,16 +565,17 @@ func _show_start() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
-	var yard := SceneryScript.Meadow.new()
-	yard.diamonds = diamonds
-	var home_ids: Array = Story.known_ids(cleared)
-	home_ids.append("hero")
-	yard.company = home_ids
+	var yard := SceneryScript.GatePoster.new()
 	root.add_child(yard)
+	var band := Control.new()
+	band.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	band.offset_bottom = 292.0
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(band)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(center)
+	band.add_child(center)
 	var plate := PanelContainer.new()
 	plate.custom_minimum_size = Vector2(520, 0)
 	plate.mouse_filter = Control.MOUSE_FILTER_STOP

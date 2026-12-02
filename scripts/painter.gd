@@ -4259,3 +4259,196 @@ static func _poster_oni(ci: CanvasItem) -> void:
 		Vector2(-10, 14),
 		Vector2(-16, 22),
 	]), Color("d7dde6"))
+
+
+# Stances drawn only on the start screen. The fight never calls these.
+static func paint_gate(ci: CanvasItem, role: String) -> void:
+	_tilt = 0.0
+	match role:
+		"hero":
+			_gate_hero(ci)
+		"saber":
+			_gate_saber(ci)
+		"archer":
+			_gate_archer(ci)
+		"firebow":
+			_gate_firebow(ci)
+		"shell":
+			_gate_shell(ci)
+		"viper":
+			_gate_viper(ci)
+	_tilt = 0.0
+
+
+static func _gate_hero(ci: CanvasItem) -> void:
+	var robe := Color("f4efe4")
+	var scarf := Color("c44536")
+	var skin := Color("f3d2b0")
+	var steel := Color("d7dee8")
+	var boot := Color("1c1e22")
+	_ellipse(ci, Vector2(4, 18), 20, 4.2, Color(0, 0, 0, 0.32))
+	_line(ci, Vector2(-4, 4), Vector2(-18, 16), boot, 4.4)
+	_line(ci, Vector2(2, 2), Vector2(12, 8), boot, 4.2)
+	_line(ci, Vector2(12, 8), Vector2(20, 16), boot, 4.0)
+	_poly(ci, PackedVector2Array([
+		Vector2(-10, -4),
+		Vector2(4, -18),
+		Vector2(12, 0),
+		Vector2(0, 8),
+	]), robe)
+	_poly(ci, PackedVector2Array([
+		Vector2(-8, -2),
+		Vector2(-22, 2),
+		Vector2(-18, 8),
+		Vector2(-4, 2),
+	]), scarf)
+	_ellipse(ci, Vector2(8, -20), 6.4, 6.0, skin)
+	_box(ci, Rect2(3.5, -22.5, 9.0, 3.2), Color("1a1e28"))
+	_dot(ci, Vector2(11.5, -20), 1.15, Color("1c140e"))
+	_line(ci, Vector2(-4, -2), Vector2(-16, 4), skin, 3.2)
+	_line(ci, Vector2(2, -8), Vector2(16, -2), skin, 3.3)
+	_line(ci, Vector2(14, -4), Vector2(36, 2), steel, 2.8)
+	_poly(ci, PackedVector2Array([
+		Vector2(34, 0),
+		Vector2(40, 3),
+		Vector2(33, 5),
+	]), steel)
+
+
+static func _gate_saber(ci: CanvasItem) -> void:
+	var robe := Color("1a1216")
+	var trim := Color("c44536")
+	var skin := Color("f0c9a0")
+	var steel := Color("e7eef6")
+	var boot := Color("140e10")
+	_ellipse(ci, Vector2(0, 18), 22, 4.2, Color(0, 0, 0, 0.32))
+	_line(ci, Vector2(-6, 6), Vector2(-16, 17), boot, 4.6)
+	_line(ci, Vector2(6, 6), Vector2(16, 17), boot, 4.6)
+	_poly(ci, PackedVector2Array([
+		Vector2(-11, -16),
+		Vector2(11, -16),
+		Vector2(13, 8),
+		Vector2(-13, 8),
+	]), robe)
+	_line(ci, Vector2(-10, -4), Vector2(10, -2), trim, 2.4)
+	_ellipse(ci, Vector2(2, -24), 6.6, 6.2, skin)
+	_box(ci, Rect2(-3.5, -26.0, 11.0, 3.0), Color("120c10"))
+	_dot(ci, Vector2(5.5, -24), 1.15, Color("1c140e"))
+	_line(ci, Vector2(-2, -10), Vector2(-8, -30), skin, 3.4)
+	_line(ci, Vector2(4, -10), Vector2(2, -32), skin, 3.4)
+	_line(ci, Vector2(-10, -34), Vector2(22, 8), steel, 3.2)
+	_poly(ci, PackedVector2Array([
+		Vector2(20, 4),
+		Vector2(28, 12),
+		Vector2(16, 10),
+	]), steel)
+
+
+static func _gate_archer(ci: CanvasItem) -> void:
+	var robe := Color("141820")
+	var trim := Color("7dcea0")
+	var skin := Color("f0c9a0")
+	var wood := Color("6a5438")
+	var boot := Color("101418")
+	_ellipse(ci, Vector2(-2, 18), 18, 4.0, Color(0, 0, 0, 0.3))
+	_line(ci, Vector2(-4, 6), Vector2(-14, 17), boot, 4.2)
+	_line(ci, Vector2(4, 6), Vector2(8, 17), boot, 4.2)
+	_poly(ci, PackedVector2Array([
+		Vector2(-12, -18),
+		Vector2(4, -14),
+		Vector2(2, 8),
+		Vector2(-10, 6),
+	]), robe)
+	_line(ci, Vector2(-8, -2), Vector2(0, 0), trim, 2.2)
+	_ellipse(ci, Vector2(-2, -24), 6.2, 6.0, skin)
+	_box(ci, Rect2(-7.0, -26.2, 10.0, 3.0), Color("0e1418"))
+	_dot(ci, Vector2(1.2, -24), 1.1, Color("1c140e"))
+	_line(ci, Vector2(0, -8), Vector2(14, -12), skin, 3.1)
+	_line(ci, Vector2(-2, -6), Vector2(-4, -20), skin, 3.0)
+	_arc(ci, Vector2(12, -10), 16.0, -1.15, 1.15, 12, wood, 2.6)
+	_line(ci, Vector2(12, -26), Vector2(-2, -18), Color("e7e2d4"), 1.3)
+	_line(ci, Vector2(-2, -18), Vector2(12, 6), Color("e7e2d4"), 1.3)
+	_line(ci, Vector2(-2, -18), Vector2(30, -16), Color("c9b48a"), 1.8)
+	_poly(ci, PackedVector2Array([
+		Vector2(28, -18),
+		Vector2(34, -16),
+		Vector2(28, -14),
+	]), Color("d7dee8"))
+
+
+static func _gate_firebow(ci: CanvasItem) -> void:
+	var cloth := Color("2a2420")
+	var trim := Color("e24b3b")
+	var skin := Color("e7c2a4")
+	_ellipse(ci, Vector2(-2, 18), 18, 4.0, Color(0, 0, 0, 0.3))
+	_line(ci, Vector2(-8, 6), Vector2(-16, 16), Color("1a1614"), 4.2)
+	_line(ci, Vector2(4, 8), Vector2(12, 16), Color("1a1614"), 4.2)
+	_poly(ci, PackedVector2Array([
+		Vector2(-4, -20),
+		Vector2(8, -12),
+		Vector2(2, 8),
+		Vector2(-12, 4),
+	]), cloth)
+	_line(ci, Vector2(-6, -4), Vector2(2, -2), trim, 2.2)
+	_ellipse(ci, Vector2(2, -22), 6.0, 5.6, skin)
+	_poly(ci, PackedVector2Array([
+		Vector2(-4, -28),
+		Vector2(8, -26),
+		Vector2(6, -18),
+		Vector2(-6, -18),
+	]), cloth)
+	_dot(ci, Vector2(4, -22), 1.15, Color("ffd0a0"))
+	_line(ci, Vector2(-2, -6), Vector2(8, -2), skin, 3.0)
+	_line(ci, Vector2(6, -4), Vector2(18, -14), Color("3a4048"), 5.0)
+	_box(ci, Rect2(14, -20, 10, 8), Color("5a3030"))
+	_poly(ci, PackedVector2Array([
+		Vector2(22, -18),
+		Vector2(36, -22),
+		Vector2(34, -12),
+		Vector2(22, -12),
+	]), Color("ff7a2a"))
+	_poly(ci, PackedVector2Array([
+		Vector2(30, -20),
+		Vector2(42, -18),
+		Vector2(32, -14),
+	]), Color("ffe08a"))
+
+
+static func _gate_shell(ci: CanvasItem) -> void:
+	var plate := Color("6e7886")
+	var rim := Color("e7eef6")
+	var skin := Color("7f9474")
+	_tilt = -0.45
+	_ellipse(ci, Vector2(4, 16), 22, 4.4, Color(0, 0, 0, 0.3))
+	_line(ci, Vector2(-14, 6), Vector2(-18, 16), skin, 3.6)
+	_line(ci, Vector2(-4, 8), Vector2(-2, 16), skin, 3.4)
+	_line(ci, Vector2(8, 6), Vector2(14, 15), skin, 3.4)
+	_ellipse(ci, Vector2(2, 0), 20, 12, plate)
+	_ellipse(ci, Vector2(6, -2), 12, 7, plate.lightened(0.12))
+	_arc(ci, Vector2(2, 0), 18.0, 3.5, 6.1, 12, rim, 2.8)
+	_ellipse(ci, Vector2(18, 2), 5.4, 4.4, skin)
+	_dot(ci, Vector2(20, 1), 1.2, Color("1a140c"))
+	_line(ci, Vector2(14, 6), Vector2(24, 2), plate.darkened(0.15), 3.2)
+	_tilt = 0.0
+
+
+static func _gate_viper(ci: CanvasItem) -> void:
+	var hide := Color("2f6a45")
+	var belly := Color("8a9a62")
+	_ellipse(ci, Vector2(-4, 16), 16, 3.4, Color(0, 0, 0, 0.26))
+	_line(ci, Vector2(-18, 14), Vector2(-8, 6), hide, 7.2)
+	_line(ci, Vector2(-8, 6), Vector2(-14, -6), hide.darkened(0.12), 6.4)
+	_line(ci, Vector2(-14, -6), Vector2(2, -2), hide, 6.0)
+	_ellipse(ci, Vector2(-16, 12), 3.2, 1.6, belly)
+	_ellipse(ci, Vector2(-10, 0), 2.8, 1.4, belly)
+	_line(ci, Vector2(2, -2), Vector2(16, -16), hide.lightened(0.08), 5.2)
+	_ellipse(ci, Vector2(20, -18), 6.4, 4.6, hide.lightened(0.06))
+	_dot(ci, Vector2(22, -19), 1.3, Color("e24b3b"))
+	_line(ci, Vector2(24, -17), Vector2(32, -14), Color("f4f4f0"), 1.5)
+	_line(ci, Vector2(24, -15), Vector2(31, -12), Color("f4f4f0"), 1.5)
+	_poly(ci, PackedVector2Array([
+		Vector2(16, -14),
+		Vector2(14, -24),
+		Vector2(22, -16),
+	]), hide.darkened(0.18))
+
