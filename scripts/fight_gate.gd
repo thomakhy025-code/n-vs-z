@@ -10,7 +10,8 @@ const FrameBake = preload("res://scripts/frame_bake.gd")
 const Stamp = preload("res://scripts/stamp_bake.gd")
 const SkillWarmScript = preload("res://scripts/skill_warm.gd")
 
-const BAR_W := 720.0
+const BAR_W := 460.0
+const BAR_H := 16.0
 
 var then: Callable = Callable()
 var jobs: Array = []
@@ -84,32 +85,34 @@ func _build_ui() -> void:
 	poster.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	poster.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(poster)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
+	var dock := CenterContainer.new()
+	dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dock.layout_mode = 0
+	dock.position = Vector2(0, 14)
+	dock.size = Vector2(size.x, 96)
+	add_child(dock)
 	var plate := PanelContainer.new()
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var shade := StyleBoxFlat.new()
-	shade.bg_color = Color(0.07, 0.06, 0.05, 0.78)
-	shade.set_corner_radius_all(18)
-	shade.content_margin_left = 28
-	shade.content_margin_right = 28
-	shade.content_margin_top = 18
-	shade.content_margin_bottom = 18
+	shade.bg_color = Color(0.07, 0.06, 0.05, 0.82)
+	shade.set_corner_radius_all(16)
+	shade.content_margin_left = 22
+	shade.content_margin_right = 22
+	shade.content_margin_top = 10
+	shade.content_margin_bottom = 10
 	plate.add_theme_stylebox_override("panel", shade)
-	center.add_child(plate)
+	dock.add_child(plate)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 18)
-	box.custom_minimum_size = Vector2(BAR_W, 168)
+	box.add_theme_constant_override("separation", 6)
+	box.custom_minimum_size = Vector2(BAR_W, 0)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_child(box)
-	var title := UiSkin.label("Loading", 42, Color("f3e6c8"))
+	var title := UiSkin.label("Loading", 26, Color("f3e6c8"))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(title)
 	var track := ColorRect.new()
-	track.custom_minimum_size = Vector2(BAR_W, 28)
+	track.custom_minimum_size = Vector2(BAR_W, BAR_H)
 	track.color = Color("2a241c")
 	track.clip_contents = true
 	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -117,7 +120,7 @@ func _build_ui() -> void:
 	fill = ColorRect.new()
 	fill.color = Color("e6c36a")
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fill.size = Vector2(0, 28)
+	fill.size = Vector2(0, BAR_H)
 	track.add_child(fill)
 	count_label = UiSkin.label("", 22, Color("f3e6c8"))
 	count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -254,7 +257,7 @@ func _paint() -> void:
 	var ratio := 0.0
 	if units_total > 0:
 		ratio = float(shown) / float(units_total)
-	fill.size = Vector2(BAR_W * ratio, 28.0)
+	fill.size = Vector2(BAR_W * ratio, BAR_H)
 
 
 func _finish_open() -> void:
@@ -412,16 +415,16 @@ class SoldierPoster:
 		draw_rect(Rect2(0, horizon, size.x, size.y - horizon), Color("243628"))
 		draw_circle(Vector2(size.x * 0.12, size.y * 0.08), size.y * 0.07, Color(0.96, 0.94, 0.88, 0.9))
 		draw_circle(Vector2(size.x * 0.14, size.y * 0.06), size.y * 0.055, Color("1a2748"))
-		# Drawn back to front. Each pose is the picture pose, and the bodies
-		# stand under the loading card so the title stays readable.
+		# Drawn back to front. The loading strip stays in the sky, so the
+		# bodies and their weapons can stand in the open field.
 		var cast: Array = [
-			["crow", 0.78, 0.34, 3.5, 0.0],
-			["javelin", 0.28, 0.82, 4.4, 0.0],
-			["fan", 0.70, 0.80, 4.4, 0.05],
-			["drum", 0.84, 0.84, 4.3, 0.0],
-			["firebow", 0.54, 0.84, 4.5, 0.0],
-			["ward", 0.10, 0.86, 4.7, 0.04],
-			["knives", 0.40, 0.88, 4.9, 0.0],
+			["crow", 0.70, 0.38, 3.2, 0.0],
+			["javelin", 0.30, 0.68, 4.0, 0.0],
+			["fan", 0.62, 0.66, 4.0, 0.0],
+			["drum", 0.76, 0.70, 3.9, 0.0],
+			["firebow", 0.48, 0.70, 4.1, 0.0],
+			["ward", 0.18, 0.72, 4.2, 0.0],
+			["knives", 0.40, 0.74, 4.3, 0.0],
 		]
 		for item in cast:
 			var row: Array = item
