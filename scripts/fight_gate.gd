@@ -401,64 +401,41 @@ class SoldierPoster:
 	func _draw() -> void:
 		if size.x < 8.0:
 			return
-		draw_rect(Rect2(Vector2.ZERO, size), Color("141820"))
-		var horizon := size.y * 0.42
+		var horizon := size.y * 0.28
 		var band := 0
-		while band < 24:
-			var t := float(band) / 23.0
-			var y := horizon * float(band) / 23.0
-			var ink := Color("0c1844").lerp(Color("c46a62"), t)
-			draw_rect(Rect2(0, y, size.x, horizon / 23.0 + 1.0), ink)
+		while band < 18:
+			var t := float(band) / 17.0
+			var y := horizon * float(band) / 17.0
+			var ink := Color("0c1844").lerp(Color("e07a62"), t)
+			draw_rect(Rect2(0, y, size.x, horizon / 17.0 + 1.0), ink)
 			band += 1
-		draw_rect(Rect2(0, horizon, size.x, size.y - horizon), Color("2a3a28"))
-		draw_rect(Rect2(0, size.y * 0.72, size.x, size.y), Color("243228"))
-		var line: Array = ["ward", "knives", "javelin", "firebow", "fan", "drum", "crow"]
-		var jobs: Array = ["brace", "lunge", "ready", "aim", "open", "beat", "hover"]
-		var i := 0
-		while i < line.size():
-			var kind := str(line[i])
-			var x := size.x * (0.08 + 0.84 * float(i) / 6.0)
-			var y := size.y * 0.78
-			var zoom := clampf(size.y / 280.0, 1.6, 2.8)
-			if kind == "crow":
-				y = size.y * 0.70
-				zoom *= 0.9
-			_soldier(kind, Vector2(x, y), 1.0 if i < 4 else -1.0, zoom, str(jobs[i]))
-			i += 1
+		draw_rect(Rect2(0, horizon, size.x, size.y - horizon), Color("243628"))
+		draw_circle(Vector2(size.x * 0.12, size.y * 0.08), size.y * 0.07, Color(0.96, 0.94, 0.88, 0.9))
+		draw_circle(Vector2(size.x * 0.14, size.y * 0.06), size.y * 0.055, Color("1a2748"))
+		# Drawn back to front. Each pose is the picture pose, and the bodies
+		# stand under the loading card so the title stays readable.
+		var cast: Array = [
+			["crow", 0.78, 0.34, 3.5, 0.0],
+			["javelin", 0.28, 0.82, 4.4, 0.0],
+			["fan", 0.70, 0.80, 4.4, 0.05],
+			["drum", 0.84, 0.84, 4.3, 0.0],
+			["firebow", 0.54, 0.84, 4.5, 0.0],
+			["ward", 0.10, 0.86, 4.7, 0.04],
+			["knives", 0.40, 0.88, 4.9, 0.0],
+		]
+		for item in cast:
+			var row: Array = item
+			var zoom := size.y / 720.0 * float(row[3])
+			_soldier(str(row[0]), Vector2(size.x * float(row[1]), size.y * float(row[2])), zoom, float(row[4]))
 
-	func _soldier(kind: String, at: Vector2, face: float, zoom: float, job: String) -> void:
-		var look: Dictionary = Painter.look(kind)
-		var weapon := str(look.get("weapon", "spear"))
-		var phase := "act"
-		var beat := Painter.contact_beat(weapon)
-		var along := 0.55
-		var spin := clock
-		if job == "brace":
-			along = 0.72
-		elif job == "lunge":
-			along = 0.38 + 0.2 * absf(sin(clock * 1.6))
-		elif job == "ready":
-			phase = "model"
-			beat = 0
-			along = 0.0
-		elif job == "aim":
-			beat = 3
-			along = 0.42
-		elif job == "open":
-			along = 0.82
-		elif job == "beat":
-			along = 0.25 + 0.35 * absf(sin(clock * 2.4))
-		elif job == "hover":
-			phase = "idle"
-			beat = 0
-			along = 0.0
-			spin = clock * 2.2
-		draw_set_transform(at, 0.0, Vector2(face * zoom, zoom))
-		Painter.paint_local(self, look, {
-			"phase": phase,
-			"t": along,
-			"clock": spin,
+	func _soldier(kind: String, at: Vector2, zoom: float, rot: float) -> void:
+		draw_set_transform(at, rot, Vector2(zoom, zoom))
+		Painter.paint_local(self, Painter.look(kind), {
+			"phase": "poster",
+			"t": 0.0,
+			"clock": clock,
 			"flash": 0.0,
-			"beat": beat,
+			"beat": 0,
+			"tale": kind,
 		})
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
