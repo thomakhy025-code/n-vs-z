@@ -1936,8 +1936,6 @@ func _spawn_invasion_wave(index: int) -> void:
 func _spawn_invasion_unit(id: String, road: int, back: float, wave_index: int) -> void:
 	if id == "":
 		return
-	if id == "absorber" and _absorber_alive(1):
-		return
 	var entry: Dictionary = Catalog.find_in(player_roster, id)
 	if entry.is_empty():
 		entry = Catalog.find_in(enemy_roster, id)

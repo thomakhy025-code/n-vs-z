@@ -325,7 +325,7 @@ func _paint_units(host: VBoxContainer, kind: String) -> void:
 		button.custom_minimum_size = Vector2(120, 52)
 		if kind == "place":
 			var open := Invasion.can_place(_current_wave(), wave_at, ident)
-			if ident == "absorber" and Invasion.count_in(waves, "absorber") > 0:
+			if ident == "absorber" and Invasion.count_wave(_current_wave(), "absorber") > 0:
 				open = false
 			button.disabled = not open
 			button.pressed.connect(_add_unit.bind(ident))
@@ -392,8 +392,8 @@ func _pick_lane(index: int) -> void:
 
 func _add_unit(id: String) -> void:
 	Sfx.play("click", 1.0, -6.0)
-	if id == "absorber" and Invasion.count_in(waves, "absorber") > 0:
-		_say("Only one absorber.")
+	if id == "absorber" and Invasion.count_wave(_current_wave(), "absorber") > 0:
+		_say("One absorber each wave.")
 		return
 	if not Invasion.can_place(_current_wave(), wave_at, id):
 		_say("This wave is over the budget.")

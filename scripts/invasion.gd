@@ -157,22 +157,18 @@ static func wave_cost(wave: Variant) -> int:
 	return total
 
 
-static func count_in(waves_v: Variant, id: String) -> int:
+static func count_wave(wave: Variant, id: String) -> int:
 	var total := 0
-	if id == "" or not (waves_v is Array):
+	if id == "" or not (wave is Array):
 		return 0
-	var waves: Array = waves_v
-	for wave_v in waves:
-		if not (wave_v is Array):
+	var lanes: Array = wave
+	for lane_v in lanes:
+		if not (lane_v is Array):
 			continue
-		var wave: Array = wave_v
-		for lane_v in wave:
-			if not (lane_v is Array):
-				continue
-			var lane: Array = lane_v
-			for raw in lane:
-				if str(raw) == id:
-					total += 1
+		var lane: Array = lane_v
+		for raw in lane:
+			if str(raw) == id:
+				total += 1
 	return total
 
 
@@ -404,6 +400,8 @@ static func _read_wave(text: String, allow: Dictionary, room: int) -> Array:
 					continue
 				var cost := cost_of(ident)
 				if cost <= 0 or spent + cost > room:
+					continue
+				if ident == "absorber" and (count_wave(lanes, "absorber") > 0 or kept.has("absorber")):
 					continue
 				kept.append(ident)
 				spent += cost
