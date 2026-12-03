@@ -2209,7 +2209,11 @@ func invasion_amount(amount: float, dealer_side: int, victim_side: int) -> float
 
 
 func _present_invasion(defender_side: int) -> void:
-	if ending_sent or _battle_is_quitting():
+	if verdict_time >= 0.0:
+		return
+	if end_layer != null and is_instance_valid(end_layer):
+		return
+	if _battle_is_quitting():
 		return
 	ending_sent = true
 	var held := defender_side != 0
@@ -2697,7 +2701,7 @@ func _show_result(defender_side: int) -> void:
 	var won := defender_side == 1
 	if duel:
 		won = defender_side != local_side
-	if won and not duel:
+	if won and not duel and not invasion:
 		var host := get_parent()
 		if host != null and host.has_method("play_clear_story") and host.play_clear_story(level_no, _present_end.bind(defender_side)):
 			return
