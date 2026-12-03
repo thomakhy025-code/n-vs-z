@@ -124,6 +124,7 @@ var units: Array = []
 var buff_links: Dictionary = {}
 var hazards: Array = []
 var smokes: Array = []
+var absorb_flash = null
 var player_cd: Dictionary = {}
 var enemy_cd: Dictionary = {}
 var player_roster: Array = []
@@ -372,6 +373,9 @@ func _build_world() -> void:
 	veil.battle = self
 	veil.z_index = 900
 	add_child(veil)
+	absorb_flash = AbsorbFlash.new()
+	absorb_flash.z_index = 940
+	add_child(absorb_flash)
 	fx = Node2D.new()
 	fx.z_index = 120
 	add_child(fx)
@@ -1837,20 +1841,32 @@ func _absorber_alive(which: int) -> bool:
 	return living_absorber(which) != null
 
 
-func unleash_absorb(from_side: int, amount: float) -> void:
+func unleash_absorb(from_side: int, amount: float, source = null) -> void:
 	var left := amount
+	var marks: Array[Vector2] = []
+	var origin := Vector2.ZERO
+	var have_origin := false
+	if source != null and is_instance_valid(source):
+		origin = source.global_position + Vector2(0.0, -36.0)
+		have_origin = true
 	if left <= 0.0:
 		return
 	var guard = living_absorber(1 - from_side)
 	if guard != null and not bool(guard.absorb_done):
-		guard.take_damage(left, false, "absorb_self", -1.0, from_side)
-		return
-	if guard != null and guard.alive:
-		var bite := minf(left, float(guard.hp))
-		guard.take_damage(bite, false, "absorb_self", -1.0, from_side)
-		left -= bite
-		if guard.alive or left <= 0.0:
+		if guard.take_damage(left, false, "absorb_self", -1.0, from_side) == true:
+			_zap_body(guard)
+			_remember_absorb(guard, marks)
+			_show_absorb_bolts(origin, have_origin, marks)
 			return
+	if guard != null and is_instance_valid(guard) and guard.alive:
+		var bite := minf(left, float(guard.hp))
+		if bite > 0.0 and guard.take_damage(bite, false, "absorb_self", -1.0, from_side) == true:
+			_zap_body(guard)
+			_remember_absorb(guard, marks)
+			left -= bite
+			if guard.alive or left <= 0.0:
+				_show_absorb_bolts(origin, have_origin, marks)
+				return
 	var crowd: Array = []
 	for unit in units:
 		if not is_instance_valid(unit) or not unit.alive or int(unit.side) == from_side:
@@ -1861,20 +1877,63 @@ func unleash_absorb(from_side: int, amount: float) -> void:
 	var main_hero = _hero_for(1 - from_side)
 	if main_hero != null:
 		crowd.append(main_hero)
+	var hit := 0.0
 	if crowd.is_empty():
-		damage_gate(1 - from_side, left)
+		_absorb_gate(1 - from_side, left, marks)
+		_show_absorb_bolts(origin, have_origin, marks)
 		return
 	for unit in crowd:
 		if left <= 0.0:
 			break
 		if _unit_id(unit) == "absorber" and not bool(unit.absorb_done):
-			unit.take_damage(left, false, "absorb_self", -1.0, from_side)
-			return
-		var hit := minf(left, float(unit.hp))
-		unit.take_damage(hit, false, "absorb_self", -1.0, from_side)
+			if unit.take_damage(left, false, "absorb_self", -1.0, from_side) == true:
+				_zap_body(unit)
+				_remember_absorb(unit, marks)
+				_show_absorb_bolts(origin, have_origin, marks)
+				return
+			continue
+		hit = minf(left, float(unit.hp))
+		if hit <= 0.0:
+			continue
+		if unit.take_damage(hit, false, "absorb_self", -1.0, from_side) != true:
+			continue
+		_zap_body(unit)
+		_remember_absorb(unit, marks)
 		left -= hit
 	if left > 0.0:
-		damage_gate(1 - from_side, left)
+		_absorb_gate(1 - from_side, left, marks)
+	_show_absorb_bolts(origin, have_origin, marks)
+
+
+func _zap_body(body) -> void:
+	if body != null and is_instance_valid(body) and body.alive and body.has_method("show_zap"):
+		body.show_zap()
+
+
+func _remember_absorb(body, marks: Array[Vector2]) -> void:
+	if body == null or not is_instance_valid(body):
+		return
+	marks.append(body.global_position + Vector2(0.0, -28.0))
+
+
+func _absorb_gate(defender_side: int, amount: float, marks: Array[Vector2]) -> void:
+	var gate = player_gate if defender_side == 0 else enemy_gate
+	if gate == null or not is_instance_valid(gate):
+		return
+	if invasion and defender_side == 1:
+		return
+	if float(gate.hp) <= 0.0:
+		return
+	damage_gate(defender_side, amount)
+	marks.append(gate.global_position + Vector2(0.0, -90.0))
+
+
+func _show_absorb_bolts(origin: Vector2, have_origin: bool, marks: Array[Vector2]) -> void:
+	if not have_origin or marks.is_empty():
+		return
+	if absorb_flash != null and is_instance_valid(absorb_flash):
+		absorb_flash.shoot(origin, marks)
+	Sfx.play("zap", 0.86, -3.0)
 
 
 func begin_invasion(plan: Dictionary, chosen: Array) -> void:
@@ -4602,4 +4661,50 @@ func _draw() -> void:
 	if hazards.is_empty():
 		return
 	SkillFx.draw_ground(self, hazards)
+
+
+class AbsorbFlash extends Node2D:
+	var shots: Array = []
+	var clock: float = 0.0
+
+	func shoot(origin_g: Vector2, marks: Array[Vector2]) -> void:
+		var origin: Vector2 = to_local(origin_g)
+		for mark in marks:
+			var tip: Vector2 = to_local(mark)
+			shots.append({"from": origin, "to": tip, "left": 0.62})
+		clock += 1.3
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if shots.is_empty():
+			return
+		clock += delta
+		var i := shots.size() - 1
+		while i >= 0:
+			var shot: Dictionary = shots[i]
+			var life: float = float(shot["left"]) - delta
+			if life <= 0.0:
+				shots.remove_at(i)
+			else:
+				shot["left"] = life
+			i -= 1
+		queue_redraw()
+
+	func _draw() -> void:
+		for shot in shots:
+			var life: float = float(shot["left"])
+			var glow: float = clampf(life / 0.2, 0.45, 1.0)
+			var origin: Vector2 = shot["from"]
+			var tip: Vector2 = shot["to"]
+			var jag: float = clock * 22.0 + tip.x * 0.01
+			var mid1: Vector2 = origin.lerp(tip, 0.34) + Vector2(sin(tip.y * 0.08 + jag) * 18.0, -20.0)
+			var mid2: Vector2 = origin.lerp(tip, 0.67) + Vector2(cos(tip.x * 0.05 + jag) * 16.0, 14.0)
+			draw_line(origin, mid1, Color(0.45, 0.72, 1.0, glow * 0.45), 14.0)
+			draw_line(mid1, mid2, Color(0.7, 0.9, 1.0, glow * 0.55), 10.0)
+			draw_line(mid2, tip, Color(1.0, 0.96, 0.75, glow * 0.7), 7.0)
+			draw_line(origin, mid1, Color(0.85, 0.96, 1.0, glow), 4.0)
+			draw_line(mid1, mid2, Color(1.0, 1.0, 1.0, glow), 3.0)
+			draw_line(mid2, tip, Color(1.0, 0.98, 0.88, glow), 2.4)
+			draw_circle(tip, 11.0, Color(0.7, 0.9, 1.0, glow * 0.45))
+			draw_circle(tip, 5.0, Color(1.0, 0.98, 0.9, glow))
 

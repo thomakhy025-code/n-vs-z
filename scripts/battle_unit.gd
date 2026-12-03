@@ -384,6 +384,13 @@ func _process(delta: float) -> void:
 		return
 	lived += delta
 	_tick_absorb(delta)
+	if not alive:
+		fall_t += delta
+		modulate.a = maxf(0.0, 1.0 - fall_t * 1.65)
+		_keep_picture()
+		if modulate.a <= 0.0:
+			queue_free()
+		return
 	attack_timer -= delta
 	loading = maxf(0.0, loading - delta)
 	if life_left > 0.0:
@@ -453,11 +460,16 @@ func _tick_absorb(delta: float) -> void:
 	if absorb_left > 0.0:
 		return
 	absorb_done = true
-	var burst := absorb_pool * 2.0
+	var burst: float = absorb_pool * 2.0 + maxf(0.0, hp)
 	absorb_pool = 0.0
 	_show_absorb_count()
 	if battle != null and battle.has_method("unleash_absorb"):
-		battle.unleash_absorb(side, burst)
+		battle.unleash_absorb(side, burst, self)
+	if not is_instance_valid(self) or not alive:
+		return
+	hp = 0.0
+	alive = false
+	_report_down()
 
 
 func _show_absorb_count() -> void:
