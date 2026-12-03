@@ -79,6 +79,7 @@ var upgrades: Dictionary = {}
 var upgrade_reset_hold: int = 0
 var upgrade_from_result: bool = false
 var skill_marks: Dictionary = {}
+var skill_due: int = 0
 var skill_follow: Callable = Callable()
 var last_clear_time: float = 0.0
 var last_clear_coins: int = 0
@@ -637,8 +638,6 @@ func _show_menu() -> void:
 		return
 	if _needs_name():
 		_show_name()
-		return
-	if _offer_skill(Callable(self, "_show_menu")):
 		return
 	screen = "menu"
 	_clear_screens()
@@ -2400,6 +2399,8 @@ func show_title() -> void:
 	duel_mode = duel_choice
 	if Net.role != "" or Net.live:
 		Net.close_match()
+	if _offer_skill(Callable(self, "show_title")):
+		return
 	_show_menu()
 
 
@@ -2437,6 +2438,7 @@ func note_clear(level_index: int, elapsed: float = 0.0) -> void:
 	var was_open := _duel_is_open()
 	var opened := mini(Levels.count(), level_index + 1)
 	var changed := false
+	var first_clear := level_index > cleared
 	if level_index > cleared:
 		cleared = level_index
 		changed = true
@@ -2454,6 +2456,9 @@ func note_clear(level_index: int, elapsed: float = 0.0) -> void:
 		changed = true
 	_grant_coins(level_index, elapsed)
 	changed = true
+	if first_clear and level_index >= 10 and level_index <= 70 and level_index % 10 == 0:
+		if not skill_marks.has(level_index) and not _skill_choices().is_empty():
+			skill_due = level_index
 	if changed:
 		_save_progress()
 
@@ -2881,8 +2886,18 @@ func _unpack_marks(raw: String) -> void:
 			skill_marks[mark] = true
 
 
+func _skill_choices() -> Array:
+	var open: Array = []
+	for skill_id in ["ex", "ls", "fz", "en"]:
+		var id := str(skill_id)
+		if not upgrades.has(id):
+			open.append(id)
+	return open
+
+
 func _offer_skill(after: Callable) -> bool:
-	if _harness() or _pending_mark() <= 0:
+	if _harness() or skill_due <= 0 or _skill_choices().is_empty():
+		skill_due = 0
 		return false
 	skill_follow = after
 	_show_skill_pick()
@@ -2893,19 +2908,16 @@ func _show_skill_pick() -> void:
 	Engine.time_scale = 1.0
 	_drop_battle()
 	screen = "skill"
-	var mark := _pending_mark()
+	var mark := skill_due
 	var box := _open_page("Choose a skill")
-	var lead := UiSkin.label("Level %d. Pick one. A new skill starts at rank 1. One you already have rises by one rank, up to 20." % mark, 16, Color("6b3a32"))
+	var lead := UiSkin.label("Level %d. Pick one new skill. It starts at rank 1. Coins in the shop raise it later." % mark, 16, Color("6b3a32"))
 	lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lead.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(lead)
-	for skill_id in ["ex", "ls", "fz", "en"]:
+	for skill_id in _skill_choices():
 		var id := str(skill_id)
-		var next_rank := 1
-		if upgrades.has(id):
-			next_rank = mini(20, _rank_of(id) + 1)
-		var label := "%s\nrank %d" % [BattleScript.skill_name(id), next_rank]
+		var label := "%s\n%s" % [Tr.t(BattleScript.skill_name(id)), Tr.t("rank %d" % 1)]
 		var button := _menu_button(label, Color("f6c445"), _claim_skill.bind(id), 420, 18)
 		button.set_meta("skill_id", id)
 		button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -2913,24 +2925,16 @@ func _show_skill_pick() -> void:
 
 
 func _claim_skill(id: String) -> void:
-	if not BattleScript.is_skill(id) or _pending_mark() <= 0:
+	if not BattleScript.is_skill(id) or skill_due <= 0 or upgrades.has(id):
 		return
-	var mark := _pending_mark()
-	var fresh := not upgrades.has(id)
-	if fresh:
-		upgrades[id] = 1
-	else:
-		var rank := _rank_of(id)
-		if rank < 20:
-			upgrades[id] = rank + 1
+	var mark := skill_due
+	upgrades[id] = 1
 	skill_marks[mark] = true
+	skill_due = 0
 	_save_progress()
 	var follow := skill_follow
 	skill_follow = Callable()
-	if fresh:
-		_show_skill_reward(id, follow)
-		return
-	_continue_skill(follow)
+	_show_skill_reward(id, follow)
 
 
 func _show_skill_reward(id: String, follow: Callable) -> void:
