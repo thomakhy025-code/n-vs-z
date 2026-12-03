@@ -218,6 +218,13 @@ var full_note: float = 0.0
 var leaving: bool = false
 var win_banked: bool = false
 var ending_sent: bool = false
+var verdict_time: float = -1.0
+var verdict_span: float = 2.6
+var verdict_won: bool = false
+var verdict_layer: Control
+var verdict_title: String = ""
+var verdict_body: String = ""
+var verdict_lines: PackedStringArray = PackedStringArray()
 var castle_break: float = -1.0
 var break_side: int = -1
 var break_cam: Camera2D = null
@@ -926,6 +933,7 @@ func _process(delta: float) -> void:
 	_send_state(delta)
 	_update_hud(delta)
 	_tick_castle_break(delta)
+	_tick_verdict(delta)
 	_run_harness()
 
 
@@ -2195,28 +2203,154 @@ func _present_invasion(defender_side: int) -> void:
 		return
 	ending_sent = true
 	var held := defender_side != 0
-	var title := "The roads are clear" if held else "The castle falls"
-	var body := "All five waves are gone. The castle still stands." if held else "An invading unit broke the gate."
+	verdict_won = held
+	verdict_body = "All five waves are gone. The castle still stands." if held else "An invading unit broke the gate."
 	var host := get_parent()
 	var scored := -1
 	var drill := false
+	var before := -1
 	if host != null and host.has_method("invasion_is_drill"):
 		drill = bool(host.invasion_is_drill())
+	if host != null and host.has_method("invasion_now"):
+		before = int(host.invasion_now())
 	if not drill and host != null and host.has_method("note_invasion"):
 		scored = int(host.note_invasion(held))
+	verdict_lines = PackedStringArray()
+	var banner: String = "VICTORY" if held else "DEFEAT"
+	if drill:
+		verdict_title = "Practice. The ranking stays."
+		verdict_lines.append(banner)
+		if before >= 0:
+			verdict_lines.append("Invasion %d" % before)
+	elif scored >= 0 and before >= 0:
+		verdict_title = "Score %d → %d" % [before, scored]
+		var shifted := scored - before
+		if shifted > 0:
+			verdict_lines.append("Gained %d" % shifted)
+		elif shifted < 0:
+			verdict_lines.append("Lost %d" % -shifted)
+		verdict_lines.append(banner)
+	else:
+		verdict_title = banner
+		if scored >= 0:
+			verdict_lines.append("Invasion %d" % scored)
+	_release_stick()
+	_start_verdict()
+
+
+func _start_verdict() -> void:
+	verdict_time = 0.0
+	Sfx.hush()
+	var heard: float = Sfx.speak("say_victory" if verdict_won else "say_defeat")
+	verdict_span = maxf(2.2, heard + 0.85)
+	if verdict_layer != null and is_instance_valid(verdict_layer):
+		verdict_layer.queue_free()
+	var layer := Control.new()
+	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.draw.connect(_draw_verdict)
+	verdict_layer = layer
+	_front_layer().add_child(layer)
+
+
+func _tick_verdict(delta: float) -> void:
+	if verdict_time < 0.0:
+		return
+	verdict_time += delta
+	if verdict_layer != null and is_instance_valid(verdict_layer):
+		verdict_layer.queue_redraw()
+	if verdict_time < verdict_span:
+		return
+	verdict_time = -2.0
+	if verdict_layer != null and is_instance_valid(verdict_layer):
+		verdict_layer.queue_free()
+	verdict_layer = null
+	_show_invasion_board()
+
+
+func _show_invasion_board() -> void:
+	if _battle_is_quitting():
+		return
+	if end_layer != null and is_instance_valid(end_layer):
+		return
+	var host := get_parent()
 	var actions: Array = []
 	if host != null:
 		actions.append({"text": "Defend again", "color": Color("7d9a6a"), "call": Callable(host, "invasion_again")})
 		actions.append({"text": "Home", "color": Color("f7f1df"), "call": Callable(host, "show_title")})
-	var lines := PackedStringArray()
-	if drill:
-		lines.append("Practice. The ranking stays.")
-	elif scored >= 0:
-		lines.append("Invasion %d" % scored)
 	_release_stick()
-	end_layer = _overlay(title, body, actions, lines)
+	end_layer = _overlay(verdict_title, verdict_body, actions, verdict_lines)
 	end_layer.set_meta("result_front", true)
 	_front_layer().add_child(end_layer)
+
+
+func _draw_verdict() -> void:
+	var canvas := verdict_layer
+	if canvas == null or not is_instance_valid(canvas):
+		return
+	var view := get_viewport_rect().size
+	var t := verdict_time
+	var fade := 1.0
+	if t < 0.16:
+		fade = clampf(t / 0.16, 0.0, 1.0)
+	elif t > verdict_span - 0.32:
+		fade = clampf((verdict_span - t) / 0.32, 0.0, 1.0)
+	var wash := Color(0.20, 0.10, 0.02, 0.84 * fade)
+	var ray := Color(0.98, 0.78, 0.30, 0.40 * fade)
+	var ink := Color("fff6d8")
+	var edge := Color("7a4a16")
+	var band := Color(0.42, 0.24, 0.05, 0.55 * fade)
+	if not verdict_won:
+		wash = Color(0.09, 0.02, 0.03, 0.88 * fade)
+		ray = Color(0.62, 0.14, 0.14, 0.42 * fade)
+		ink = Color("ffd0c8")
+		edge = Color("4a1210")
+		band = Color(0.28, 0.05, 0.06, 0.62 * fade)
+	ink.a = fade
+	edge.a = fade
+	canvas.draw_rect(Rect2(Vector2.ZERO, view), wash)
+	var center := view * 0.5
+	var spin := t * 0.7
+	if not verdict_won:
+		spin = -t * 0.45
+	var n := 0
+	while n < 16:
+		var ang := spin + TAU * float(n) / 16.0
+		var dir := Vector2(cos(ang), sin(ang))
+		var reach := 460.0 + 36.0 * sin(t * 2.4 + float(n))
+		canvas.draw_line(center, center + dir * reach, ray, 14.0)
+		n += 1
+	var bar_h := 132.0
+	canvas.draw_rect(Rect2(0.0, center.y - bar_h * 0.5, view.x, bar_h), band)
+	var sparks := 0
+	while sparks < 22:
+		var seed := float(sparks)
+		var life := fmod(t * 0.62 + seed * 0.15, 1.0)
+		var ang2 := seed * 1.9 + t * 0.35
+		var radius := 36.0 + life * 250.0
+		var drop := -life * 120.0
+		if not verdict_won:
+			drop = life * 140.0
+		var at := center + Vector2(cos(ang2), sin(ang2) * 0.42) * radius + Vector2(0.0, drop)
+		var dot := Color(ink.r, ink.g, ink.b, (1.0 - life) * fade)
+		canvas.draw_circle(at, 2.5 + (1.0 - life) * 5.0, dot)
+		sparks += 1
+	var word := Tr.t("VICTORY" if verdict_won else "DEFEAT")
+	var font := Tr.font()
+	if font == null:
+		return
+	var pop := clampf(t / 0.42, 0.0, 1.0)
+	var ease := 1.0 - pow(1.0 - pop, 3.0)
+	var font_size := int(round(lerpf(34.0, 108.0, ease)))
+	var measured := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	var origin := Vector2((view.x - measured.x) * 0.5, center.y + measured.y * 0.32)
+	var ring := 0
+	while ring < 8:
+		var ang3 := TAU * float(ring) / 8.0
+		var off := Vector2(cos(ang3), sin(ang3)) * 5.0
+		canvas.draw_string(font, origin + off, word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, edge)
+		ring += 1
+	canvas.draw_string(font, origin, word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
 
 
 func characters_on_road(road: int) -> Array:
@@ -2512,7 +2646,8 @@ func _finish_battle(defender_side: int, from_gate: bool = false) -> void:
 	var won := defender_side == 1
 	if duel:
 		won = defender_side != local_side
-	Sfx.play("win" if won else "lose", 1.0, -2.0)
+	if not invasion:
+		Sfx.play("win" if won else "lose", 1.0, -2.0)
 	if not duel:
 		var purse := get_parent()
 		if purse != null and purse.has_method("flush_hold"):
@@ -2523,7 +2658,7 @@ func _finish_battle(defender_side: int, from_gate: bool = false) -> void:
 	_bank_win(defender_side)
 	if _battle_is_quitting():
 		return
-	if from_gate:
+	if from_gate and not invasion:
 		_start_castle_break(defender_side)
 		return
 	_show_result(defender_side)
@@ -2697,6 +2832,10 @@ func _notification(what: int) -> void:
 func _go_home() -> void:
 	leaving = true
 	castle_break = -2.0
+	verdict_time = -2.0
+	if verdict_layer != null and is_instance_valid(verdict_layer):
+		verdict_layer.queue_free()
+	verdict_layer = null
 	var host := get_parent()
 	if host != null and host.has_method("flush_hold"):
 		host.flush_hold()

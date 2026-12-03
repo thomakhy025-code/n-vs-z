@@ -4536,6 +4536,10 @@ func invasion_is_drill() -> bool:
 	return invasion_drill
 
 
+func invasion_now() -> int:
+	return invasion_score
+
+
 func note_invasion(defender_won: bool) -> int:
 	if invasion_drill:
 		return invasion_score
