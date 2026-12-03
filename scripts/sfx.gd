@@ -104,7 +104,9 @@ func speak(id: String) -> float:
 	_voice.stream = stream
 	_voice.pitch_scale = 1.0
 	var loud: float = -2.0
-	if id.begins_with("say_"):
+	if id == "say_defeat":
+		loud = -8.0
+	elif id.begins_with("say_"):
 		loud = SHOUT_DB
 	_voice.volume_db = loud
 	_voice.play()

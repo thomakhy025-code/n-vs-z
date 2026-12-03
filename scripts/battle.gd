@@ -2256,7 +2256,10 @@ func _start_verdict() -> void:
 	verdict_time = 0.0
 	Sfx.hush()
 	var heard: float = Sfx.speak("say_victory" if verdict_won else "say_defeat")
-	verdict_span = maxf(2.2, heard + 0.85)
+	if verdict_won:
+		verdict_span = maxf(2.2, heard + 0.85)
+	else:
+		verdict_span = maxf(3.6, heard + 1.2)
 	if verdict_layer != null and is_instance_valid(verdict_layer):
 		verdict_layer.queue_free()
 	var layer := Control.new()
@@ -2302,6 +2305,13 @@ func _draw_verdict() -> void:
 	var canvas := verdict_layer
 	if canvas == null or not is_instance_valid(canvas):
 		return
+	if verdict_won:
+		_draw_win_verdict(canvas)
+	else:
+		_draw_loss_verdict(canvas)
+
+
+func _draw_win_verdict(canvas: Control) -> void:
 	var view := get_viewport_rect().size
 	var t := verdict_time
 	var fade := 1.0
@@ -2314,19 +2324,11 @@ func _draw_verdict() -> void:
 	var ink := Color("fff6d8")
 	var edge := Color("7a4a16")
 	var band := Color(0.42, 0.24, 0.05, 0.55 * fade)
-	if not verdict_won:
-		wash = Color(0.09, 0.02, 0.03, 0.88 * fade)
-		ray = Color(0.62, 0.14, 0.14, 0.42 * fade)
-		ink = Color("ffd0c8")
-		edge = Color("4a1210")
-		band = Color(0.28, 0.05, 0.06, 0.62 * fade)
 	ink.a = fade
 	edge.a = fade
 	canvas.draw_rect(Rect2(Vector2.ZERO, view), wash)
 	var center := view * 0.5
 	var spin := t * 0.7
-	if not verdict_won:
-		spin = -t * 0.45
 	var n := 0
 	while n < 16:
 		var ang := spin + TAU * float(n) / 16.0
@@ -2342,14 +2344,11 @@ func _draw_verdict() -> void:
 		var life := fmod(t * 0.62 + seed * 0.15, 1.0)
 		var ang2 := seed * 1.9 + t * 0.35
 		var radius := 36.0 + life * 250.0
-		var drop := -life * 120.0
-		if not verdict_won:
-			drop = life * 140.0
-		var at := center + Vector2(cos(ang2), sin(ang2) * 0.42) * radius + Vector2(0.0, drop)
+		var at := center + Vector2(cos(ang2), sin(ang2) * 0.42) * radius + Vector2(0.0, -life * 120.0)
 		var dot := Color(ink.r, ink.g, ink.b, (1.0 - life) * fade)
 		canvas.draw_circle(at, 2.5 + (1.0 - life) * 5.0, dot)
 		sparks += 1
-	var word := Tr.t("VICTORY" if verdict_won else "DEFEAT")
+	var word := Tr.t("VICTORY")
 	var font := Tr.font()
 	if font == null:
 		return
@@ -2364,6 +2363,42 @@ func _draw_verdict() -> void:
 		var off := Vector2(cos(ang3), sin(ang3)) * 5.0
 		canvas.draw_string(font, origin + off, word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, edge)
 		ring += 1
+	canvas.draw_string(font, origin, word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
+
+
+func _draw_loss_verdict(canvas: Control) -> void:
+	var view := get_viewport_rect().size
+	var t := verdict_time
+	var fade := 1.0
+	if t < 0.85:
+		fade = clampf(t / 0.85, 0.0, 1.0)
+	elif t > verdict_span - 0.5:
+		fade = clampf((verdict_span - t) / 0.5, 0.0, 1.0)
+	canvas.draw_rect(Rect2(Vector2.ZERO, view), Color(0.015, 0.012, 0.018, 0.94 * fade))
+	var center := view * 0.5
+	var ash := 0
+	while ash < 18:
+		var seed := float(ash)
+		var fall := fmod(t * 0.16 + seed * 0.07, 1.0)
+		var x := fmod(seed * 97.0, view.x)
+		var y := -20.0 + fall * (view.y + 40.0)
+		var speck := Color(0.45, 0.42, 0.44, 0.28 * fade * (1.0 - absf(fall - 0.5) * 0.4))
+		canvas.draw_circle(Vector2(x, y), 1.4, speck)
+		ash += 1
+	var line_y := center.y + 54.0
+	canvas.draw_rect(Rect2(view.x * 0.22, line_y, view.x * 0.56, 2.0), Color(0.28, 0.24, 0.26, 0.55 * fade))
+	var word := Tr.t("DEFEAT")
+	var font := Tr.font()
+	if font == null:
+		return
+	var arrive := clampf(t / 1.25, 0.0, 1.0)
+	var settle := lerpf(-36.0, 16.0, arrive)
+	var font_size := 96
+	var ink := Color(0.55, 0.50, 0.50, fade * arrive)
+	var shadow := Color(0.0, 0.0, 0.0, 0.8 * fade * arrive)
+	var measured := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	var origin := Vector2((view.x - measured.x) * 0.5, center.y + measured.y * 0.28 + settle)
+	canvas.draw_string(font, origin + Vector2(0.0, 6.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, shadow)
 	canvas.draw_string(font, origin, word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
 
 
