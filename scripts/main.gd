@@ -306,6 +306,8 @@ var invasion_plan: Dictionary = {}
 var invasion_found: bool = false
 var invasion_squad: Array = []
 var invasion_remote: bool = false
+var invasion_drill: bool = false
+var invasion_note: String = ""
 var invasion_owner: String = ""
 var invasion_attacker: String = ""
 var invasion_score: int = 1000
@@ -4530,7 +4532,13 @@ func _invasion_before(a: Variant, b: Variant) -> bool:
 	return str(left.get("uid", "")) < str(right.get("uid", ""))
 
 
+func invasion_is_drill() -> bool:
+	return invasion_drill
+
+
 func note_invasion(defender_won: bool) -> int:
+	if invasion_drill:
+		return invasion_score
 	var mine := 50 if defender_won else -50
 	invasion_played = true
 	var before := invasion_score
@@ -4970,17 +4978,26 @@ func _show_invasion() -> void:
 	invasion_wait = false
 	screen = "invasion"
 	var box := _open_page("Invasion")
-	var lead := UiSkin.label("You build five waves, then save them. You do not fight that battle live.", 16, Color("3a2a22"))
+	invasion_drill = false
+	var lead := UiSkin.label("You build five waves, then save them.", 16, Color("3a2a22"))
 	lead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lead.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(lead)
-	var second := UiSkin.label("Search for another player's saved attack, then fight it on the three roads.", 16, Color("3a2a22"))
+	var second := UiSkin.label("Try that attack yourself, or search for another player's attack and fight it on the three roads.", 16, Color("3a2a22"))
 	second.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	second.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	second.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(second)
+	if invasion_note != "":
+		var note := UiSkin.label(invasion_note, 16, Color("8d3a4a"))
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(note)
+		invasion_note = ""
 	box.add_child(_menu_button("Set the attack", Color("f6c445"), _show_invasion_attack, 420))
+	box.add_child(_menu_button("Try my attack", Color("f6c445"), _try_own_invasion, 420))
 	box.add_child(_menu_button("Defend", Color("f6c445"), _show_invasion_defend, 420))
 	var back := _menu_button("Back", Color("f3e6c8"), _show_menu, 220, 18)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -5081,7 +5098,25 @@ func _show_invasion_defend() -> void:
 	box.add_child(back)
 
 
+func _try_own_invasion() -> void:
+	var plan := Invasion.read_plan(invasion_waves, invasion_gems, invasion_skills, _invasion_roster())
+	if Invasion.plan_ids(plan).is_empty():
+		invasion_note = "Save an attack first. Then you can try it."
+		_show_invasion()
+		return
+	invasion_plan = plan
+	invasion_found = true
+	invasion_remote = false
+	invasion_owner = ""
+	invasion_attacker = ""
+	invasion_drill = true
+	invasion_wait = false
+	_show_invasion_defend()
+
+
 func _invasion_status() -> String:
+	if invasion_drill:
+		return "This is your own attack. The ranking does not change."
 	if invasion_wait:
 		return "Searching for a saved attack."
 	if invasion_remote:
@@ -5104,6 +5139,7 @@ func _search_invasion() -> void:
 	invasion_remote = false
 	invasion_owner = ""
 	invasion_attacker = ""
+	invasion_drill = false
 	_show_invasion_defend()
 	Cloud.search_invasions()
 
@@ -5114,6 +5150,7 @@ func _use_builtin_invasion() -> void:
 	invasion_remote = false
 	invasion_owner = ""
 	invasion_attacker = ""
+	invasion_drill = false
 	invasion_wait = false
 
 
@@ -5148,6 +5185,7 @@ func _take_invasion_choice(picked: Variant) -> void:
 	invasion_owner = ""
 	invasion_attacker = ""
 	invasion_remote = false
+	invasion_drill = false
 	invasion_found = true
 	if not (picked is Dictionary):
 		return
