@@ -24,6 +24,11 @@ var reported: bool = false
 var down_handled: bool = false
 var attack_timer: float = 0.25
 var flash: float = 0.0
+var lived: float = 0.0
+var absorb_left: float = -1.0
+var absorb_pool: float = 0.0
+var absorb_done: bool = false
+var absorb_readout: Label = null
 var lunge: float = 0.0
 var act: float = 0.0
 var debut: float = 0.46
@@ -272,8 +277,26 @@ func take_damage(amount: float, quiet: bool = false, from_id: String = "", from_
 	var dealer := dealer_side
 	if dealer < -10 and battle != null:
 		dealer = int(battle.strike_side)
+	if str(data.get("id", "")) != "absorber" and battle != null and battle.has_method("living_absorber"):
+		var guard = battle.living_absorber(side)
+		if guard != null and is_instance_valid(guard) and guard != self:
+			return guard.take_damage(amount, quiet, "absorb_self", from_reach, dealer)
 	if battle != null and battle.has_method("invasion_amount"):
 		amount = battle.invasion_amount(amount, dealer, side)
+	if str(data.get("id", "")) == "absorber" and not absorb_done:
+		if absorb_left < 0.0:
+			absorb_left = 5.0
+		absorb_pool += amount
+		flash = 0.16
+		hurt = 1.0
+		battle.register_damage()
+		if battle.has_method("note_harm"):
+			battle.note_harm(amount, dealer, side)
+		battle.float_text(position + Vector2(0, -48), str(int(round(amount))), Color("9fd4ff"))
+		_show_absorb_count()
+		if not quiet:
+			Sfx.play("hit", randf_range(0.92, 1.08), -10.0)
+		return true
 	hp -= amount
 	flash = 0.16
 	hurt = 1.0
@@ -352,6 +375,8 @@ func _process(delta: float) -> void:
 	if battle.finished or battle.paused:
 		_keep_picture()
 		return
+	lived += delta
+	_tick_absorb(delta)
 	attack_timer -= delta
 	loading = maxf(0.0, loading - delta)
 	if life_left > 0.0:
@@ -385,6 +410,8 @@ func _process(delta: float) -> void:
 	elif (role == "crow" or role == "cow") and roost > 0.0:
 		roost -= delta
 		moving = false
+	elif _pulled(delta):
+		pass
 	elif role == "smog":
 		_smog(delta)
 	elif role == "elder":
@@ -393,6 +420,8 @@ func _process(delta: float) -> void:
 		_glut(delta)
 	elif role == "heal" or role == "buff" or role == "drum" or role == "aria":
 		_support(delta)
+	elif role == "absorb":
+		_absorb_march(delta)
 	else:
 		_fight(delta)
 	if role == "herald" and numb <= 0.0 and gust_lock <= 0.0:
@@ -404,6 +433,73 @@ func _process(delta: float) -> void:
 	else:
 		z_index = int(position.y)
 	_keep_picture()
+
+
+func _tick_absorb(delta: float) -> void:
+	if absorb_done or absorb_left < 0.0:
+		return
+	absorb_left = maxf(0.0, absorb_left - delta)
+	_show_absorb_count()
+	if absorb_left > 0.0:
+		return
+	absorb_done = true
+	var burst := absorb_pool * 2.0
+	absorb_pool = 0.0
+	_show_absorb_count()
+	if battle != null and battle.has_method("unleash_absorb"):
+		battle.unleash_absorb(side, burst)
+
+
+func _show_absorb_count() -> void:
+	if absorb_readout == null:
+		absorb_readout = Label.new()
+		absorb_readout.position = Vector2(-18, -92)
+		absorb_readout.add_theme_font_size_override("font_size", 28)
+		absorb_readout.add_theme_color_override("font_color", Color("fff6c8"))
+		absorb_readout.add_theme_constant_override("outline_size", 8)
+		absorb_readout.add_theme_color_override("font_outline_color", Color("6a2a12"))
+		absorb_readout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(absorb_readout)
+	absorb_readout.visible = not absorb_done and absorb_left > 0.0
+	if absorb_readout.visible:
+		absorb_readout.text = str(maxi(1, int(ceil(absorb_left))))
+
+
+func _lane_lure():
+	if role == "absorb" or battle == null or not battle.has_method("lane_absorber"):
+		return null
+	return battle.lane_absorber(side, lane)
+
+
+func _pulled(delta: float) -> bool:
+	var lure = _lane_lure()
+	if lure == null:
+		return false
+	var reach := float(data["reach"])
+	var along := _along(lure)
+	if along >= -8.0 and along <= reach:
+		moving = false
+		_try_strike(lure, battle.gate_for_attacker(side))
+	else:
+		moving = true
+		_walk(delta)
+		_clamp_x()
+	return true
+
+
+func _absorb_march(delta: float) -> void:
+	var foe = _closest_ahead(true)
+	var reach := float(data["reach"])
+	if foe != null and _along(foe) <= reach:
+		moving = false
+		return
+	var gate = battle.gate_for_attacker(side)
+	if foe == null and gate != null and absf(position.x - gate.front_x) <= reach + 8.0:
+		moving = false
+		return
+	moving = true
+	_walk(delta)
+	_clamp_x()
 
 
 func _pace() -> float:

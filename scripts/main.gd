@@ -303,6 +303,7 @@ var invasion_gems: String = ""
 var invasion_skills: String = ""
 var invasion_plan: Dictionary = {}
 var invasion_found: bool = false
+var invasion_squad: Array = []
 var invasion_remote: bool = false
 var invasion_owner: String = ""
 var invasion_wait: bool = false
@@ -4234,7 +4235,7 @@ func _show_picker() -> void:
 			continue
 		var unit: Dictionary = entry
 		var id := str(unit.get("id", ""))
-		if not _roster_known(id):
+		if id == "absorber" or not _roster_known(id):
 			continue
 		list.add_child(_menu_button(str(unit.get("short", id)), Color("f6c445"), _pick_favorite.bind(id), 420, 18))
 	var back := _menu_button("Back", Color("f3e6c8"), _back_from_picker)
@@ -4661,9 +4662,9 @@ func _show_duel() -> void:
 	duel_code = null
 	duel_address = null
 	var box := _open_page("1 vs 1")
-	var lead_text := "Both sides are the clan. Each ninja chooses 6. Value, calls, roads, wind, and the hero are the same on both sides."
+	var lead_text := "Both sides are the clan. Each ninja chooses 6. The absorber is only in this match. Value, calls, roads, wind, and the hero are the same on both sides."
 	if OS.has_feature("web"):
-		lead_text = "Press Find opponent. The game looks for one other ninja and connects. Each ninja then chooses 6."
+		lead_text = "Press Find opponent. The game looks for one other ninja and connects. Each ninja then chooses 6. The absorber is only in this match."
 	var lead := UiSkin.label(lead_text, 16, Color("3a2a22"))
 	lead.autowrap_mode = TextServer.AUTOWRAP_WORD
 	lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -4917,7 +4918,49 @@ func _show_invasion_defend() -> void:
 		if not invasion_found:
 			box.add_child(_menu_button("Search", Color("f6c445"), _search_invasion, 420))
 		else:
-			box.add_child(_menu_button("Fight", Color("f6c445"), _launch_invasion, 420))
+			var pick := UiSkin.label("Choose 6. Only these six can be called.", 16, Color("3a2a22"))
+			pick.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			pick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			box.add_child(pick)
+			var tally := UiSkin.label("%d / 6" % invasion_squad.size(), 18, Color("1c140e"))
+			tally.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tally.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			box.add_child(tally)
+			var scroll := ScrollContainer.new()
+			scroll.custom_minimum_size = Vector2(680, 320)
+			scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+			box.add_child(scroll)
+			var grid := GridContainer.new()
+			grid.columns = 4
+			grid.add_theme_constant_override("h_separation", 8)
+			grid.add_theme_constant_override("v_separation", 8)
+			scroll.add_child(grid)
+			for raw_id in _invasion_roster():
+				var unit_id := str(raw_id)
+				var entry := Catalog.find_in(roster, unit_id)
+				if entry.is_empty():
+					entry = Catalog.find_in(Catalog.enemy_roster(), unit_id)
+				var short_name := unit_id
+				if not entry.is_empty():
+					short_name = str(entry.get("short", unit_id))
+				var price := Invasion.cost_of(unit_id)
+				var choice := Button.new()
+				choice.text = "%s  %d" % [Tr.t(short_name), price]
+				choice.focus_mode = Control.FOCUS_NONE
+				choice.custom_minimum_size = Vector2(156, 44)
+				var chosen := invasion_squad.has(unit_id)
+				if chosen:
+					UiSkin.apply(choice, Color("f6c445"), 15, Color("5c3b12"))
+				else:
+					UiSkin.apply(choice, Color("f3e6c8"), 15, Color("3a2a22"))
+				choice.pressed.connect(_toggle_invasion_id.bind(unit_id))
+				grid.add_child(choice)
+			var fight := _menu_button("Fight", Color("f6c445"), _launch_invasion, 420)
+			if invasion_squad.size() != 6:
+				fight.disabled = true
+				_solid_disabled(fight, Color("a9b8c9"), Color("3e4a57"))
+			box.add_child(fight)
 	var back := _menu_button("Back", Color("f3e6c8"), _show_invasion, 220, 18)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(back)
@@ -5021,10 +5064,21 @@ func _on_invasion_saved(waves_text: String, gems_text: String, skills_text: Stri
 		Cloud.push_invasion(shared)
 
 
+func _toggle_invasion_id(unit_id: String) -> void:
+	if invasion_squad.has(unit_id):
+		invasion_squad.erase(unit_id)
+	elif invasion_squad.size() < 6:
+		invasion_squad.append(unit_id)
+	if screen == "invasion_defend":
+		_show_invasion_defend()
+
+
 func _launch_invasion() -> void:
+	if invasion_squad.size() != 6:
+		return
 	if invasion_plan.is_empty():
 		invasion_plan = Invasion.fallback_plan()
-	var ids: Array = _invasion_roster()
+	var ids: Array = invasion_squad.duplicate()
 	var foe_ids: Array = Invasion.plan_ids(invasion_plan)
 	if has_method("load_fight") and not _harness():
 		var squads: Array = [
@@ -5037,7 +5091,7 @@ func _launch_invasion() -> void:
 
 
 func _open_invasion() -> void:
-	var ids: Array = _invasion_roster()
+	var ids: Array = invasion_squad.duplicate()
 	screen = "battle"
 	loadout = ids.duplicate()
 	_clear_screens()

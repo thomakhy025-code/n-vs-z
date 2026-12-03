@@ -134,6 +134,8 @@ static func _painted(kind: String) -> Dictionary:
 			return _look(Color("f0c9a0"), Color("d7ddd8"), Color("7ec8b3"), "staff", false, "ninja")
 		"level":
 			return _look(Color("f0c9a0"), Color("e6d7b0"), Color("a56b2b"), "scroll", false, "ninja")
+		"absorber":
+			return _look(Color("d7c4ea"), Color("2a1848"), Color("7ec8ff"), "staff", false, "ninja")
 		"hero":
 			return _look(Color("f3d2b0"), Color("f4efe4"), Color("c44536"), "katana", false, "ninja")
 		"walker":

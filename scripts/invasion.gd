@@ -14,6 +14,44 @@ const WAVE_AT: Array[float] = [10.0, 25.0, 40.0, 55.0, 70.0]
 const GEM_STEP := 3000
 const SKILL_STEP := 2000
 const SKILL_IDS: Array[String] = ["stop", "up", "guard", "rally", "dispel"]
+const CALL_COST := {
+	"sword": 5,
+	"archer": 10,
+	"lancer": 8,
+	"shield": 8,
+	"horse": 10,
+	"assassin": 10,
+	"saber": 15,
+	"suicide": 8,
+	"heal": 12,
+	"level": 12,
+	"berserker": 40,
+	"walker": 4,
+	"runner": 5,
+	"herald": 10,
+	"viper": 8,
+	"shell": 12,
+	"howler": 10,
+	"reaver": 12,
+	"storm": 16,
+	"oni": 25,
+	"knives": 5,
+	"firebow": 16,
+	"javelin": 8,
+	"ward": 12,
+	"fan": 10,
+	"drum": 12,
+	"cow": 8,
+	"bomber": 8,
+	"moth": 10,
+	"brood": 12,
+	"elder": 10,
+	"glut": 10,
+	"buck": 8,
+	"smog": 6,
+	"aria": 10,
+	"scope": 12,
+}
 
 
 static func wave_at(index: int) -> float:
@@ -71,16 +109,21 @@ static func roster(cleared: int, met: Array) -> Array:
 	var ids: Array = []
 	var seen: Dictionary = {}
 	for raw in Story.known_ids(cleared):
-		_push_id(ids, seen, str(raw))
+		var known := str(raw)
+		if known == "absorber":
+			continue
+		_push_id(ids, seen, known)
 	for raw in met:
 		var ident := str(raw)
-		if ident == "boss" or ident == "ling":
+		if ident == "boss" or ident == "ling" or ident == "absorber":
 			continue
 		_push_id(ids, seen, ident)
 	return ids
 
 
 static func cost_of(id: String) -> int:
+	if CALL_COST.has(id):
+		return int(CALL_COST[id])
 	var row := _row(id)
 	if row.is_empty():
 		return 0
@@ -244,6 +287,7 @@ static func known_ids() -> Array:
 	var seen: Dictionary = {}
 	_collect_ids(ids, seen, Catalog.player_roster())
 	_collect_ids(ids, seen, Catalog.enemy_roster())
+	ids.erase("absorber")
 	return ids
 
 

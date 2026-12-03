@@ -18,6 +18,7 @@ const ArrowScript = preload("res://scripts/projectile.gd")
 const FloatScript = preload("res://scripts/float_text.gd")
 const PoofScript = preload("res://scripts/poof.gd")
 const FieldScript = preload("res://scripts/field_input.gd")
+const Invasion = preload("res://scripts/invasion.gd")
 const TouchLayout = preload("res://scripts/touch_layout.gd")
 const JoyScript = preload("res://scripts/joystick.gd")
 const UiSkin = preload("res://scripts/ui_skin.gd")
@@ -104,6 +105,7 @@ var super_key_lock: bool = false
 var strike_side: int = -2
 var strike_owner = null
 var super_label: Label = null
+var super_banner: Label = null
 var super_gems: Array = []
 var spawned_player: int = 0
 var vp: Vector2 = Vector2(1280, 720)
@@ -465,6 +467,10 @@ func _build_hud() -> void:
 		note_board.add_child(gem)
 		super_gems.append(gem)
 		gem_i += 1
+	super_banner = _plain("Superpower", 18, Color("fff6c8"))
+	super_banner.visible = false
+	super_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	note_board.add_child(super_banner)
 	hud.add_child(note_board)
 	hud.add_child(hint)
 	player_track.set_meta("bar", true)
@@ -517,6 +523,10 @@ func _build_hud() -> void:
 			short_name = str(entry["short"])
 			slot_cost = int(entry["cost"])
 			paint = str(entry.get("paint", "sword"))
+		if invasion:
+			var priced := Invasion.cost_of(str(entry_id))
+			if priced > 0:
+				slot_cost = priced
 		var btn := Button.new()
 		btn.text = Tr.t("%s\n%d" % [short_name, slot_cost])
 		var cloth: Color = Painter.look(paint)["cloth"]
@@ -790,7 +800,11 @@ func _layout_hud() -> void:
 		gem_btn.position = Vector2(mid_x + float(gem_n) * 34.0, 80.0)
 		gem_btn.size = Vector2(30, 26)
 		gem_btn.custom_minimum_size = gem_btn.size
+		gem_btn.pivot_offset = gem_btn.size * 0.5
 		gem_n += 1
+	if super_banner != null:
+		super_banner.position = Vector2(mid_x + 108.0, 78.0)
+		super_banner.size = Vector2(180, 28)
 	down_label.position = Vector2(mid_x, 108.0)
 	down_label.size = Vector2(mid_w, 22)
 	var hint_y := board_top + board_h + 4.0
@@ -1144,6 +1158,14 @@ func summon_player(id: String) -> void:
 	var marked := bool(super_marks.get(id, false))
 	var cost := float(entry["cost"])
 	var cool := float(entry["cooldown"])
+	if invasion:
+		var priced := Invasion.cost_of(id)
+		if priced > 0:
+			cost = float(priced)
+	if id == "absorber" and _absorber_alive(0):
+		if player_gate != null:
+			float_text(player_gate.position + Vector2(30, -48), Tr.t("Only one absorber."), Color("fff6c8"))
+		return
 	var squad := 1
 	if marked:
 		cost *= 2.0
@@ -1249,12 +1271,30 @@ func _paint_super() -> void:
 	if super_label.text != shown:
 		super_label.text = shown
 	var count := int(super_store / SUPER_STEP)
+	var spark := 1.0
+	if count > 0:
+		spark = 1.0 + 0.28 * absf(sin(battle_time * 9.0))
+	if super_banner != null:
+		super_banner.visible = count > 0
+		var banner_text := Tr.t("Superpower")
+		if super_banner.text != banner_text:
+			super_banner.text = banner_text
+		var blink := 0.55 + 0.45 * absf(sin(battle_time * 7.0))
+		super_banner.modulate = Color(1.0, 0.95, 0.45, blink)
+		super_banner.scale = Vector2(spark, spark)
+		super_banner.pivot_offset = super_banner.size * 0.5
 	var gem_i := 0
 	while gem_i < super_gems.size():
 		var gem_btn: Button = super_gems[gem_i]
 		var filled := gem_i < count
 		gem_btn.disabled = not filled
 		var ink := Color("d5ecff") if filled else Color("5c5144")
+		if filled:
+			var hot := 0.55 + 0.45 * absf(sin(battle_time * 11.0 + float(gem_i)))
+			ink = Color(0.75 + hot * 0.25, 0.9, 1.0)
+			gem_btn.scale = Vector2(spark, spark)
+		else:
+			gem_btn.scale = Vector2.ONE
 		if super_armed and filled:
 			ink = Color("fff6c8")
 		if gem_btn.modulate != ink:
@@ -1269,6 +1309,8 @@ func summon_foe(id: String) -> void:
 		return
 	var entry := Catalog.find_in(player_roster, id)
 	if entry.is_empty():
+		return
+	if id == "absorber" and _absorber_alive(1):
 		return
 	if float(enemy_cd.get(id, 0.0)) > 0.0 or enemy_value < float(entry["cost"]) or _count(1) >= MAX_SIDE:
 		return
@@ -1731,17 +1773,77 @@ func note_harm(amount: float, dealer_side: int, victim_side: int) -> void:
 		_invasion_harm(amount, dealer_side, victim_side)
 	if amount <= 0.0 or super_store >= SUPER_CAP:
 		return
-	var add := 0
 	var piece := int(round(amount))
 	if piece <= 0:
 		return
-	if dealer_side == 0:
-		add += piece
-	if victim_side == 0:
-		add += piece
-	if add <= 0:
+	if victim_side != 0:
 		return
-	super_store = mini(SUPER_CAP, super_store + add)
+	super_store = mini(SUPER_CAP, super_store + piece)
+
+
+func living_absorber(which: int):
+	for unit in units:
+		if not is_instance_valid(unit) or not unit.alive or int(unit.side) != which:
+			continue
+		if _unit_id(unit) == "absorber":
+			return unit
+	return null
+
+
+func lane_absorber(attacker_side: int, road: int):
+	for unit in units:
+		if not is_instance_valid(unit) or not unit.alive or int(unit.side) == attacker_side:
+			continue
+		if _unit_id(unit) != "absorber" or int(unit.lane) != road:
+			continue
+		if float(unit.lived) >= 1.0:
+			continue
+		return unit
+	return null
+
+
+func _absorber_alive(which: int) -> bool:
+	return living_absorber(which) != null
+
+
+func unleash_absorb(from_side: int, amount: float) -> void:
+	var left := amount
+	if left <= 0.0:
+		return
+	var guard = living_absorber(1 - from_side)
+	if guard != null and not bool(guard.absorb_done):
+		guard.take_damage(left, false, "absorb_self", -1.0, from_side)
+		return
+	if guard != null and guard.alive:
+		var bite := minf(left, float(guard.hp))
+		guard.take_damage(bite, false, "absorb_self", -1.0, from_side)
+		left -= bite
+		if guard.alive or left <= 0.0:
+			return
+	var crowd: Array = []
+	for unit in units:
+		if not is_instance_valid(unit) or not unit.alive or int(unit.side) == from_side:
+			continue
+		if guard != null and unit == guard:
+			continue
+		crowd.append(unit)
+	var main_hero = _hero_for(1 - from_side)
+	if main_hero != null:
+		crowd.append(main_hero)
+	if crowd.is_empty():
+		damage_gate(1 - from_side, left)
+		return
+	for unit in crowd:
+		if left <= 0.0:
+			break
+		if _unit_id(unit) == "absorber" and not bool(unit.absorb_done):
+			unit.take_damage(left, false, "absorb_self", -1.0, from_side)
+			return
+		var hit := minf(left, float(unit.hp))
+		unit.take_damage(hit, false, "absorb_self", -1.0, from_side)
+		left -= hit
+	if left > 0.0:
+		damage_gate(1 - from_side, left)
 
 
 func begin_invasion(plan: Dictionary, chosen: Array) -> void:
@@ -1763,6 +1865,7 @@ func begin_invasion(plan: Dictionary, chosen: Array) -> void:
 	inv_cast = []
 	_read_invasion_times()
 	start(chosen, "", 1)
+	player_income = 5.0
 	enemy_income = 0.0
 	enemy_value = 0.0
 	for raw_id in chosen:
@@ -3277,10 +3380,13 @@ func _skill_locked(side: int) -> bool:
 
 
 func _arm_skill_lock(side: int) -> void:
+	var lock := SKILL_LOCK
+	if invasion:
+		lock *= 2.0
 	if side == 0:
-		skill_lock_left = SKILL_LOCK
+		skill_lock_left = lock
 	else:
-		skill_lock_right = SKILL_LOCK
+		skill_lock_right = lock
 
 
 func _tick_skill_lock(delta: float) -> void:

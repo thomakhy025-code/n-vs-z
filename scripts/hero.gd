@@ -174,6 +174,10 @@ func take_damage(amount: float, quiet: bool = false, _from_id: String = "", _fro
 	var dealer := dealer_side
 	if dealer < -10 and battle != null:
 		dealer = int(battle.strike_side)
+	if battle != null and battle.has_method("living_absorber"):
+		var guard = battle.living_absorber(side)
+		if guard != null and is_instance_valid(guard):
+			return guard.take_damage(amount, quiet, "absorb_self", _from_reach, dealer)
 	if battle != null and battle.has_method("invasion_amount"):
 		amount = battle.invasion_amount(amount, dealer, side)
 	hp -= amount
@@ -492,6 +496,12 @@ func sword_reach() -> float:
 
 
 func _nearest(reach: float):
+	if battle != null and battle.has_method("lane_absorber"):
+		var lure = battle.lane_absorber(side, lane)
+		if lure != null and is_instance_valid(lure):
+			if absf(float(lure.position.x) - position.x) <= reach:
+				return lure
+			return null
 	var best = null
 	var best_d := reach
 	var mine := lane
