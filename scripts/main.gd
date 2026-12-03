@@ -309,6 +309,7 @@ var invasion_remote: bool = false
 var invasion_owner: String = ""
 var invasion_attacker: String = ""
 var invasion_score: int = 1000
+var invasion_played: bool = false
 var invasion_wait: bool = false
 var invasion_left: float = 0.0
 
@@ -2508,7 +2509,7 @@ func _auto_gain(level_index: int) -> int:
 
 
 func _refresh_auto() -> void:
-	var now := Time.get_unix_time_from_system()
+	var now: float = floor(Time.get_unix_time_from_system())
 	auto_left = clampi(auto_left, 0, AUTO_STOCK)
 	if auto_left >= AUTO_STOCK:
 		auto_at = now
@@ -3456,6 +3457,7 @@ func _load_progress() -> void:
 		invasion_gems = str(cfg.get_value("progress", "invasion_gems", ""))
 		invasion_skills = str(cfg.get_value("progress", "invasion_skills", ""))
 		invasion_score = _bound_invasion(int(cfg.get_value("progress", "invasion_score", 1000)))
+		invasion_played = bool(cfg.get_value("progress", "invasion_played", false))
 		var lang_code := str(cfg.get_value("progress", "lang", "en"))
 		if lang_code == "zh_cn":
 			saved_lang = "zh_cn"
@@ -3572,6 +3574,7 @@ func _save_progress() -> void:
 	cfg.set_value("progress", "invasion_gems", invasion_gems)
 	cfg.set_value("progress", "invasion_skills", invasion_skills)
 	cfg.set_value("progress", "invasion_score", invasion_score)
+	cfg.set_value("progress", "invasion_played", invasion_played)
 	var lang_out := saved_lang
 	if not _harness():
 		lang_out = Tr.lang
@@ -3612,7 +3615,7 @@ func _snapshot() -> Dictionary:
 		"invasion_gems": invasion_gems,
 		"invasion_skills": invasion_skills,
 		"auto_left": auto_left,
-		"auto_at": auto_at,
+		"auto_at": int(floor(maxf(0.0, auto_at))),
 		"early": Early.token(),
 	}
 
@@ -3788,6 +3791,7 @@ func _reset_progress_fields() -> void:
 	invasion_gems = ""
 	invasion_skills = ""
 	invasion_score = 1000
+	invasion_played = false
 
 
 func _restore_guest() -> void:
@@ -4152,15 +4156,20 @@ func _paint_rank(fetch: bool) -> void:
 		invasion_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		invasion_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		list.add_child(invasion_head)
-		var invasion_hint := UiSkin.label("Everyone starts at 1000. A win adds 50. A loss takes 50.", 16, Color("6b3a32"))
+		var invasion_hint := UiSkin.label("A first invasion match starts at 1000. A win adds 50. A loss takes 50.", 16, Color("6b3a32"))
 		invasion_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		invasion_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		invasion_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		list.add_child(invasion_hint)
 		var invasion_rows: Array = []
 		for item in rank_rows:
-			if item is Dictionary:
+			if item is Dictionary and bool((item as Dictionary).get("invasion_played", false)):
 				invasion_rows.append((item as Dictionary).duplicate(true))
+		if invasion_rows.is_empty():
+			var none := UiSkin.label("No invasion scores yet.", 18, Color("1c140e"))
+			none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			none.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			list.add_child(none)
 		invasion_rows.sort_custom(_invasion_before)
 		for inv_i in invasion_rows.size():
 			var inv_row: Dictionary = invasion_rows[inv_i]
@@ -4232,10 +4241,11 @@ func _show_profile(row: Dictionary, from_rank: bool) -> void:
 	road.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	road.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(road)
-	var invasion_line := UiSkin.label("Invasion %d" % _invasion_points(viewing), 16, Color("1c140e"))
-	invasion_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	invasion_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(invasion_line)
+	if bool(viewing.get("invasion_played", false)):
+		var invasion_line := UiSkin.label("Invasion %d" % _invasion_points(viewing), 16, Color("1c140e"))
+		invasion_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		invasion_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(invasion_line)
 	var portraits := HBoxContainer.new()
 	portraits.alignment = BoxContainer.ALIGNMENT_CENTER
 	portraits.add_theme_constant_override("separation", 18)
@@ -4362,6 +4372,7 @@ func _self_view() -> Dictionary:
 		"best_rank": best_rank,
 		"place": place,
 		"invasion_score": invasion_score,
+		"invasion_played": invasion_played,
 	}
 
 
@@ -4447,6 +4458,7 @@ func _apply_profile(data: Dictionary) -> void:
 	var profile_version := _whole(data.get("story_version", 0), 0)
 	if data.has("invasion_score"):
 		invasion_score = _bound_invasion(_whole(data.get("invasion_score", 1000), 1000))
+		invasion_played = true
 	if cloud_name.length() >= 2:
 		game_name = cloud_name
 		if profile_version >= Story.CAMPAIGN and _better_record(cloud_level, cloud_time, rank_cleared, rank_time):
@@ -4520,6 +4532,7 @@ func _invasion_before(a: Variant, b: Variant) -> bool:
 
 func note_invasion(defender_won: bool) -> int:
 	var mine := 50 if defender_won else -50
+	invasion_played = true
 	var before := invasion_score
 	invasion_score = _bound_invasion(before + mine)
 	_save_progress()

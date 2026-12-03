@@ -266,7 +266,7 @@ const BOOT := """
       invasion_gems: String(data.invasion_gems || ''),
       invasion_skills: String(data.invasion_skills || ''),
       auto_left: whole(data.auto_left),
-      auto_at: Number(data.auto_at) || 0,
+      auto_at: Math.min(4000000000, Math.max(0, Math.round(Number(data.auto_at) || 0))),
       early: String(data.early || ''),
       updated: firebase.firestore.FieldValue.serverTimestamp()
     };
@@ -459,7 +459,8 @@ const BOOT := """
           hero_sheet: !!d.hero_sheet,
           saber_worn: String(d.saber_worn || 'none'),
           best_rank: Math.min(100000, whole(d.best_rank)),
-          invasion_score: (typeof d.invasion_score === 'number') ? Math.max(0, Math.min(1000000, Math.round(d.invasion_score))) : 1000
+          invasion_played: typeof d.invasion_score === 'number' && isFinite(d.invasion_score),
+          invasion_score: (typeof d.invasion_score === 'number' && isFinite(d.invasion_score)) ? Math.max(0, Math.min(1000000, Math.round(d.invasion_score))) : 0
         });
       });
       clearBoardNote(a);
