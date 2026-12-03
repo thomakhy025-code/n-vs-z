@@ -354,9 +354,10 @@ func _build_world() -> void:
 	player_gate = GateScript.new()
 	player_gate.setup(self, 0, Vector2(player_front - CASTLE_HALF, ground_y), player_front)
 	add_child(player_gate)
-	enemy_gate = GateScript.new()
-	enemy_gate.setup(self, 1, Vector2(enemy_front + CASTLE_HALF, ground_y), enemy_front)
-	add_child(enemy_gate)
+	if not invasion:
+		enemy_gate = GateScript.new()
+		enemy_gate.setup(self, 1, Vector2(enemy_front + CASTLE_HALF, ground_y), enemy_front)
+		add_child(enemy_gate)
 	_apply_castles()
 	world = Node2D.new()
 	add_child(world)
@@ -425,7 +426,12 @@ func _build_hud() -> void:
 	note_board.set_meta("note_board", true)
 	note_board.add_theme_stylebox_override("panel", UiSkin.panel(Color(0.06, 0.045, 0.06, 0.88), Color("e6c36a"), 12, 2))
 	player_hp_label = _plain("Clan gate  %d" % int(round(player_gate.hp)), 16, Color("f3e6c8"))
-	enemy_hp_label = _plain("Cursed gate  %d" % int(round(enemy_gate.hp)), 16, Color("f3e6c8"))
+	var enemy_hp := 0
+	if enemy_gate != null:
+		enemy_hp = int(round(enemy_gate.hp))
+	enemy_hp_label = _plain("Cursed gate  %d" % enemy_hp, 16, Color("f3e6c8"))
+	if invasion:
+		enemy_hp_label.visible = false
 	enemy_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	value_label = _plain("Value  16    ·    %s" % income_line(_shown_income()), 22, Color("e6c36a"))
 	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -445,6 +451,8 @@ func _build_hud() -> void:
 	enemy_bar_fill = _bar_fill(Color("e24b3b"))
 	player_track.add_child(player_bar_fill)
 	enemy_track.add_child(enemy_bar_fill)
+	if invasion:
+		enemy_track.visible = false
 	note_board.add_child(player_hp_label)
 	note_board.add_child(enemy_hp_label)
 	note_board.add_child(value_label)
@@ -497,6 +505,8 @@ func _build_hud() -> void:
 	shoot_btn.set_meta("en", "SHOOT")
 	UiSkin.apply(sword_btn, Color("c44536"), 28, Color("f3e6c8"))
 	UiSkin.apply(shoot_btn, Color("343e78"), 28, Color("f3e6c8"))
+	sword_btn.z_index = 8
+	shoot_btn.z_index = 8
 	sword_btn.button_down.connect(func() -> void: sword_hold = true)
 	sword_btn.button_up.connect(func() -> void: sword_hold = false)
 	shoot_btn.button_down.connect(func() -> void: shoot_hold = true)
@@ -508,6 +518,7 @@ func _build_hud() -> void:
 		slot_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 		slot_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		slot_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+		slot_scroll.clip_contents = true
 		hud.add_child(slot_scroll)
 		slot_row = HBoxContainer.new()
 		slot_row.add_theme_constant_override("separation", 8)
@@ -727,8 +738,10 @@ func _layout_hud() -> void:
 	var slot_y := float(box["slot_y"])
 	var slot_font := 18 if slot_w >= 112.0 else 15
 	if slot_scroll != null:
+		var slots_right: float = float(box["slots_right"])
 		slot_scroll.position = Vector2(slots_left, slot_y)
-		slot_scroll.size = Vector2(maxf(160.0, size.x - slots_left - 12.0), slot_h)
+		slot_scroll.size = Vector2(maxf(96.0, slots_right - slots_left), slot_h)
+		slot_scroll.z_index = 4
 		for i in slot_buttons.size():
 			var wide_btn: Button = slot_buttons[i]
 			wide_btn.custom_minimum_size = Vector2(96, slot_h)
@@ -2787,10 +2800,13 @@ func _update_hud(delta: float) -> void:
 	if player_hp_label == null:
 		return
 	var player_ratio: float = float(player_gate.hp) / float(player_gate.max_hp)
-	var enemy_ratio: float = float(enemy_gate.hp) / float(enemy_gate.max_hp)
+	var enemy_ratio := 0.0
+	var enemy_hp_text := ""
+	if enemy_gate != null:
+		enemy_ratio = float(enemy_gate.hp) / float(enemy_gate.max_hp)
+		enemy_hp_text = Tr.t("Cursed gate  %d" % int(round(enemy_gate.hp)))
 	var player_hp_text := Tr.t("Clan gate  %d" % int(round(player_gate.hp)))
-	var enemy_hp_text := Tr.t("Cursed gate  %d" % int(round(enemy_gate.hp)))
-	if duel:
+	if duel and enemy_gate != null:
 		player_hp_text = Tr.t("Left clan  %d" % int(round(player_gate.hp)))
 		enemy_hp_text = Tr.t("Right clan  %d" % int(round(enemy_gate.hp)))
 		var duel_title := Tr.t("1 vs 1")
@@ -4266,7 +4282,7 @@ func _shove_home(body, push: float) -> bool:
 
 
 func drop_smoke(at: Vector2, _lane: int) -> void:
-	smokes.append({"x": at.x, "y": at.y, "left": 10.0})
+	smokes.append({"x": at.x, "y": at.y, "left": 15.0})
 
 
 func _tick_smokes(delta: float) -> void:

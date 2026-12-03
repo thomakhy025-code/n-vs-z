@@ -75,6 +75,7 @@ static func measure(view: Vector2, pad: Vector4) -> Dictionary:
 		"slot_h": slot_h,
 		"slot_y": slot_y,
 		"slots_left": slots_left,
+		"slots_right": slots_right,
 		"slot_gap": slot_gap,
 		"pad": pad,
 		"floor_y": floor_y,

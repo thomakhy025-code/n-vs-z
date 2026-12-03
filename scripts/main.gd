@@ -5255,6 +5255,8 @@ func _open_invasion() -> void:
 	_drop_battle()
 	var battle = BattleScript.new()
 	add_child(battle)
+	battle.rank_mode = "own"
+	battle.rank_left = _rank_dictionary()
 	battle.begin_invasion(invasion_plan, ids)
 
 
