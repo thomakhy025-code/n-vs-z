@@ -1175,6 +1175,8 @@ func summon_player(id: String) -> void:
 		return
 	if not loadout.has(id):
 		return
+	if invasion and id == "absorber":
+		return
 	var entry := Catalog.find_in(player_roster, id)
 	if entry.is_empty() and invasion:
 		entry = Catalog.find_in(enemy_roster, id)
@@ -1954,11 +1956,17 @@ func begin_invasion(plan: Dictionary, chosen: Array) -> void:
 	inv_magic_left = -1.0
 	inv_cast = []
 	_read_invasion_times()
-	start(chosen, "", 1)
+	var defend: Array = []
+	for raw_id in chosen:
+		var called := str(raw_id)
+		if called == "absorber":
+			continue
+		defend.append(called)
+	start(defend, "", 1)
 	player_income = 4.0
 	enemy_income = 0.0
 	enemy_value = 0.0
-	for raw_id in chosen:
+	for raw_id in defend:
 		var unit_id := str(raw_id)
 		if not player_cd.has(unit_id):
 			player_cd[unit_id] = 0.0

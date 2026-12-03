@@ -5043,6 +5043,7 @@ func _show_invasion_attack() -> void:
 
 
 func _show_invasion_defend() -> void:
+	invasion_squad.erase("absorber")
 	screen = "invasion_defend"
 	var box := _open_page("Invasion")
 	var lead := UiSkin.label(_invasion_status(), 16, Color("3a2a22"))
@@ -5072,7 +5073,7 @@ func _show_invasion_defend() -> void:
 			grid.add_theme_constant_override("h_separation", 8)
 			grid.add_theme_constant_override("v_separation", 8)
 			scroll.add_child(grid)
-			for raw_id in _invasion_roster():
+			for raw_id in _invasion_defend_roster():
 				var unit_id := str(raw_id)
 				var entry := Catalog.find_in(roster, unit_id)
 				if entry.is_empty():
@@ -5226,6 +5227,8 @@ func _on_invasion_saved(waves_text: String, gems_text: String, skills_text: Stri
 
 
 func _toggle_invasion_id(unit_id: String) -> void:
+	if unit_id == "absorber":
+		return
 	if invasion_squad.has(unit_id):
 		invasion_squad.erase(unit_id)
 	elif invasion_squad.size() < 6:
@@ -5235,6 +5238,7 @@ func _toggle_invasion_id(unit_id: String) -> void:
 
 
 func _launch_invasion() -> void:
+	invasion_squad.erase("absorber")
 	if invasion_squad.size() != 6:
 		return
 	if invasion_plan.is_empty():
@@ -5276,6 +5280,15 @@ func invasion_again() -> void:
 
 func _invasion_roster() -> Array:
 	return Invasion.roster(cleared, _invasion_met())
+
+
+func _invasion_defend_roster() -> Array:
+	var ids: Array = []
+	for raw in _invasion_roster():
+		if str(raw) == "absorber":
+			continue
+		ids.append(str(raw))
+	return ids
 
 
 func _invasion_met() -> Array:
