@@ -1817,7 +1817,17 @@ func lane_absorber(attacker_side: int, road: int):
 			continue
 		if _unit_id(unit) != "absorber" or int(unit.lane) != road:
 			continue
-		if float(unit.lived) >= 1.0:
+		return unit
+	return null
+
+
+func road_absorber(which: int, road: int):
+	for unit in units:
+		if not is_instance_valid(unit) or not unit.alive or int(unit.side) != which:
+			continue
+		if _unit_id(unit) != "absorber" or int(unit.lane) != road:
+			continue
+		if bool(unit.absorb_done):
 			continue
 		return unit
 	return null
@@ -1886,7 +1896,7 @@ func begin_invasion(plan: Dictionary, chosen: Array) -> void:
 	inv_cast = []
 	_read_invasion_times()
 	start(chosen, "", 1)
-	player_income = 5.0
+	player_income = 4.0
 	enemy_income = 0.0
 	enemy_value = 0.0
 	for raw_id in chosen:

@@ -284,8 +284,8 @@ func take_damage(amount: float, quiet: bool = false, from_id: String = "", from_
 	var dealer := dealer_side
 	if dealer < -10 and battle != null:
 		dealer = int(battle.strike_side)
-	if str(data.get("id", "")) != "absorber" and battle != null and battle.has_method("living_absorber"):
-		var guard = battle.living_absorber(side)
+	if str(data.get("id", "")) != "absorber" and battle != null and battle.has_method("road_absorber"):
+		var guard = battle.road_absorber(side, lane)
 		if guard != null and is_instance_valid(guard) and guard != self:
 			return guard.take_damage(amount, quiet, "absorb_self", from_reach, dealer)
 	if battle != null and battle.has_method("invasion_amount"):
