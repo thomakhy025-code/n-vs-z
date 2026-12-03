@@ -64,6 +64,7 @@ var act_tool: String = "katana"
 var pending_kind: String = ""
 var numb: float = 0.0
 var bone_t: float = 0.0
+var zap_t: float = 0.0
 var root_left: float = 0.0
 var frost_time: float = 0.0
 var blaze: float = 0.0
@@ -168,6 +169,11 @@ func show_bones() -> void:
 	bone_t = 0.9
 
 
+func show_zap() -> void:
+	zap_t = 0.48
+	queue_redraw()
+
+
 func take_damage(amount: float, quiet: bool = false, _from_id: String = "", _from_reach: float = -1.0, dealer_side: int = -99) -> bool:
 	if not alive or invuln > 0.0:
 		return false
@@ -221,6 +227,10 @@ func _process(delta: float) -> void:
 	gust_lock = maxf(0.0, gust_lock - delta)
 	numb = maxf(0.0, numb - delta)
 	bone_t = maxf(0.0, bone_t - delta)
+	var zap_was := zap_t
+	zap_t = maxf(0.0, zap_t - delta)
+	if zap_t > 0.0 or zap_was > 0.0:
+		queue_redraw()
 	if battle != null and battle.puppet:
 		if not alive:
 			visible = false
@@ -741,6 +751,9 @@ func _sync_body() -> void:
 	if stepping and alive:
 		bob = sin(bob_time * 8.0) * 1.5
 	var pos := Vector2(0.0, bob)
+	if zap_t > 0.02 and alive:
+		pos.x += sin(bob_time * 74.0) * 2.6
+		pos.y += cos(bob_time * 57.0) * 1.8
 	if _body.position != pos:
 		_body.position = pos
 	var face := HERO_SCALE
@@ -752,6 +765,8 @@ func _sync_body() -> void:
 	var tint := Color(1.0, 1.0, 1.0, 1.0)
 	if alive and (hurt > 0.0 or numb > 0.0):
 		tint = Color(1.0, 0.58, 0.54, 1.0)
+	if alive and zap_t > 0.02:
+		tint = tint.lerp(Color(0.72, 0.9, 1.0, 1.0), clampf(zap_t / 0.48, 0.0, 1.0))
 	if _body.modulate != tint:
 		_body.modulate = tint
 	var wash := 0.0
@@ -822,6 +837,12 @@ func _sync_muzzle() -> void:
 		_muzzle_core.position = at
 		_muzzle_core.scale = Vector2.ONE * (4.0 / Stamp.disc_r)
 		_muzzle_core.modulate = Color("fff6c8")
+
+
+func _draw() -> void:
+	if zap_t <= 0.02 or not alive:
+		return
+	Stamp.paint_shock(self, zap_t, bob_time)
 
 
 func _sync_ailment() -> void:

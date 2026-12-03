@@ -119,6 +119,20 @@ static func stroke(ci: CanvasItem, pts: PackedVector2Array, width: float, tint: 
 		i += 1
 
 
+static func paint_shock(ci: CanvasItem, power: float, clock: float) -> void:
+	if power <= 0.02:
+		return
+	var glow := clampf(power / 0.45, 0.25, 1.0)
+	var i := 0
+	while i < 4:
+		var y := -48.0 + float(i) * 14.0
+		var jag := Vector2(sin(clock * 62.0 + float(i) * 1.7) * 14.0, y + cos(clock * 47.0 + float(i)) * 7.0)
+		ci.draw_line(Vector2(-18.0, y), jag, Color(0.55, 0.82, 1.0, glow * 0.9), 2.4)
+		ci.draw_line(jag, Vector2(18.0, y - 3.0), Color(0.95, 0.98, 1.0, glow), 1.6)
+		ci.draw_circle(jag, 2.6, Color(1.0, 0.98, 0.82, glow))
+		i += 1
+
+
 static func paint_ailment(ci: CanvasItem, bone: float, still: float, clock: float) -> void:
 	ensure()
 	if still > 0.0 and numb_tex != null:

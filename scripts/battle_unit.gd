@@ -55,6 +55,7 @@ var boss_marks: Array[Vector2] = []
 var net_id: int = 0
 var numb: float = 0.0
 var bone_t: float = 0.0
+var zap_t: float = 0.0
 var perched: bool = false
 var diving: bool = false
 var dive_t: float = 0.0
@@ -259,6 +260,10 @@ func show_bones() -> void:
 	bone_t = 0.9
 
 
+func show_zap() -> void:
+	zap_t = 0.48
+
+
 func is_airborne() -> bool:
 	return role == "moth"
 
@@ -393,7 +398,10 @@ func _process(delta: float) -> void:
 	bob_time += delta
 	numb = maxf(0.0, numb - delta)
 	bone_t = maxf(0.0, bone_t - delta)
+	zap_t = maxf(0.0, zap_t - delta)
 	bolt_t = maxf(0.0, bolt_t - delta)
+	if zap_t > 0.0 and _bar_shell != null:
+		_bar_shell.queue_redraw()
 	call_flash = maxf(0.0, call_flash - delta)
 	if not perched:
 		hang = move_toward(hang, 0.0, delta * 4.0)
@@ -1450,13 +1458,13 @@ func _strike_viper(amount: float, reach: float, gate) -> void:
 
 
 func _strike_storm(amount: float, reach: float, foe, gate) -> void:
-	Sfx.play("hit_magic", randf_range(0.94, 1.05), -4.0)
 	if storm_casts >= 5:
 		storm_casts = 0
 		_burst_storm(amount, reach, gate)
 		return
 	storm_casts += 1
 	storm_web = false
+	Sfx.play("zap", randf_range(0.96, 1.08), -8.0)
 	var front = null
 	if foe != null and is_instance_valid(foe) and foe.alive and int(foe.lane) == lane and _along(foe) <= reach + 8.0:
 		front = foe
@@ -1523,13 +1531,15 @@ func _burst_storm(amount: float, reach: float, gate) -> void:
 					foe_body.apply_numb(1.0)
 				if foe_body.has_method("show_bones"):
 					foe_body.show_bones()
+				if foe_body.has_method("show_zap"):
+					foe_body.show_zap()
 		if is_instance_valid(foe_body):
 			bolt_marks.append(foe_body.global_position)
 	if bolt_marks.size() >= 2:
 		storm_from = bolt_marks[bolt_marks.size() - 2]
 		storm_to = bolt_marks[bolt_marks.size() - 1]
 	bolt_t = 1.2
-	Sfx.play("hit_magic", 0.86, -2.0)
+	Sfx.play("zap", 0.78, -2.0)
 
 
 func _storm_keep(crowd: Array, seen: Dictionary, body) -> void:
@@ -1591,10 +1601,12 @@ func _land_storm(target) -> void:
 				struck.apply_numb(1.0)
 			if struck.has_method("show_bones"):
 				struck.show_bones()
+			if struck.has_method("show_zap"):
+				struck.show_zap()
+			Sfx.play("zap", randf_range(0.9, 1.22), -4.0)
 	bolt_marks.append(struck.global_position)
 	storm_from = struck.global_position
 	bolt_t = 0.48
-	Sfx.play("hit_magic", randf_range(1.02, 1.12), -12.0)
 
 
 func _support_target():
@@ -1734,6 +1746,9 @@ func _place_sprite() -> void:
 		lift -= 46.0
 	var shift := _body_shift(sc)
 	var pos := Vector2(0.0, bob + shift + lift)
+	if zap_t > 0.02 and alive:
+		pos.x += sin(bob_time * 74.0) * 2.6
+		pos.y += cos(bob_time * 57.0) * 1.8
 	if _body_sprite.position != pos:
 		_body_sprite.position = pos
 	var face := sc
@@ -1748,6 +1763,8 @@ func _tint_sprite() -> void:
 	var tint := Color(1.0, 1.0, 1.0, 1.0)
 	if hurt > 0.0 or numb > 0.0:
 		tint = Color(1.0, 0.58, 0.54, 1.0)
+	if zap_t > 0.02:
+		tint = tint.lerp(Color(0.72, 0.9, 1.0, 1.0), clampf(zap_t / 0.48, 0.0, 1.0))
 	if _body_sprite.modulate != tint:
 		_body_sprite.modulate = tint
 	var wash := 0.0
@@ -1937,6 +1954,8 @@ func draw_bars(ci: Node2D) -> void:
 	_draw_cast_fx(ci)
 	if bone_t > 0.0 or numb > 0.0:
 		Stamp.paint_ailment(ci, bone_t, numb, bob_time)
+	if zap_t > 0.02:
+		Stamp.paint_shock(ci, zap_t, bob_time)
 	if role == "drum" or role == "aria":
 		var note_ink := Color("f4efe4")
 		if role == "aria":
