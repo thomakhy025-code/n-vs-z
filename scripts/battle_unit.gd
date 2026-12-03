@@ -1092,7 +1092,7 @@ func _halted_by_air(delta: float) -> bool:
 func _smog(delta: float) -> void:
 	smoke_tick -= delta
 	if smoke_tick <= 0.0:
-		smoke_tick = 0.18
+		smoke_tick = 0.42
 		battle.drop_smoke(position, lane)
 	var gate = battle.gate_for_attacker(side)
 	if gate != null and abs(position.x - gate.front_x) <= 28.0:
