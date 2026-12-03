@@ -460,7 +460,7 @@ func _tick_absorb(delta: float) -> void:
 	if absorb_left > 0.0:
 		return
 	absorb_done = true
-	var burst: float = absorb_pool * 2.0 + maxf(0.0, hp)
+	var burst: float = absorb_pool * 1.3 + maxf(0.0, hp)
 	absorb_pool = 0.0
 	_show_absorb_count()
 	if battle != null and battle.has_method("unleash_absorb"):
