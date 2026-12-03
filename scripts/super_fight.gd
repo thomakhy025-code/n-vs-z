@@ -53,7 +53,6 @@ static func empower(entry: Dictionary) -> Dictionary:
 			spd_m = 2.0
 		"heal":
 			hp_m = 2.0
-			copy["heal_power"] = 2.0
 		"level":
 			hp_m = 2.0
 			copy["buff_power_mult"] = 3.0

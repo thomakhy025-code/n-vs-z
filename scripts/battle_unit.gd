@@ -2100,9 +2100,9 @@ func _tick_super(delta: float) -> void:
 	slash_t = maxf(0.0, slash_t - delta)
 	if _is_super() and str(data.get("id", "")) == "heal" and alive:
 		regen_t += delta
-		if regen_t >= 1.0:
-			regen_t -= 1.0
-			hp = minf(max_hp, hp + max_hp * 0.2)
+		if regen_t >= 2.0:
+			regen_t -= 2.0
+			hp = minf(max_hp, hp + max_hp * 0.1)
 	if super_phase == "burst":
 		super_clock += delta
 		var want := mini(3, int(super_clock / 0.25))

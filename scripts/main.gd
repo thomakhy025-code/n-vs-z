@@ -42,7 +42,7 @@ Home is the night gate: Shop, Skin, Upgrade, the levels, and How to play are the
 
 The shop sells one new skin for the hero and one for each soldier. A skin costs 200 diamonds. Buying it does not put it on. Wear it from Skin, and Nothing puts the old clothes back.
 
-On the website you can keep playing as a guest. That progress stays on the device. Sign in with Google and the levels you have opened, your diamonds, your coins, your ranks, and your skins stay with that account, so a phone, a tablet, and a computer can share them. The first sign-in asks for a name. Ranking lists signed-in players: a higher level cleared ranks above a lower one, and the same level ranks the shorter clear time first. A profile shows that name, the best tag, the hero, and a favourite character.
+On the website, progress follows your Google account. Sign in and the levels you have opened, your diamonds, your coins, your ranks, and your skins stay with that account, so a phone, a tablet, and a computer can share them. The first sign-in asks for a name. Ranking lists signed-in players: a higher level cleared ranks above a lower one, and the same level ranks the shorter clear time first. A profile shows that name, the best tag, the hero, and a favourite character.
 
 1 vs 1 is on the home screen. It opens after level 20, and until then the button wears a lock. The first time it opens, a present arrives and a key turns in that lock. It is two clans. Each side chooses 6 of the 11. Both have the same value, the same calls, the same roads, the same wind, and a hero. Before the search, choose Your ranks or Maximum. Your ranks uses the ranks saved on each account. Maximum locks both sides at rank 20. The host's choice is what the match uses, and the other ninja can leave. On this page, press Find opponent. The game looks for one other ninja and connects. The match runs until a gate falls. A 1 vs 1 pays no coins. You do not type an address or a code. On a computer build, Host opens port 3001 and the other ninja joins the address.
 
@@ -555,8 +555,8 @@ func _start_note() -> String:
 			who = Cloud.email
 		if who == "":
 			who = "Google"
-		return Tr.t("Saved to Google · ") + who
-	return "Playing as guest. Progress stays on this device."
+		return Tr.t("Progress follows this Google account · ") + who
+	return "Sign in with Google. Progress follows that account."
 
 
 func _show_start() -> void:
@@ -3626,8 +3626,8 @@ func _account_line() -> String:
 			who = Cloud.email
 		if who == "":
 			who = "Google"
-		return Tr.t("Saved to Google · ") + who
-	return "Playing as guest. Progress stays on this device."
+		return Tr.t("Progress follows this Google account · ") + who
+	return "Sign in with Google. Progress follows that account."
 
 
 func _on_account_button() -> void:
@@ -3694,16 +3694,30 @@ func _on_account() -> void:
 
 func _on_cloud_save(data: Dictionary) -> void:
 	var uid := Cloud.uid()
-	var take_over := uid != "" and applied_uid != uid and (switch_open or applied_uid != "")
-	if take_over:
-		_replace_from_cloud(data)
-		_show_start()
+	if uid == "":
 		return
-	if uid != "" and applied_uid == "":
+	var switching := switch_open
+	if data.has("diamonds"):
+		if applied_uid == uid:
+			return
+		_replace_from_cloud(data)
+		_refresh_after_account(switching)
+		return
+	if applied_uid == "":
 		applied_uid = uid
-	if switch_open and uid == switch_from_uid:
 		switch_open = false
-	_merge_from_cloud(data)
+		_save_progress()
+		_refresh_after_account(switching)
+		return
+	_replace_from_cloud(data)
+	_refresh_after_account(switching)
+
+
+func _refresh_after_account(switching: bool) -> void:
+	if switching or screen == "start":
+		_show_start()
+	elif screen == "menu" or screen == "name" or screen == "opening":
+		_show_menu()
 
 
 func _flag(value: Variant) -> bool:
@@ -3771,12 +3785,9 @@ func _restore_guest() -> void:
 	applied_uid = ""
 	held_profile = {}
 	switch_open = false
-	var cfg := ConfigFile.new()
-	if cfg.load(GUEST_PATH) == OK:
-		cfg.save(SAVE_PATH)
-		_load_progress()
-		return
+	var lang := saved_lang
 	_reset_progress_fields()
+	saved_lang = lang
 	Early.roll()
 	early_fresh = true
 	_normalize_progress()
@@ -3786,8 +3797,6 @@ func _restore_guest() -> void:
 
 
 func _replace_from_cloud(data: Dictionary) -> void:
-	if applied_uid == "":
-		_remember_guest()
 	var lang := saved_lang
 	_reset_progress_fields()
 	saved_lang = lang
@@ -4119,7 +4128,7 @@ func _paint_rank(fetch: bool) -> void:
 			var line := "%d   %s" % [place, str(row.get("name", ""))]
 			if tag != "":
 				line += "   " + Tr.t(tag)
-			line += "\n" + Tr.t(_road_name(_whole(row.get("cleared", 0), 0))) + "   " + Tr.t(_format_time(_seconds(row.get("clear_time", 0.0))))
+			line += "\n" + _rank_progress(_whole(row.get("cleared", 0), 0), _seconds(row.get("clear_time", 0.0)))
 			var entry := _menu_button(line, Color("f6c445"), _open_ranked.bind(row.duplicate(true)), 420, 16)
 			entry.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			entry.clip_text = false
@@ -4181,7 +4190,7 @@ func _show_profile(row: Dictionary, from_rank: bool) -> void:
 	rank_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rank_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(rank_label)
-	var road := UiSkin.label(Tr.t(_road_name(_whole(viewing.get("cleared", 0), 0))) + "   " + Tr.t(_format_time(_seconds(viewing.get("clear_time", 0.0)))), 16, Color("1c140e"))
+	var road := UiSkin.label(_rank_progress(_whole(viewing.get("cleared", 0), 0), _seconds(viewing.get("clear_time", 0.0))), 16, Color("1c140e"))
 	road.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	road.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(road)
@@ -4496,6 +4505,14 @@ func _rank_tag(rank: int) -> String:
 	if rank >= 6 and rank <= 10:
 		return "Top 10"
 	return ""
+
+
+func _rank_progress(level_index: int, seconds: float) -> String:
+	var road := Tr.t(_road_name(level_index))
+	var clock := Tr.t(_format_time(seconds))
+	if level_index < 1:
+		return road + "   " + clock
+	return Tr.t("Level %d" % level_index) + "   " + road + "   " + clock
 
 
 func _road_name(level_index: int) -> String:
