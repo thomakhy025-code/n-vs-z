@@ -24,7 +24,7 @@ static func player_roster() -> Array:
 		_u("assassin", "Assassin", "Assassin", 15, 8.0, 100, 50, 1.0, SHORT, SHORT, "assassin", 116, 1.12, "She blinks past every other enemy, as many times as she needs, and crosses roads to reach her mark. She only kills an archer, a leveling caster, or a healing caster. The cut is 50."),
 		_u("heal", "Healing Caster", "Heal", 20, 10.0, 50, 0, 1.0, SHORT, LONG, "heal", 64, 1.12, "Heals the ally in front of her with the least blood, 40 blood each second, at long range."),
 		_u("level", "Leveling Caster", "Level", 20, 10.0, 50, 0, 1.0, SHORT, LONG, "buff", 64, 1.12, "The ally in front with the highest damage gains 20% damage and 20% blood. A second caster can add another 20%. The same caster does not stack twice."),
-		_u("absorber", "Absorber", "Absorb", 12, 10.0, 2800, 0, 1.0, SHORT, SHORT, "absorb", 136, 1.25, "It takes the hits for every ally. The first hit starts five seconds. Then it throws twice that damage through the enemy line, and the hero is last. Only one, and only in 1 vs 1."),
+		_u("absorber", "Absorber", "Absorb", 12, 10.0, 2800, 0, 1.0, SHORT, SHORT, "absorb", 136, 1.25, "It takes the hits for every ally. The first hit starts five seconds. Then it throws twice that damage through the enemy line, and the hero is last. Only one."),
 	]
 
 

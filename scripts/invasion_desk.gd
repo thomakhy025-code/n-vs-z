@@ -324,7 +324,10 @@ func _paint_units(host: VBoxContainer, kind: String) -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.custom_minimum_size = Vector2(120, 52)
 		if kind == "place":
-			button.disabled = not Invasion.can_place(_current_wave(), wave_at, ident)
+			var open := Invasion.can_place(_current_wave(), wave_at, ident)
+			if ident == "absorber" and Invasion.count_in(waves, "absorber") > 0:
+				open = false
+			button.disabled = not open
 			button.pressed.connect(_add_unit.bind(ident))
 		else:
 			var have := _gem_count(ident)
@@ -389,6 +392,9 @@ func _pick_lane(index: int) -> void:
 
 func _add_unit(id: String) -> void:
 	Sfx.play("click", 1.0, -6.0)
+	if id == "absorber" and Invasion.count_in(waves, "absorber") > 0:
+		_say("Only one absorber.")
+		return
 	if not Invasion.can_place(_current_wave(), wave_at, id):
 		_say("This wave is over the budget.")
 		return

@@ -51,6 +51,7 @@ const CALL_COST := {
 	"smog": 6,
 	"aria": 10,
 	"scope": 12,
+	"absorber": 12,
 }
 
 
@@ -109,15 +110,13 @@ static func roster(cleared: int, met: Array) -> Array:
 	var ids: Array = []
 	var seen: Dictionary = {}
 	for raw in Story.known_ids(cleared):
-		var known := str(raw)
-		if known == "absorber":
-			continue
-		_push_id(ids, seen, known)
+		_push_id(ids, seen, str(raw))
 	for raw in met:
 		var ident := str(raw)
-		if ident == "boss" or ident == "ling" or ident == "absorber":
+		if ident == "boss" or ident == "ling":
 			continue
 		_push_id(ids, seen, ident)
+	_push_id(ids, seen, "absorber")
 	return ids
 
 
@@ -155,6 +154,25 @@ static func wave_cost(wave: Variant) -> int:
 		var lane: Array = lane_v
 		for raw in lane:
 			total += cost_of(str(raw))
+	return total
+
+
+static func count_in(waves_v: Variant, id: String) -> int:
+	var total := 0
+	if id == "" or not (waves_v is Array):
+		return 0
+	var waves: Array = waves_v
+	for wave_v in waves:
+		if not (wave_v is Array):
+			continue
+		var wave: Array = wave_v
+		for lane_v in wave:
+			if not (lane_v is Array):
+				continue
+			var lane: Array = lane_v
+			for raw in lane:
+				if str(raw) == id:
+					total += 1
 	return total
 
 
@@ -287,7 +305,6 @@ static func known_ids() -> Array:
 	var seen: Dictionary = {}
 	_collect_ids(ids, seen, Catalog.player_roster())
 	_collect_ids(ids, seen, Catalog.enemy_roster())
-	ids.erase("absorber")
 	return ids
 
 
