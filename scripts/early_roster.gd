@@ -154,7 +154,7 @@ static func line(id: String) -> String:
 		"reaver":
 			return "Reaver. It hits harder, and it strikes one fighter."
 		"storm":
-			return "Storm. Lightning hits one fighter, then jumps to four others, one by one."
+			return "Storm. Lightning hits one fighter, then jumps to four others, one by one. After five of those strikes, the next one hits every enemy and the lightning links them all."
 		"oni":
 			return "Oni. A heavy blow hits everyone in range on its road."
 		"moth":

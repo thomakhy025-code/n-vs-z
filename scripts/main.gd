@@ -32,7 +32,7 @@ If a runner slips past the line, you are the one who runs back. If your gate bre
 
 When their gate is down to a quarter of its blood, they immediately gain their starting gold again. At half blood, on every level, they gain 100 value at once. From level 20 on they also gain 100 value when the gate is still at 70% blood.
 
-The other gate calls its own fighters. On levels 1 to 19 the fight starts with walkers, and each other monster of that band joins on a later level, one at a time. From level 20 they are walkers, runners, a howler, a viper, a storm, a herald, a shell, a reaver, and an oni. From level 41 those monsters are faster and harder, and Moth, Elder, Glut, and Brood join them. The howler hangs behind its castle. Only an archer can hit it there. It swings from behind the castle onto the road, and onto an archer, a leveling caster, or a healing caster when one is alive, then stays on the road. The viper's bite holds one fighter still for 2 seconds. For a short time they cannot move or attack, and they hold the hurt pose until it ends. A healing caster can clear it. If two fighters are in front, it bites the one who hits harder and does not hold them. Most blows miss the viper. The storm waits 4 seconds, then lightning hits the fighter in front and jumps to four others, one by one, and holds each for 1 second. The herald calls two other monsters every 3 seconds. The shell is slow, hits softly, and carries a great deal of blood. The reaver is a harder hitter for a moderate call. Moth flies on one road. A short weapon cannot hit it, and those fighters stop beneath it, though they still fight a closer fighter on the ground. Elder appears somewhere on the road, strikes whoever is nearest, friend or foe, and fades after 15 seconds. Many blows miss Elder. Glut is very slow. It eats the fighter in front, except a berserker or a flyer, then sits for 5 seconds and heals. Brood bites, and when it dies three quick Lings crawl out. On soldier levels they wear modern kit, and they hit harder than before. Knives match the sword soldier. The firebow is thin-blooded and hits hard, then leaves fire on that spot for 3 seconds. The fan is thin-blooded, barely hurts, and once every 10 seconds it blows its road. The gust hits only the other side, pushing those fighters in front of it back by a quarter of the road. A berserker ignores that gust and covers the fighters behind him. That gust also stretches any fire or ice and keeps it burning 2 seconds longer. Each road holds at most two. The ward carries a great shield, a great deal of blood, and hits for 5. The javelin throws five long heavy shots, then fights up close with a short sword. The drum lifts three allies at once, the way a leveling caster lifts one. On levels 21 to 40 a cow waits 4 seconds, then the first charge hits harder than the blows after it, and it fights up close, slower and softer than a rider. From level 41 a crow does the same and hits harder: it waits 3 seconds, strikes the first enemy hard, then fights like the horse rider. From level 61, Smog, Buck, Scope, and Aria join them. Smog deals no damage and lays smoke where it walks. The smoke hides that stretch for 10 seconds. Buck fires a shotgun once a second, four times, then reloads for 2 seconds. Scope fires a long heavy shot every 3 seconds and has little blood. Aria sings, and the lift is half of a leveling caster, on every ally on every road at once. The bomber is fragile, its hit is heavy, and it strikes the berserker when one is alive. Level 40's general is an officer.
+The other gate calls its own fighters. On levels 1 to 19 the fight starts with walkers, and each other monster of that band joins on a later level, one at a time. From level 20 they are walkers, runners, a howler, a viper, a storm, a herald, a shell, a reaver, and an oni. From level 41 those monsters are faster and harder, and Moth, Elder, Glut, and Brood join them. The howler hangs behind its castle. Only an archer can hit it there. It swings from behind the castle onto the road, and onto an archer, a leveling caster, or a healing caster when one is alive, then stays on the road. The viper's bite holds one fighter still for 2 seconds. For a short time they cannot move or attack, and they hold the hurt pose until it ends. A healing caster can clear it. If two fighters are in front, it bites the one who hits harder and does not hold them. Most blows miss the viper. The storm waits 4 seconds, then lightning hits the fighter in front and jumps to four others, one by one, and holds each for 1 second. After five of those strikes, the next one hits every enemy on every road and the lightning links them all. The herald calls two other monsters every 3 seconds. The shell is slow, hits softly, and carries a great deal of blood. The reaver is a harder hitter for a moderate call. Moth flies on one road. A short weapon cannot hit it, and those fighters stop beneath it, though they still fight a closer fighter on the ground. Elder appears somewhere on the road, strikes whoever is nearest, friend or foe, and fades after 15 seconds. Many blows miss Elder. Glut is very slow. It eats the fighter in front, except a berserker or a flyer, then sits for 5 seconds and heals. Brood bites, and when it dies three quick Lings crawl out. On soldier levels they wear modern kit, and they hit harder than before. Knives match the sword soldier. The firebow is thin-blooded and hits hard, then leaves fire on that spot for 3 seconds. The fan is thin-blooded, barely hurts, and once every 10 seconds it blows its road. The gust hits only the other side, pushing those fighters in front of it back by a quarter of the road. A berserker ignores that gust and covers the fighters behind him. That gust also stretches any fire or ice and keeps it burning 2 seconds longer. Each road holds at most two. The ward carries a great shield, a great deal of blood, and hits for 5. The javelin throws five long heavy shots, then fights up close with a short sword. The drum lifts three allies at once, the way a leveling caster lifts one. On levels 21 to 40 a cow waits 4 seconds, then the first charge hits harder than the blows after it, and it fights up close, slower and softer than a rider. From level 41 a crow does the same and hits harder: it waits 3 seconds, strikes the first enemy hard, then fights like the horse rider. From level 61, Smog, Buck, Scope, and Aria join them. Smog deals no damage and lays smoke where it walks. The smoke hides that stretch for 10 seconds. Buck fires a shotgun once a second, four times, then reloads for 2 seconds. Scope fires a long heavy shot every 3 seconds and has little blood. Aria sings, and the lift is half of a leveling caster, on every ally on every road at once. The bomber is fragile, its hit is heavy, and it strikes the berserker when one is alive. Level 40's general is an officer.
 
 Play lists seventy levels. The first is open. Winning a level opens the next. Levels 1 to 20 are monsters, and that is where each soldier is learned. Levels 21 to 40 are human soldiers. Levels 41 to 60 are monsters again, and the new monsters begin. Levels 61 to 70 alternate, monster then soldier, starting with monsters. The new soldiers begin on the soldier turns. Your purse stays the same. Theirs gets heavier as the levels climb, and it eases a little when the soldiers first arrive. Before you choose who to bring, the level shows the other side, each fighter with a skin and a name. Press a name to read blood, damage, attacking distance, attacking range, speed, and the special skill.
 
@@ -306,6 +306,8 @@ var invasion_found: bool = false
 var invasion_squad: Array = []
 var invasion_remote: bool = false
 var invasion_owner: String = ""
+var invasion_attacker: String = ""
+var invasion_score: int = 1000
 var invasion_wait: bool = false
 var invasion_left: float = 0.0
 
@@ -1834,7 +1836,7 @@ func _foe_skill(entry: Dictionary, kind: String) -> String:
 		"viper":
 			return "The bite holds one fighter still for 2 seconds. For a short time they cannot move or attack, and they hold the hurt pose until it ends. A healing caster can clear it. If two fighters are in front, it bites the one who hits harder and does not hold them. Most blows miss the viper."
 		"storm":
-			return "Waits, then lightning hits the fighter in front and jumps to four others, one by one. For a short time they cannot move or attack, and they hold the hurt pose until it ends."
+			return "Waits, then lightning hits the fighter in front and jumps to four others, one by one. After five of those strikes, the next one hits every enemy on every road and the lightning links them all. For a short time they cannot move or attack, and they hold the hurt pose until it ends."
 		"herald":
 			return "Calls two other monsters every few seconds. Those calls pay no value when they fall."
 		"shell":
@@ -3449,6 +3451,7 @@ func _load_progress() -> void:
 		invasion_waves = str(cfg.get_value("progress", "invasion_waves", ""))
 		invasion_gems = str(cfg.get_value("progress", "invasion_gems", ""))
 		invasion_skills = str(cfg.get_value("progress", "invasion_skills", ""))
+		invasion_score = _bound_invasion(int(cfg.get_value("progress", "invasion_score", 1000)))
 		var lang_code := str(cfg.get_value("progress", "lang", "en"))
 		if lang_code == "zh_cn":
 			saved_lang = "zh_cn"
@@ -3564,6 +3567,7 @@ func _save_progress() -> void:
 	cfg.set_value("progress", "invasion_waves", invasion_waves)
 	cfg.set_value("progress", "invasion_gems", invasion_gems)
 	cfg.set_value("progress", "invasion_skills", invasion_skills)
+	cfg.set_value("progress", "invasion_score", invasion_score)
 	var lang_out := saved_lang
 	if not _harness():
 		lang_out = Tr.lang
@@ -3779,6 +3783,7 @@ func _reset_progress_fields() -> void:
 	invasion_waves = ""
 	invasion_gems = ""
 	invasion_skills = ""
+	invasion_score = 1000
 
 
 func _restore_guest() -> void:
@@ -4119,6 +4124,10 @@ func _paint_rank(fetch: bool) -> void:
 		empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		list.add_child(empty)
 	else:
+		var level_head := UiSkin.label("Level ranking", 20, Color("6b3a32"))
+		level_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		level_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		list.add_child(level_head)
 		for item in rank_rows:
 			if not (item is Dictionary):
 				continue
@@ -4135,6 +4144,31 @@ func _paint_rank(fetch: bool) -> void:
 			entry.custom_minimum_size = Vector2(0, 78)
 			entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			list.add_child(entry)
+		var invasion_head := UiSkin.label("Invasion ranking", 20, Color("6b3a32"))
+		invasion_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		invasion_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		list.add_child(invasion_head)
+		var invasion_hint := UiSkin.label("Everyone starts at 1000. A win adds 50. A loss takes 50.", 16, Color("6b3a32"))
+		invasion_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		invasion_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		invasion_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		list.add_child(invasion_hint)
+		var invasion_rows: Array = []
+		for item in rank_rows:
+			if item is Dictionary:
+				invasion_rows.append((item as Dictionary).duplicate(true))
+		invasion_rows.sort_custom(_invasion_before)
+		for inv_i in invasion_rows.size():
+			var inv_row: Dictionary = invasion_rows[inv_i]
+			inv_row["place"] = inv_i + 1
+			var inv_score := _invasion_points(inv_row)
+			var inv_line := "%d   %s\n%s" % [inv_i + 1, str(inv_row.get("name", "")), Tr.t("Invasion %d" % inv_score)]
+			var inv_entry := _menu_button(inv_line, Color("7ec8ff"), _open_ranked.bind(inv_row.duplicate(true)), 420, 16)
+			inv_entry.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			inv_entry.clip_text = false
+			inv_entry.custom_minimum_size = Vector2(0, 72)
+			inv_entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			list.add_child(inv_entry)
 	var back := _menu_button("Back", Color("e6c36a"), _show_menu)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(back)
@@ -4194,6 +4228,10 @@ func _show_profile(row: Dictionary, from_rank: bool) -> void:
 	road.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	road.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(road)
+	var invasion_line := UiSkin.label("Invasion %d" % _invasion_points(viewing), 16, Color("1c140e"))
+	invasion_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	invasion_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(invasion_line)
 	var portraits := HBoxContainer.new()
 	portraits.alignment = BoxContainer.ALIGNMENT_CENTER
 	portraits.add_theme_constant_override("separation", 18)
@@ -4319,6 +4357,7 @@ func _self_view() -> Dictionary:
 		"saber_worn": "none",
 		"best_rank": best_rank,
 		"place": place,
+		"invasion_score": invasion_score,
 	}
 
 
@@ -4402,6 +4441,8 @@ func _apply_profile(data: Dictionary) -> void:
 	var cloud_level := clampi(_whole(data.get("cleared", 0), 0), 0, Levels.count())
 	var cloud_time := _seconds(data.get("clear_time", 0.0))
 	var profile_version := _whole(data.get("story_version", 0), 0)
+	if data.has("invasion_score"):
+		invasion_score = _bound_invasion(_whole(data.get("invasion_score", 1000), 1000))
 	if cloud_name.length() >= 2:
 		game_name = cloud_name
 		if profile_version >= Story.CAMPAIGN and _better_record(cloud_level, cloud_time, rank_cleared, rank_time):
@@ -4443,6 +4484,46 @@ func _profile_body() -> Dictionary:
 		"best_rank": best_rank,
 		"story_version": Story.VERSION,
 	}
+
+
+func _invasion_points(row: Dictionary) -> int:
+	if not row.has("invasion_score"):
+		return 1000
+	return _bound_invasion(_whole(row.get("invasion_score", 1000), 1000))
+
+
+func _bound_invasion(score: int) -> int:
+	return clampi(score, 0, 1000000)
+
+
+func _invasion_before(a: Variant, b: Variant) -> bool:
+	var left: Dictionary = {}
+	var right: Dictionary = {}
+	if a is Dictionary:
+		left = a
+	if b is Dictionary:
+		right = b
+	var left_score := _invasion_points(left)
+	var right_score := _invasion_points(right)
+	if left_score != right_score:
+		return left_score > right_score
+	var left_name := str(left.get("name", ""))
+	var right_name := str(right.get("name", ""))
+	if left_name != right_name:
+		return left_name < right_name
+	return str(left.get("uid", "")) < str(right.get("uid", ""))
+
+
+func note_invasion(defender_won: bool) -> int:
+	var mine := 50 if defender_won else -50
+	var before := invasion_score
+	invasion_score = _bound_invasion(before + mine)
+	_save_progress()
+	if Cloud.signed_in:
+		Cloud.shift_invasion(Cloud.uid(), mine, before)
+		if invasion_remote and invasion_attacker != "" and invasion_attacker != Cloud.uid():
+			Cloud.shift_invasion(invasion_attacker, -mine, 1000)
+	return invasion_score
 
 
 func _note_rank(level_index: int, elapsed: float) -> bool:
@@ -5005,6 +5086,7 @@ func _search_invasion() -> void:
 	invasion_found = false
 	invasion_remote = false
 	invasion_owner = ""
+	invasion_attacker = ""
 	_show_invasion_defend()
 	Cloud.search_invasions()
 
@@ -5014,6 +5096,7 @@ func _use_builtin_invasion() -> void:
 	invasion_found = true
 	invasion_remote = false
 	invasion_owner = ""
+	invasion_attacker = ""
 	invasion_wait = false
 
 
@@ -5033,7 +5116,7 @@ func _on_invasions(rows: Array) -> void:
 		var loaded := Invasion.unpack_text(str(row.get("plan", "")))
 		if Invasion.plan_ids(loaded).is_empty():
 			continue
-		choices.append({"plan": loaded, "name": _invasion_name(str(row.get("name", "")))})
+		choices.append({"plan": loaded, "name": _invasion_name(str(row.get("name", ""))), "uid": row_uid})
 	if choices.is_empty():
 		_use_builtin_invasion()
 	else:
@@ -5046,6 +5129,7 @@ func _on_invasions(rows: Array) -> void:
 func _take_invasion_choice(picked: Variant) -> void:
 	invasion_plan = Invasion.fallback_plan()
 	invasion_owner = ""
+	invasion_attacker = ""
 	invasion_remote = false
 	invasion_found = true
 	if not (picked is Dictionary):
@@ -5059,6 +5143,7 @@ func _take_invasion_choice(picked: Variant) -> void:
 		return
 	invasion_plan = plan
 	invasion_owner = str(pick.get("name", ""))
+	invasion_attacker = str(pick.get("uid", ""))
 	invasion_remote = true
 
 

@@ -2185,12 +2185,18 @@ func _present_invasion(defender_side: int) -> void:
 	var title := "The roads are clear" if held else "The castle falls"
 	var body := "All five waves are gone. The castle still stands." if held else "An invading unit broke the gate."
 	var host := get_parent()
+	var scored := -1
+	if host != null and host.has_method("note_invasion"):
+		scored = int(host.note_invasion(held))
 	var actions: Array = []
 	if host != null:
 		actions.append({"text": "Defend again", "color": Color("7d9a6a"), "call": Callable(host, "invasion_again")})
 		actions.append({"text": "Home", "color": Color("f7f1df"), "call": Callable(host, "show_title")})
+	var lines := PackedStringArray()
+	if scored >= 0:
+		lines.append("Invasion %d" % scored)
 	_release_stick()
-	end_layer = _overlay(title, body, actions, PackedStringArray())
+	end_layer = _overlay(title, body, actions, lines)
 	end_layer.set_meta("result_front", true)
 	_front_layer().add_child(end_layer)
 

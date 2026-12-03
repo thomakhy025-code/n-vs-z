@@ -309,10 +309,44 @@ const BOOT := """
       updated: firebase.firestore.FieldValue.serverTimestamp()
     };
     var profileUid = a.auth.currentUser.uid;
-    a.db.collection('profiles').doc(profileUid).set(body).catch(function() {
+    a.db.collection('profiles').doc(profileUid).set(body, {merge: true}).catch(function() {
       a.error = 'Could not save the profile.';
     });
     return '1';
+  };
+  window.nvAcctShiftInvasion = function(uid, delta, base) {
+    var a = window.__acct;
+    if (!a.db || !a.auth || !a.auth.currentUser) return;
+    if (delta !== 50 && delta !== -50) return;
+    var id = String(uid || '');
+    if (!id) return;
+    var ref = a.db.collection('profiles').doc(id);
+    function once(left) {
+      a.db.runTransaction(function(tx) {
+        return tx.get(ref).then(function(doc) {
+          if (!doc.exists) return 'missing';
+          var d = doc.data() || {};
+          var own = a.auth.currentUser.uid === id;
+          var cur = 1000;
+          if (typeof d.invasion_score === 'number') cur = Math.round(d.invasion_score);
+          else if (own) cur = Math.round(Number(base));
+          if (cur < 0) cur = 0;
+          if (cur > 1000000) cur = 1000000;
+          var next = cur + delta;
+          if (next < 0) next = 0;
+          if (next > 1000000) next = 1000000;
+          if (next === cur) return 'ok';
+          tx.update(ref, {
+            invasion_score: next,
+            updated: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          return 'ok';
+        });
+      }).then(function(state) {
+        if (state === 'missing' && left > 0) setTimeout(function() { once(left - 1); }, 500);
+      }).catch(function() {});
+    }
+    once(6);
   };
   function planTextOk(text) {
     if (!text || text.length > 927) return false;
@@ -424,7 +458,8 @@ const BOOT := """
           favorite_skin: String(d.favorite_skin || ''),
           hero_sheet: !!d.hero_sheet,
           saber_worn: String(d.saber_worn || 'none'),
-          best_rank: Math.min(100000, whole(d.best_rank))
+          best_rank: Math.min(100000, whole(d.best_rank)),
+          invasion_score: (typeof d.invasion_score === 'number') ? Math.max(0, Math.min(1000000, Math.round(d.invasion_score))) : 1000
         });
       });
       clearBoardNote(a);
@@ -524,6 +559,15 @@ func push(data: Dictionary) -> void:
 		return
 	_last_push = json
 	JavaScriptBridge.eval("nvAcctPush(" + json + ")", true)
+
+
+func shift_invasion(uid: String, delta: int, base: int) -> void:
+	if not OS.has_feature("web") or not configured() or not signed_in:
+		return
+	if uid == "" or (delta != 50 and delta != -50):
+		return
+	var grounded := clampi(base, 0, 1000000)
+	JavaScriptBridge.eval("nvAcctShiftInvasion(" + JSON.stringify(uid) + "," + str(delta) + "," + str(grounded) + ")", true)
 
 
 func push_profile(data: Dictionary) -> void:

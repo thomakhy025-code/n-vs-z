@@ -76,6 +76,8 @@ var storm_to: Vector2 = Vector2.ZERO
 var storm_hop: float = 1.0
 var storm_amount: float = 0.0
 var storm_reach: float = 330.0
+var storm_casts: int = 0
+var storm_web: bool = false
 var cast_t: float = 0.0
 var call_left: float = 3.0
 var call_flash: float = 0.0
@@ -1449,6 +1451,12 @@ func _strike_viper(amount: float, reach: float, gate) -> void:
 
 func _strike_storm(amount: float, reach: float, foe, gate) -> void:
 	Sfx.play("hit_magic", randf_range(0.94, 1.05), -4.0)
+	if storm_casts >= 5:
+		storm_casts = 0
+		_burst_storm(amount, reach, gate)
+		return
+	storm_casts += 1
+	storm_web = false
 	var front = null
 	if foe != null and is_instance_valid(foe) and foe.alive and int(foe.lane) == lane and _along(foe) <= reach + 8.0:
 		front = foe
@@ -1477,6 +1485,69 @@ func _strike_storm(amount: float, reach: float, foe, gate) -> void:
 	bolt_t = 0.0
 	if front == null and gate != null and abs(position.x - gate.front_x) <= minf(reach, 150.0) + 6.0:
 		gate.take_damage(amount)
+
+
+func _burst_storm(amount: float, reach: float, gate) -> void:
+	var crowd: Array = []
+	var seen: Dictionary = {}
+	if battle != null:
+		for body in battle.hostile_targets(side):
+			_storm_keep(crowd, seen, body)
+		for unit in battle.units:
+			if unit == null or not is_instance_valid(unit) or not unit.alive:
+				continue
+			if int(unit.side) == side:
+				continue
+			_storm_keep(crowd, seen, unit)
+	storm_chain = []
+	storm_pending = null
+	storm_amount = amount
+	storm_reach = reach
+	storm_web = false
+	bolt_marks.clear()
+	if crowd.is_empty():
+		bolt_t = 0.0
+		if gate != null and abs(position.x - gate.front_x) <= minf(reach, 150.0) + 6.0:
+			gate.take_damage(amount)
+		return
+	crowd.sort_custom(_storm_nearer)
+	storm_web = true
+	bolt_marks.append(global_position)
+	for foe_body in crowd:
+		if foe_body == null or not is_instance_valid(foe_body):
+			continue
+		if foe_body.alive and foe_body.has_method("take_damage"):
+			var zapped = foe_body.take_damage(amount, true, "storm", reach)
+			if zapped == true and is_instance_valid(foe_body) and foe_body.alive:
+				if foe_body.has_method("apply_numb"):
+					foe_body.apply_numb(1.0)
+				if foe_body.has_method("show_bones"):
+					foe_body.show_bones()
+		if is_instance_valid(foe_body):
+			bolt_marks.append(foe_body.global_position)
+	if bolt_marks.size() >= 2:
+		storm_from = bolt_marks[bolt_marks.size() - 2]
+		storm_to = bolt_marks[bolt_marks.size() - 1]
+	bolt_t = 1.2
+	Sfx.play("hit_magic", 0.86, -2.0)
+
+
+func _storm_keep(crowd: Array, seen: Dictionary, body) -> void:
+	if body == null or not is_instance_valid(body) or not body.alive:
+		return
+	var key := int(body.get_instance_id())
+	if seen.has(key):
+		return
+	seen[key] = true
+	crowd.append(body)
+
+
+func _storm_nearer(a: Variant, b: Variant) -> bool:
+	if not (a is Node2D) or not (b is Node2D):
+		return false
+	var left := a as Node2D
+	var right := b as Node2D
+	return global_position.distance_squared_to(left.global_position) < global_position.distance_squared_to(right.global_position)
 
 
 func _tick_storm(delta: float) -> void:
@@ -1900,6 +1971,14 @@ func _draw_bolt(ci: Node2D) -> void:
 	if bolt_t <= 0.0 and storm_pending == null:
 		return
 	var glow := clampf(bolt_t / 0.48, 0.2, 1.0)
+	if storm_web and storm_pending == null and bolt_marks.size() >= 2:
+		for mark_i in bolt_marks.size():
+			var web_at: Vector2 = ci.to_local(bolt_marks[mark_i])
+			ci.draw_circle(web_at, 4.4, Color(0.9, 0.97, 1.0, glow * 0.8))
+			if mark_i == 0:
+				continue
+			_bolt_span(ci, ci.to_local(bolt_marks[mark_i - 1]), web_at, glow)
+		return
 	var trail := Vector2.ZERO
 	var started := false
 	for mark in bolt_marks:
@@ -1914,12 +1993,16 @@ func _draw_bolt(ci: Node2D) -> void:
 	var tip_g := storm_from.lerp(storm_to, clampf(storm_hop, 0.0, 1.0))
 	var origin: Vector2 = ci.to_local(storm_from)
 	var tip: Vector2 = ci.to_local(tip_g)
+	_bolt_span(ci, origin, tip, glow)
+	ci.draw_circle(tip, 5.5, Color(1.0, 0.98, 0.86, glow))
+
+
+func _bolt_span(ci: Node2D, origin: Vector2, tip: Vector2, glow: float) -> void:
 	var mid1 := origin.lerp(tip, 0.34) + Vector2(sin(tip.y * 0.08 + bob_time * 18.0) * 14.0, -16.0)
 	var mid2 := origin.lerp(tip, 0.67) + Vector2(cos(tip.x * 0.05 + bob_time * 14.0) * 12.0, 10.0)
 	ci.draw_line(origin, mid1, Color(0.62, 0.86, 1.0, glow), 4.0)
 	ci.draw_line(mid1, mid2, Color(0.86, 0.95, 1.0, glow), 3.2)
 	ci.draw_line(mid2, tip, Color(1.0, 0.96, 0.72, glow), 2.4)
-	ci.draw_circle(tip, 5.5, Color(1.0, 0.98, 0.86, glow))
 
 
 func _draw_heal_glow(ci: Node2D) -> void:
