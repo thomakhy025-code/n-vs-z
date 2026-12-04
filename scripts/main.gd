@@ -1451,7 +1451,19 @@ func _show_character() -> void:
 	var choices: Array = _skin_choices(character_id)
 	character_skin = clampi(character_skin, 0, choices.size() - 1)
 	var choice: Dictionary = choices[character_skin]
-	var box := _open_page(_character_name(character_id), true)
+	var box := _open_page("", true, false)
+	var title_row := HBoxContainer.new()
+	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_row.add_theme_constant_override("separation", 12)
+	box.add_child(title_row)
+	title_row.add_child(_menu_button("<", Color("f3e6c8"), _step_character.bind(-1), 64, 26))
+	var name := UiSkin.label(_character_name(character_id), 32, Color("f2c14e"))
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name.add_theme_constant_override("outline_size", 8)
+	name.add_theme_color_override("font_outline_color", Color("7a4a16"))
+	title_row.add_child(name)
+	title_row.add_child(_menu_button(">", Color("f3e6c8"), _step_character.bind(1), 64, 26))
 	var skin_name := UiSkin.label(str(choice.get("label", "")), 16, Color("6b3a32"))
 	skin_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	skin_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1512,12 +1524,13 @@ func _show_character() -> void:
 			color = Color("a9b8c9")
 		elif wearing:
 			caption = "Wearing this"
+			color = Color("2e8b57")
 		var wear := _menu_button(caption, color, _wear_shown_skin, 420, 18)
 		wear.disabled = wearing or not owned
 		if not owned:
 			_solid_disabled(wear, Color("a9b8c9"), Color("3e4a57"))
 		elif wearing:
-			_solid_disabled(wear, Color("f6c445"), Color("5c3b12"))
+			_solid_disabled(wear, Color("2e8b57"), Color("e8f6ee"))
 		box.add_child(wear)
 	var back := _menu_button("Back", Color("e6c36a"), _show_characters)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -1530,6 +1543,30 @@ func _step_skin(step: int) -> void:
 		return
 	var count := choices.size()
 	character_skin = (character_skin + step + count) % count
+	character_cheer = false
+	_show_character()
+
+
+func _character_order() -> Array:
+	var order: Array = []
+	for group in _character_groups():
+		var ids: Array = group["ids"]
+		for raw in ids:
+			order.append(str(raw))
+	return order
+
+
+func _step_character(step: int) -> void:
+	var order: Array = _character_order()
+	var count := order.size()
+	if count == 0:
+		return
+	var at := order.find(character_id)
+	if at < 0:
+		at = 0
+	var next := str(order[(at + step + count) % count])
+	character_id = next
+	character_skin = _worn_skin_index(next)
 	character_cheer = false
 	_show_character()
 
@@ -1801,12 +1838,14 @@ func _wear_column(id: String, sheet: bool, navy: bool, dress: String = "") -> VB
 	elif not wearing:
 		caption = "Wear this"
 		color = Color("f6c445")
+	else:
+		color = Color("2e8b57")
 	var button := _menu_button(caption, color, _wear_choice.bind(id, sheet, navy, dress), 168, 15)
 	button.disabled = wearing or not owned
 	if not owned:
 		_solid_disabled(button, Color("a9b8c9"), Color("3e4a57"))
 	elif wearing:
-		_solid_disabled(button, Color("f6c445"), Color("5c3b12"))
+		_solid_disabled(button, Color("2e8b57"), Color("e8f6ee"))
 	column.add_child(button)
 	return column
 
@@ -2276,9 +2315,11 @@ func _mount_card(left: int, right: int, top: int, bottom: int) -> VBoxContainer:
 	return box
 
 
-func _open_page(heading: String, as_written: bool = false) -> VBoxContainer:
+func _open_page(heading: String, as_written: bool = false, with_title: bool = true) -> VBoxContainer:
 	_clear_screens()
 	var box := _mount_card(36, 36, 22, 14)
+	if not with_title:
+		return box
 	var shown := heading
 	if not as_written:
 		shown = Tr.t(heading)
@@ -5818,8 +5859,19 @@ func _layout_check() -> void:
 	for _i in 2:
 		await get_tree().process_frame
 	var shop_ok := _button_named(self, "In the shop") != null
-	var char_ok := stage_count == 41 and bool(saw_groups["Ninja"]) and bool(saw_groups["Human soldiers"]) and bool(saw_groups["Monsters"]) and bars == 3 and saw_blood and saw_value and saw_damage and left_ok and right_ok and wearing_ok and shop_ok
-	print("CHAR page=", stage_count, " bars=", bars, " blood=", saw_blood, " value=", saw_value, " damage=", saw_damage, " ninja=", saw_groups["Ninja"], " human=", saw_groups["Human soldiers"], " monsters=", saw_groups["Monsters"], " left=", left_ok, " right=", right_ok, " wearing=", wearing_ok, " shop=", shop_ok, " ok=", char_ok)
+	_step_character(1)
+	for _i in 2:
+		await get_tree().process_frame
+	var next_name := false
+	var name_walk: Array = [self]
+	while not name_walk.is_empty():
+		var name_here: Node = name_walk.pop_back()
+		if name_here is Label and (name_here as Label).text == "Horse Rider":
+			next_name = true
+		for name_child in name_here.get_children():
+			name_walk.append(name_child)
+	var char_ok := stage_count == 41 and bool(saw_groups["Ninja"]) and bool(saw_groups["Human soldiers"]) and bool(saw_groups["Monsters"]) and bars == 3 and saw_blood and saw_value and saw_damage and left_ok and right_ok and wearing_ok and shop_ok and next_name
+	print("CHAR page=", stage_count, " bars=", bars, " blood=", saw_blood, " value=", saw_value, " damage=", saw_damage, " ninja=", saw_groups["Ninja"], " human=", saw_groups["Human soldiers"], " monsters=", saw_groups["Monsters"], " left=", left_ok, " right=", right_ok, " wearing=", wearing_ok, " shop=", shop_ok, " next=", next_name, " ok=", char_ok)
 	_start_battle(["sword", "archer", "shield", "lancer", "berserker", "heal"], "layout", 1)
 	for _i in 6:
 		await get_tree().process_frame
