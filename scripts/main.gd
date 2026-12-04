@@ -38,9 +38,9 @@ Play lists seventy levels. The first is open. Winning a level opens the next. Le
 
 Each level you open pays 100 diamonds. Clearing a level also pays coins. The base is 200 coins times the level. Three minutes or less doubles that, five minutes or less adds half, six minutes or less pays the base, and a longer clear pays half. On a level you have not cleared, the fight also pays 0.25% of that base each second it is still going. Those coins stay if your gate falls. A level you have already cleared does not pay this. On a cleared level, Automatic finish skips the fight and pays the coins from your last clear. You can take that 50 times. While any are missing, 5 return every half hour. Until a clear is remembered, the stake is the base. Coins are not diamonds. Home has Upgrade. The hero and each soldier you have learned can be ranked 20 times. Each rank adds 5% of that character's blood and damage. Reach, cost, and speed stay the same. Upgrade can also raise your castle blood by 200 a time, and your value by 0.1 each second a time. Twenty is the last. Every 10 levels you choose a skill, skills rank up like fighters, and each use costs 45 value. A cast locks every skill for 10 seconds.
 
-Home is the night gate: Shop, Skin, Upgrade, the levels, and How to play are there, and the diamond count hangs by the lantern. During a fight, Home at the top returns you there.
+Home is the night gate: Shop, Characters, Upgrade, the levels, and How to play are there, and the diamond count hangs by the lantern. During a fight, Home at the top returns you there.
 
-The shop sells one new skin for the hero and one for each soldier. A skin costs 200 diamonds. Buying it does not put it on. Wear it from Skin, and Nothing puts the old clothes back.
+The shop sells one new skin for the hero and one for each soldier. A skin costs 200 diamonds. Buying it does not put it on. Wear it from Characters, and Nothing puts the old clothes back.
 
 On the website, progress follows your Google account. Sign in and the levels you have opened, your diamonds, your coins, your ranks, and your skins stay with that account, so a phone, a tablet, and a computer can share them. The first sign-in asks for a name. Ranking lists signed-in players: a higher level cleared ranks above a lower one, and the same level ranks the shorter clear time first. A profile shows that name, the best tag, the hero, and a favourite character.
 
@@ -314,6 +314,9 @@ var invasion_score: int = 1000
 var invasion_played: bool = false
 var invasion_wait: bool = false
 var invasion_left: float = 0.0
+var character_id: String = ""
+var character_skin: int = 0
+var character_cheer: bool = false
 
 
 func _ready() -> void:
@@ -340,6 +343,7 @@ func _ready() -> void:
 	elif _has_arg("--duel-smoke"):
 		_duel_probe()
 	elif _has_arg("--smoke"):
+		_prove_characters()
 		_start_battle(["sword", "archer", "shield", "lancer", "berserker", "heal"], "smoke")
 	else:
 		_show_start()
@@ -515,7 +519,7 @@ func _clear_screens() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("pause"):
 		return
-	if screen == "how" or screen == "levels" or screen == "shop" or screen == "skin" or screen == "code":
+	if screen == "how" or screen == "levels" or screen == "shop" or screen == "skin" or screen == "characters" or screen == "character" or screen == "code":
 		_show_menu()
 		get_viewport().set_input_as_handled()
 	elif screen == "duel":
@@ -722,7 +726,7 @@ func _show_menu() -> void:
 	box.add_child(_home_button("Shop", Color("7ec8b3"), _show_shop))
 	box.add_child(_grouped_pair(
 		"Upgrade", Color("e6c36a"), _show_upgrade,
-		"Skin", Color("1e3f8f"), _show_skin
+		"Characters", Color("1e3f8f"), _show_characters
 	))
 	if _wants_account_row():
 		box.add_child(_home_button("Ranking", Color("e7c07a"), _show_rank))
@@ -1335,27 +1339,405 @@ func _shop_night(id: String) -> HBoxContainer:
 
 
 func _show_skin() -> void:
-	screen = "skin"
-	var box := _open_page("Skin")
-	var purse := UiSkin.label("◆  %d diamonds" % diamonds, 22, Color("1c140e"))
-	purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(purse)
-	var pay := UiSkin.label("Wear a skin you own. Nothing puts the old clothes back.", 16, Color("6b3a32"))
-	pay.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pay.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	pay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(pay)
+	_show_characters()
+
+
+func _prove_characters() -> void:
+	var berserk_blood := 0.0
+	var berserk_value := 0.0
+	var berserk_damage := 0.0
+	for group in _character_groups():
+		var ids: Array = group["ids"]
+		var peaks: Dictionary = _group_peaks(ids)
+		for raw in ids:
+			var id := str(raw)
+			if _character_entry(id).is_empty():
+				push_error("CHAR missing " + id)
+				return
+			var pack: Dictionary = _stat_pack(id)
+			if int(pack["hp"]) <= 0:
+				push_error("CHAR hp " + id)
+				return
+			_talent_line(id)
+			_super_line(id)
+			if _skin_choices(id).is_empty():
+				push_error("CHAR skins " + id)
+				return
+			if id == "berserker":
+				berserk_blood = float(pack["hp"]) / float(peaks["hp"])
+				berserk_value = float(pack["cost"]) / float(peaks["cost"])
+				berserk_damage = float(pack["damage"]) / float(peaks["damage"])
+	print("CHAR_OK blood=%.2f value=%.2f damage=%.2f" % [berserk_blood, berserk_value, berserk_damage])
+
+
+func _character_groups() -> Array:
+	return [
+		{"name": "Ninja", "ids": ["hero", "sword", "archer", "shield", "saber", "lancer", "berserker", "horse", "suicide", "assassin", "heal", "level", "absorber"]},
+		{"name": "Human soldiers", "ids": ["knives", "firebow", "fan", "ward", "javelin", "drum", "crow", "cow", "smog", "buck", "scope", "aria", "bomber"]},
+		{"name": "Monsters", "ids": ["walker", "runner", "howler", "viper", "storm", "herald", "shell", "reaver", "oni", "moth", "elder", "glut", "brood", "ling", "boss"]},
+	]
+
+
+func _show_characters() -> void:
+	screen = "characters"
+	var box := _open_page("Characters")
+	var lead := UiSkin.label("Press a character to read them.", 16, Color("6b3a32"))
+	lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lead.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(lead)
 	var list := _page_list(box)
-	var lane: Node = list.get_parent()
-	if lane is ScrollContainer:
-		var scroller: ScrollContainer = lane as ScrollContainer
-		scroller.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	for id in _skin_ids():
-		list.add_child(_skin_block(str(id)))
+	for group in _character_groups():
+		var heading := UiSkin.label(str(group["name"]), 22, Color("1c140e"))
+		heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		list.add_child(heading)
+		var grid := GridContainer.new()
+		grid.columns = 4
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_theme_constant_override("h_separation", 10)
+		grid.add_theme_constant_override("v_separation", 10)
+		list.add_child(grid)
+		var ids: Array = group["ids"]
+		for raw in ids:
+			grid.add_child(_character_card(str(raw)))
 	var back := _menu_button("Back", Color("e6c36a"), _show_menu)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(back)
+
+
+func _character_card(id: String) -> Button:
+	var card := Button.new()
+	card.focus_mode = Control.FOCUS_NONE
+	card.custom_minimum_size = Vector2(180, 176)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.clip_text = true
+	UiSkin.apply(card, Color("fff6e4"), 15, Color("1c140e"))
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.set_anchors_preset(Control.PRESET_FULL_RECT)
+	column.offset_left = 6.0
+	column.offset_top = 4.0
+	column.offset_right = -6.0
+	column.offset_bottom = -4.0
+	card.add_child(column)
+	var worn: Dictionary = _skin_choices(id)[_worn_skin_index(id)]
+	var stage := CharacterStage.new()
+	stage.kind = id
+	stage.sheet = bool(worn.get("sheet", false))
+	stage.dress = str(worn.get("dress", ""))
+	stage.motion = false
+	column.add_child(_preview_well(stage, 156, 108))
+	var name := UiSkin.label(_character_name(id), 15, Color("1c140e"))
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(name)
+	card.pressed.connect(_open_character.bind(id))
+	return card
+
+
+func _open_character(id: String) -> void:
+	character_id = id
+	character_skin = _worn_skin_index(id)
+	character_cheer = false
+	_show_character()
+
+
+func _show_character() -> void:
+	if character_id == "":
+		_show_characters()
+		return
+	screen = "character"
+	var pack: Dictionary = _stat_pack(character_id)
+	var peaks: Dictionary = _group_peaks(_group_of(character_id))
+	var choices: Array = _skin_choices(character_id)
+	character_skin = clampi(character_skin, 0, choices.size() - 1)
+	var choice: Dictionary = choices[character_skin]
+	var box := _open_page(_character_name(character_id), true)
+	var skin_name := UiSkin.label(str(choice.get("label", "")), 16, Color("6b3a32"))
+	skin_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	skin_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(skin_name)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	box.add_child(row)
+	if choices.size() > 1:
+		row.add_child(_menu_button("<", Color("f3e6c8"), _step_skin.bind(-1), 72, 28))
+	var stage := CharacterStage.new()
+	stage.kind = character_id
+	stage.sheet = bool(choice.get("sheet", false))
+	stage.dress = str(choice.get("dress", ""))
+	stage.motion = true
+	if character_cheer:
+		stage.cheer = 2.6
+		character_cheer = false
+	row.add_child(_preview_well(stage, 280, 168))
+	if choices.size() > 1:
+		row.add_child(_menu_button(">", Color("f3e6c8"), _step_skin.bind(1), 72, 28))
+	var scroll := _vscroll()
+	box.add_child(scroll)
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 8)
+	scroll.add_child(column)
+	var level := UiSkin.label("Rank %d" % int(pack["rank"]), 18, Color("1c140e"))
+	level.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(level)
+	column.add_child(_stat_block("Blood  %d", int(pack["hp"]), float(pack["hp"]) / float(peaks["hp"]), Color("c44536")))
+	column.add_child(_stat_block("Value  %d", int(pack["cost"]), float(pack["cost"]) / float(peaks["cost"]), Color("e6b325")))
+	column.add_child(_stat_block("Damage  %d", int(pack["damage"]), float(pack["damage"]) / float(peaks["damage"]), Color("e07a3d")))
+	var cool := UiSkin.label(_cooldown_line(character_id, float(pack["cooldown"])), 16, Color("2c2118"))
+	cool.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(cool)
+	var talent_title := UiSkin.label("Special talent", 18, Color("1c140e"))
+	talent_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(talent_title)
+	var talent := UiSkin.label(_talent_line(character_id), 15, Color("2c2118"))
+	talent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	talent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(talent)
+	var super_title := UiSkin.label("Superpower", 18, Color("1c140e"))
+	super_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(super_title)
+	var super_body := UiSkin.label(_super_line(character_id), 15, Color("2c2118"))
+	super_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	super_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(super_body)
+	if choices.size() > 1:
+		var caption := "Wear this"
+		var color := Color("f6c445")
+		var owned := _skin_owned(character_id, choice)
+		var wearing := _is_wearing_choice(character_id, choice)
+		if not owned:
+			caption = "In the shop"
+			color = Color("a9b8c9")
+		elif wearing:
+			caption = "Wearing this"
+		var wear := _menu_button(caption, color, _wear_shown_skin, 420, 18)
+		wear.disabled = wearing or not owned
+		if not owned:
+			_solid_disabled(wear, Color("a9b8c9"), Color("3e4a57"))
+		elif wearing:
+			_solid_disabled(wear, Color("f6c445"), Color("5c3b12"))
+		box.add_child(wear)
+	var back := _menu_button("Back", Color("e6c36a"), _show_characters)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(back)
+
+
+func _step_skin(step: int) -> void:
+	var choices: Array = _skin_choices(character_id)
+	if choices.size() <= 1:
+		return
+	var count := choices.size()
+	character_skin = (character_skin + step + count) % count
+	character_cheer = false
+	_show_character()
+
+
+func _wear_shown_skin() -> void:
+	var choices: Array = _skin_choices(character_id)
+	if character_skin < 0 or character_skin >= choices.size():
+		return
+	var choice: Dictionary = choices[character_skin]
+	if not _skin_owned(character_id, choice) or _is_wearing_choice(character_id, choice):
+		return
+	if not _commit_wear(character_id, bool(choice.get("sheet", false)), str(choice.get("dress", ""))):
+		return
+	character_cheer = true
+	_show_character()
+
+
+func _stat_block(template: String, amount: int, ratio: float, ink: Color) -> VBoxContainer:
+	var block := VBoxContainer.new()
+	block.add_theme_constant_override("separation", 2)
+	var line := UiSkin.label(template % amount, 16, Color("1c140e"))
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	block.add_child(line)
+	var bar := StatBar.new()
+	bar.ratio = clampf(ratio, 0.0, 1.0)
+	bar.ink = ink
+	bar.custom_minimum_size = Vector2(0, 14)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	block.add_child(bar)
+	return block
+
+
+func _character_entry(id: String) -> Dictionary:
+	if id == "hero":
+		return {"id": "hero", "name": "Hero", "hp": 360, "damage": 44, "cost": 0, "cooldown": 0.0}
+	var row: Dictionary = Catalog.find_in(roster, id)
+	if row.is_empty():
+		row = Catalog.find_in(Catalog.enemy_roster(), id)
+	return row
+
+
+func _character_name(id: String) -> String:
+	var entry: Dictionary = _character_entry(id)
+	return Tr.t(str(entry.get("name", id)))
+
+
+func _ranked_character(id: String) -> bool:
+	return id == "hero" or id in _skin_ids()
+
+
+func _stat_pack(id: String) -> Dictionary:
+	var entry: Dictionary = _character_entry(id)
+	var rank := 1
+	var factor := 1.0
+	if _ranked_character(id):
+		rank = _rank_of(id)
+		factor = 1.0 + 0.05 * float(rank - 1)
+	return {
+		"rank": rank,
+		"hp": maxi(0, int(round(float(entry.get("hp", 0)) * factor))),
+		"damage": maxi(0, int(round(float(entry.get("damage", 0)) * factor))),
+		"cost": int(entry.get("cost", 0)),
+		"cooldown": float(entry.get("cooldown", 0.0)),
+	}
+
+
+func _group_of(id: String) -> Array:
+	for group in _character_groups():
+		var ids: Array = group["ids"]
+		if ids.has(id):
+			return ids
+	return [id]
+
+
+func _group_peaks(ids: Array) -> Dictionary:
+	var hp := 1
+	var damage := 1
+	var cost := 1
+	for raw in ids:
+		var pack: Dictionary = _stat_pack(str(raw))
+		hp = maxi(hp, int(pack["hp"]))
+		damage = maxi(damage, int(pack["damage"]))
+		cost = maxi(cost, int(pack["cost"]))
+	return {"hp": hp, "damage": damage, "cost": cost}
+
+
+func _cooldown_line(id: String, cool: float) -> String:
+	if id == "hero":
+		return "The hero stays on the field."
+	return "Cooldown  %ss" % _num(cool)
+
+
+func _talent_line(id: String) -> String:
+	if id == "hero":
+		return "The hero walks every road, cuts with the sword, and shoots."
+	var entry: Dictionary = _character_entry(id)
+	var detail := str(entry.get("detail", ""))
+	if detail != "":
+		return detail
+	if id == "boss":
+		return _foe_skill(entry, "boss")
+	return _foe_skill(entry, "road")
+
+
+func _super_line(id: String) -> String:
+	match id:
+		"hero":
+			return "Explosion, Light smashing, Freeze, and Enhance."
+		"sword":
+			return "Nine swords come out. Blood, damage, and speed all rise."
+		"archer":
+			return "Blood doubles."
+		"shield":
+			return "Blood triples, the hit doubles, and they move faster."
+		"saber":
+			return "Blood triples."
+		"lancer":
+			return "Blood triples, and the spear reaches twice as far."
+		"berserker":
+			return "The diamond calls them. Their size stays the same."
+		"horse":
+			return "Blood and damage double."
+		"suicide":
+			return "Six of them come out. The blast triples, and they run faster."
+		"assassin":
+			return "Blood, damage, and speed double."
+		"heal":
+			return "Blood doubles, and the heal stays with them."
+		"level":
+			return "Blood doubles, and the lift is three times as strong."
+		_:
+			return "No superpower."
+
+
+func _skin_choices(id: String) -> Array:
+	if not (id in _skin_ids()):
+		return [{"sheet": false, "dress": "", "label": "Nothing"}]
+	return [
+		{"sheet": false, "dress": "", "label": "Nothing"},
+		{"sheet": true, "dress": "", "label": "New skin"},
+		{"sheet": false, "dress": "school", "label": "School uniform"},
+		{"sheet": false, "dress": "night", "label": "Night coat"},
+	]
+
+
+func _worn_skin_index(id: String) -> int:
+	var choices: Array = _skin_choices(id)
+	var index := 0
+	while index < choices.size():
+		if _is_wearing_choice(id, choices[index]):
+			return index
+		index += 1
+	return 0
+
+
+func _skin_owned(id: String, choice: Dictionary) -> bool:
+	var dress := str(choice.get("dress", ""))
+	if dress == "night":
+		var night_key := _night_key(id)
+		return night_key != "" and bool(sheet_owned.get(night_key, false))
+	if dress == "school":
+		return bool(sheet_owned.get(_school_key(id), false))
+	if bool(choice.get("sheet", false)):
+		return bool(sheet_owned.get(id, false))
+	return true
+
+
+func _is_wearing_choice(id: String, choice: Dictionary) -> bool:
+	var dress := str(choice.get("dress", ""))
+	var night_key := _night_key(id)
+	if dress == "night":
+		return night_key != "" and bool(sheet_worn.get(night_key, false))
+	if dress == "school":
+		return bool(sheet_worn.get(_school_key(id), false))
+	if bool(choice.get("sheet", false)):
+		return bool(sheet_worn.get(id, false))
+	var school_on := bool(sheet_worn.get(_school_key(id), false))
+	var night_on := night_key != "" and bool(sheet_worn.get(night_key, false))
+	return not bool(sheet_worn.get(id, false)) and not school_on and not night_on
+
+
+func _commit_wear(id: String, sheet: bool, dress: String) -> bool:
+	if dress == "night":
+		var night_key := _night_key(id)
+		if night_key == "" or not bool(sheet_owned.get(night_key, false)):
+			return false
+		_clear_worn_for(id)
+		sheet_worn[night_key] = true
+	elif dress == "school":
+		var school_key := _school_key(id)
+		if not bool(sheet_owned.get(school_key, false)):
+			return false
+		_clear_worn_for(id)
+		sheet_worn[school_key] = true
+	elif sheet:
+		if not bool(sheet_owned.get(id, false)):
+			return false
+		_clear_worn_for(id)
+		sheet_worn[id] = true
+		if id == "saber":
+			saber_worn = "none"
+	else:
+		_clear_worn_for(id)
+		if id == "saber":
+			saber_worn = "none"
+	_apply_skins()
+	_save_progress()
+	return true
 
 
 func _skin_block(id: String) -> VBoxContainer:
@@ -1432,31 +1814,8 @@ func _wear_column(id: String, sheet: bool, navy: bool, dress: String = "") -> VB
 func _wear_choice(id: String, sheet: bool, navy: bool, dress: String = "") -> void:
 	if navy:
 		return
-	if dress == "night":
-		var night_key := _night_key(id)
-		if night_key == "" or not bool(sheet_owned.get(night_key, false)):
-			return
-		_clear_worn_for(id)
-		sheet_worn[night_key] = true
-	elif dress == "school":
-		var school_key := _school_key(id)
-		if not bool(sheet_owned.get(school_key, false)):
-			return
-		_clear_worn_for(id)
-		sheet_worn[school_key] = true
-	elif sheet:
-		if not bool(sheet_owned.get(id, false)):
-			return
-		_clear_worn_for(id)
-		sheet_worn[id] = true
-		if id == "saber":
-			saber_worn = "none"
-	else:
-		_clear_worn_for(id)
-		if id == "saber":
-			saber_worn = "none"
-	_apply_skins()
-	_save_progress()
+	if not _commit_wear(id, sheet, dress):
+		return
 	_keep_skin_place()
 
 
@@ -1876,7 +2235,7 @@ func _foe_skill(entry: Dictionary, kind: String) -> String:
 		"cow":
 			return "Waits %s seconds, then the first charge deals %d. After that it fights up close, slower and softer than the crow." % [_num(float(entry.get("roost_time", 4))), int(entry.get("opening", 0))]
 		"smog":
-			return "Deals no damage. Smoke follows where it walks and hides that stretch for 10 seconds."
+			return "Deals no damage. Smoke follows where it walks and hides that stretch for 15 seconds."
 		"buck":
 			return "Fires a shotgun once a second, four times, then reloads for 2 seconds. The shot reaches 100."
 		"scope":
@@ -3973,8 +4332,10 @@ func _merge_from_cloud(data: Dictionary) -> void:
 		_show_start()
 	elif screen == "shop":
 		_show_shop()
-	elif screen == "skin":
-		_show_skin()
+	elif screen == "skin" or screen == "characters":
+		_show_characters()
+	elif screen == "character":
+		_show_character()
 	elif screen == "upgrade":
 		_keep_upgrade_place()
 
@@ -5412,6 +5773,53 @@ func _layout_check() -> void:
 		if roads <= Levels.count():
 			var road_rules: Dictionary = Levels.level(roads)
 			print("LEVEL ", b.disabled, " ", b.text.replace("\n", " / "), " +", float(road_rules["income"]))
+	_show_characters()
+	for _i in 4:
+		await get_tree().process_frame
+	var stage_count := 0
+	var saw_groups := {"Ninja": false, "Human soldiers": false, "Monsters": false}
+	var walk: Array = [self]
+	while not walk.is_empty():
+		var here: Node = walk.pop_back()
+		if here is CharacterStage:
+			stage_count += 1
+		if here is Label:
+			var heading := (here as Label).text
+			if saw_groups.has(heading):
+				saw_groups[heading] = true
+		for child in here.get_children():
+			walk.append(child)
+	_open_character("berserker")
+	for _i in 4:
+		await get_tree().process_frame
+	var bars := 0
+	var saw_blood := false
+	var saw_value := false
+	var saw_damage := false
+	var detail_walk: Array = [self]
+	while not detail_walk.is_empty():
+		var detail_here: Node = detail_walk.pop_back()
+		if detail_here is StatBar:
+			bars += 1
+		if detail_here is Label:
+			var line := (detail_here as Label).text
+			if line == "Blood  600":
+				saw_blood = true
+			elif line == "Value  50":
+				saw_value = true
+			elif line == "Damage  80":
+				saw_damage = true
+		for detail_child in detail_here.get_children():
+			detail_walk.append(detail_child)
+	var left_ok := _button_named(self, "<") != null
+	var right_ok := _button_named(self, ">") != null
+	var wearing_ok := _button_named(self, "Wearing this") != null
+	_step_skin(1)
+	for _i in 2:
+		await get_tree().process_frame
+	var shop_ok := _button_named(self, "In the shop") != null
+	var char_ok := stage_count == 41 and bool(saw_groups["Ninja"]) and bool(saw_groups["Human soldiers"]) and bool(saw_groups["Monsters"]) and bars == 3 and saw_blood and saw_value and saw_damage and left_ok and right_ok and wearing_ok and shop_ok
+	print("CHAR page=", stage_count, " bars=", bars, " blood=", saw_blood, " value=", saw_value, " damage=", saw_damage, " ninja=", saw_groups["Ninja"], " human=", saw_groups["Human soldiers"], " monsters=", saw_groups["Monsters"], " left=", left_ok, " right=", right_ok, " wearing=", wearing_ok, " shop=", shop_ok, " ok=", char_ok)
 	_start_battle(["sword", "archer", "shield", "lancer", "berserker", "heal"], "layout", 1)
 	for _i in 6:
 		await get_tree().process_frame
@@ -5450,7 +5858,7 @@ func _layout_check() -> void:
 		var hud_path := ProjectSettings.globalize_path("res://shots/battle_hud.png")
 		DirAccess.make_dir_recursive_absolute(hud_path.get_base_dir())
 		print("HUD SHOT ", hud_path, " err=", hud_image.save_png(hud_path))
-	var win := play_ok and quit_ok and duel_ok and invade_ok and invade_name == "Invasion" and how_ok and back_ok and roads == Levels.count() and first_open and saw_end and body_h > scroll_h and scroll_h > 40.0 and board_ok and slots_ok and names_ok
+	var win := play_ok and quit_ok and duel_ok and invade_ok and invade_name == "Invasion" and how_ok and back_ok and roads == Levels.count() and first_open and saw_end and body_h > scroll_h and scroll_h > 40.0 and board_ok and slots_ok and names_ok and char_ok
 	print("LAYOUT ", "OK" if win else "FAIL")
 	get_tree().quit(0 if win else 1)
 
@@ -5709,6 +6117,105 @@ class LockButton:
 		draw_arc(Vector2(cx, cy - 6.0), 7.0, PI, TAU, 14, ink, 3.0, true)
 		draw_rect(Rect2(cx - 9.0, cy - 2.0, 18.0, 14.0), ink, true)
 		draw_circle(Vector2(cx, cy + 4.0), 2.0, Color("d9d0c3"))
+
+
+class StatBar:
+	extends Control
+
+	var ratio: float = 0.0
+	var ink: Color = Color("c44536")
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		resized.connect(queue_redraw)
+
+	func _draw() -> void:
+		draw_rect(Rect2(0, 2, size.x, 10), Color(0.12, 0.08, 0.06, 0.35))
+		var wide: float = size.x * clampf(ratio, 0.0, 1.0)
+		if wide > 0.5:
+			draw_rect(Rect2(0, 2, wide, 10), ink)
+
+
+class CharacterStage:
+	extends Control
+
+	const Painter = preload("res://scripts/painter.gd")
+
+	var kind: String = "sword"
+	var sheet: bool = false
+	var dress: String = ""
+	var motion: bool = false
+	var cheer: float = 0.0
+	var clock: float = 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		resized.connect(queue_redraw)
+
+	func _process(delta: float) -> void:
+		if not motion or not is_visible_in_tree():
+			return
+		clock += delta
+		cheer = maxf(0.0, cheer - delta)
+		queue_redraw()
+
+	func _draw() -> void:
+		var head_y := -34.0
+		var foot_y := 24.0
+		var span_x := 78.0
+		if kind == "horse":
+			head_y = -42.0
+			foot_y = 26.0
+			span_x = 104.0
+		elif kind == "moth" or kind == "glut" or kind == "brood" or kind == "oni" or kind == "crow" or kind == "cow" or kind == "elder" or kind == "shell" or kind == "berserker" or kind == "boss":
+			head_y = -56.0
+			foot_y = 32.0
+			span_x = 120.0
+		var span_y := foot_y - head_y
+		var zoom := minf((size.x - 12.0) / span_x, (size.y - 16.0) / span_y)
+		zoom = clampf(zoom, 0.35, 4.2)
+		var hop := 0.0
+		if cheer > 0.0:
+			hop = absf(sin(clock * 9.0)) * 16.0
+			zoom *= 0.9 + sin(clock * 7.0) * 0.04
+		var origin_y := 6.0 - head_y * zoom - hop
+		if origin_y + foot_y * zoom > size.y - 4.0:
+			origin_y = size.y - 4.0 - foot_y * zoom
+		var origin := Vector2(size.x * 0.5, origin_y)
+		draw_set_transform(origin, 0.0, Vector2(zoom, zoom))
+		var look: Dictionary = Painter.look_as(kind, sheet, false, dress)
+		if not Painter.wears_own(kind) and str(look.get("faction", "")) != "ninja":
+			look = Painter.dress_foe(look)
+		var phase := "model"
+		var along := 0.0
+		var beat := 0
+		if motion:
+			var pace := 2.4 if cheer > 0.0 else 1.0
+			var span := fmod(clock * pace, 2.2)
+			if span < 0.55:
+				phase = "march"
+				along = span / 0.55
+			else:
+				phase = "act"
+				var act := (span - 0.55) / 1.65
+				beat = mini(3, int(act * 4.0))
+				along = clampf(act * 4.0 - float(beat), 0.0, 1.0)
+		Painter.paint_local(self, look, {"phase": phase, "t": along, "clock": clock, "beat": beat, "flash": 0.0})
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if cheer <= 0.0:
+			return
+		var glow: float = clampf(cheer / 2.6, 0.25, 1.0)
+		var spark := 0
+		while spark < 8:
+			var ang: float = clock * 3.4 + float(spark) * TAU / 8.0
+			var rad: float = 28.0 + float(spark % 3) * 10.0
+			var at := Vector2(size.x * 0.5, origin_y - 36.0) + Vector2(cos(ang) * rad, sin(ang) * 14.0)
+			draw_circle(at, 3.2, Color(1.0, 0.86, 0.4, glow))
+			spark += 1
+		var heart := Vector2(size.x * 0.5 + 22.0, origin_y - 62.0)
+		draw_circle(heart + Vector2(-4, 0), 4.0, Color(0.95, 0.35, 0.42, glow))
+		draw_circle(heart + Vector2(4, 0), 4.0, Color(0.95, 0.35, 0.42, glow))
+		draw_circle(heart + Vector2(0, 4), 3.2, Color(0.95, 0.35, 0.42, glow))
 
 
 class Portrait:
