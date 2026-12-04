@@ -12,6 +12,12 @@ static func bodies(id: String) -> int:
 		return 9
 	if id == "suicide":
 		return 6
+	if id == "walker":
+		return 10
+	if id == "runner":
+		return 9
+	if id == "viper":
+		return 3
 	return 1
 
 
@@ -56,6 +62,22 @@ static func empower(entry: Dictionary) -> Dictionary:
 		"level":
 			hp_m = 2.0
 			copy["buff_power_mult"] = 3.0
+		"walker", "runner":
+			hp_m = 3.0
+			dmg_m = 3.0
+			spd_m = 2.0
+		"viper":
+			hp_m = 2.0
+			dmg_m = 2.0
+			spd_m = 2.0
+		"herald":
+			hp_m = 2.0
+		"shell":
+			hp_m = 3.0
+			dmg_m = 2.0
+			spd_m = 2.0
+		"howler":
+			scale_m = 1.0
 	copy["hp"] = maxi(1, int(round(float(copy["hp"]) * hp_m)))
 	var dmg := int(copy.get("damage", 0))
 	if dmg > 0 and dmg_m != 1.0:

@@ -80,7 +80,9 @@ var storm_reach: float = 330.0
 var storm_casts: int = 0
 var storm_web: bool = false
 var cast_t: float = 0.0
-var call_left: float = 3.0
+var call_left: float = 0.0
+var herald_calls: int = 0
+var hunt_locked: bool = false
 var call_flash: float = 0.0
 var bolt_t: float = 0.0
 var bolt_marks: Array[Vector2] = []
@@ -178,7 +180,7 @@ func setup(field, entry: Dictionary, which_side: int) -> void:
 	if role == "storm" or role == "fan":
 		attack_timer = float(entry["interval"])
 	if role == "herald":
-		call_left = 3.0
+		call_left = 0.0
 	if role == "crow" or role == "cow":
 		roost = 3.0
 		if entry.has("roost_time"):
@@ -278,7 +280,7 @@ func take_damage(amount: float, quiet: bool = false, from_id: String = "", from_
 	if str(data.get("id", "")) == "elder" and randf() < 0.4:
 		battle.float_text(position + Vector2(0, -48), "miss", Color("c9d6c4"))
 		return false
-	if str(data.get("id", "")) == "viper" and randf() < 0.4:
+	if str(data.get("id", "")) == "viper" and randf() < (0.55 if bool(data.get("super", false)) else 0.4):
 		battle.float_text(position + Vector2(0, -48), "miss", Color("c9d6c4"))
 		return false
 	var dealer := dealer_side
@@ -550,6 +552,11 @@ func _fight(delta: float) -> void:
 	if role == "howler" and perched:
 		_howler(delta)
 		return
+	if role == "herald":
+		moving = true
+		_walk(delta)
+		_clamp_x()
+		return
 	if _halted_by_air(delta):
 		return
 	if role == "assassin":
@@ -724,15 +731,33 @@ func _try_blink() -> void:
 
 
 func _herald(delta: float) -> void:
+	if not _foe_in_reach():
+		return
 	call_left -= delta
 	if call_left > 0.0:
 		return
-	call_left = 3.0
+	call_left = 2.0
 	call_flash = 0.85
 	if not winding:
 		act = 1.0
-	if battle != null and battle.has_method("summon_for_herald"):
-		battle.summon_for_herald()
+	if battle == null or not battle.has_method("summon_beside"):
+		return
+	if _is_super():
+		herald_calls += 1
+		battle.summon_beside(self, "walker", 4)
+		if herald_calls % 3 == 0:
+			battle.summon_beside(self, "oni", 2)
+		return
+	battle.summon_beside(self, "walker", 2)
+
+
+func _foe_in_reach() -> bool:
+	var reach := float(data.get("reach", 70.0))
+	for foe in battle.hostile_targets(side):
+		var along := _along(foe)
+		if along >= -8.0 and along <= reach + 8.0:
+			return true
+	return false
 
 
 func _howler(delta: float) -> void:
@@ -812,6 +837,10 @@ func _swing_step(delta: float) -> void:
 		var swing := float(data.get("swing", data["damage"])) * damage_multiplier
 		if horse_on:
 			swing *= 1.3
+		if _is_long_arm(landed):
+			swing *= 2.0
+			if _is_super():
+				swing *= 2.0
 		if battle != null:
 			battle.arm_strike(self, side)
 		landed.take_damage(swing, true, "howler", 70.0)
@@ -1315,14 +1344,26 @@ func _nearest_foe():
 	return _berserker_in_reach()
 
 
+func _is_long_arm(foe) -> bool:
+	if battle != null and battle.has_method("_body_long"):
+		return bool(battle._body_long(foe))
+	return false
+
+
+func mark_hunt(prey) -> void:
+	hunt_locked = true
+	dive_prey = prey
+
+
 func _is_prey(foe) -> bool:
-	if foe == null or not is_instance_valid(foe) or not ("data" in foe):
-		return false
-	var id := str(foe.data.get("id", ""))
-	return id == "archer" or id == "heal" or id == "level"
+	if hunt_locked and foe == dive_prey:
+		return foe != null and is_instance_valid(foe) and foe.alive
+	return _is_long_arm(foe)
 
 
 func _closest_prey():
+	if hunt_locked and dive_prey != null and is_instance_valid(dive_prey) and dive_prey.alive:
+		return dive_prey
 	var best = null
 	var best_along := 100000.0
 	for foe in battle.hostile_targets(side):
@@ -1463,7 +1504,7 @@ func _strike_viper(amount: float, reach: float, gate) -> void:
 	if victim != null:
 		var bit = victim.take_damage(amount, true, "viper", reach)
 		if hold and bit == true and is_instance_valid(victim) and victim.alive and victim.has_method("apply_numb"):
-			victim.apply_numb(2.0)
+			victim.apply_numb(4.0 if _is_super() else 2.0)
 		return
 	if gate != null and abs(position.x - gate.front_x) <= minf(reach, 150.0) + 6.0:
 		gate.take_damage(amount)
@@ -2168,7 +2209,7 @@ func _after_hit(foe) -> void:
 	if not _is_super():
 		return
 	var id := str(data.get("id", ""))
-	if id == "shield" and foe != null and is_instance_valid(foe) and foe.alive:
+	if (id == "shield" or id == "shell") and foe != null and is_instance_valid(foe) and foe.alive:
 		if foe.has_method("apply_numb"):
 			foe.apply_numb(1.0)
 		_shove(foe)

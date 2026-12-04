@@ -144,13 +144,13 @@ static func line(id: String) -> String:
 		"runner":
 			return "Runner. It is faster than a walker, and it strikes sooner."
 		"herald":
-			return "Herald. It calls two other monsters every few seconds."
+			return "Herald. It deals no damage. When an enemy enters its long reach, it calls two walkers where it stands, every 2 seconds."
 		"viper":
 			return "Viper. Its bite holds a fighter. For a short time they cannot move or attack, and they hold the hurt pose until it ends."
 		"shell":
 			return "Shell. It is slow, hits softly, and carries a great deal of blood."
 		"howler":
-			return "Howler. A short blade cannot reach it. It swings onto an archer or a caster, and an archer can shoot it."
+			return "Howler. A short blade cannot reach it. It swings onto a fighter with a long reach, that hit deals double, and an archer can shoot it."
 		"reaver":
 			return "Reaver. It hits harder, and it strikes one fighter."
 		"storm":

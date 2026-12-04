@@ -32,7 +32,7 @@ If a runner slips past the line, you are the one who runs back. If your gate bre
 
 When their gate is down to a quarter of its blood, they immediately gain their starting gold again. At half blood, on every level, they gain 100 value at once. From level 20 on they also gain 100 value when the gate is still at 70% blood.
 
-The other gate calls its own fighters. On levels 1 to 19 the fight starts with walkers, and each other monster of that band joins on a later level, one at a time. From level 20 they are walkers, runners, a howler, a viper, a storm, a herald, a shell, a reaver, and an oni. From level 41 those monsters are faster and harder, and Moth, Elder, Glut, and Brood join them. The howler hangs behind its castle. Only an archer can hit it there. It swings from behind the castle onto the road, and onto an archer, a leveling caster, or a healing caster when one is alive, then stays on the road. The viper's bite holds one fighter still for 2 seconds. For a short time they cannot move or attack, and they hold the hurt pose until it ends. A healing caster can clear it. If two fighters are in front, it bites the one who hits harder and does not hold them. Most blows miss the viper. The storm waits 4 seconds, then lightning hits the fighter in front and jumps to four others, one by one, and holds each for 1 second. After five of those strikes, the next one hits every enemy on every road and the lightning links them all. The herald calls two other monsters every 3 seconds. The shell is slow, hits softly, and carries a great deal of blood. The reaver is a harder hitter for a moderate call. Moth flies on one road. A short weapon cannot hit it, and those fighters stop beneath it, though they still fight a closer fighter on the ground. Elder appears somewhere on the road, strikes whoever is nearest, friend or foe, and fades after 15 seconds. Many blows miss Elder. Glut is very slow. It eats the fighter in front, except a berserker or a flyer, then sits for 5 seconds and heals. Brood bites, and when it dies three quick Lings crawl out. On soldier levels they wear modern kit, and they hit harder than before. Knives match the sword soldier. The firebow is thin-blooded and hits hard, then leaves fire on that spot for 3 seconds. The fan is thin-blooded, barely hurts, and once every 10 seconds it blows its road. The gust hits only the other side, pushing those fighters in front of it back by a quarter of the road. A berserker ignores that gust and covers the fighters behind him. That gust also stretches any fire or ice and keeps it burning 2 seconds longer. Each road holds at most two. The ward carries a great shield, a great deal of blood, and hits for 5. The javelin throws five long heavy shots, then fights up close with a short sword. The drum lifts three allies at once, the way a leveling caster lifts one. On levels 21 to 40 a cow waits 4 seconds, then the first charge hits harder than the blows after it, and it fights up close, slower and softer than a rider. From level 41 a crow does the same and hits harder: it waits 3 seconds, strikes the first enemy hard, then fights like the horse rider. From level 61, Smog, Buck, Scope, and Aria join them. Smog deals no damage and lays smoke where it walks. The smoke hides that stretch for 10 seconds. Buck fires a shotgun once a second, four times, then reloads for 2 seconds. Scope fires a long heavy shot every 3 seconds and has little blood. Aria sings, and the lift is half of a leveling caster, on every ally on every road at once. The bomber is fragile, its hit is heavy, and it strikes the berserker when one is alive. Level 40's general is an officer.
+The other gate calls its own fighters. On levels 1 to 19 the fight starts with walkers, and each other monster of that band joins on a later level, one at a time. From level 20 they are walkers, runners, a howler, a viper, a storm, a herald, a shell, a reaver, and an oni. From level 41 those monsters are faster and harder, and Moth, Elder, Glut, and Brood join them. The howler hangs behind its castle. Only an archer can hit it there. It swings from behind the castle onto a fighter with a long reach, including an archer, a leveling caster, or a healing caster, then stays on the road. That swing deals double against a long reach. The viper's bite holds one fighter still for 2 seconds. For a short time they cannot move or attack, and they hold the hurt pose until it ends. A healing caster can clear it. If two fighters are in front, it bites the one who hits harder and does not hold them. Most blows miss the viper. The storm waits 4 seconds, then lightning hits the fighter in front and jumps to four others, one by one, and holds each for 1 second. After five of those strikes, the next one hits every enemy on every road and the lightning links them all. The herald deals no damage. When an enemy enters its long reach, it calls two walkers where it stands, every 2 seconds. The shell is slow, hits softly, and carries a great deal of blood. The reaver is a harder hitter for a moderate call. Moth flies on one road. A short weapon cannot hit it, and those fighters stop beneath it, though they still fight a closer fighter on the ground. Elder appears somewhere on the road, strikes whoever is nearest, friend or foe, and fades after 15 seconds. Many blows miss Elder. Glut is very slow. It eats the fighter in front, except a berserker or a flyer, then sits for 5 seconds and heals. Brood bites, and when it dies three quick Lings crawl out. On soldier levels they wear modern kit, and they hit harder than before. Knives match the sword soldier. The firebow is thin-blooded and hits hard, then leaves fire on that spot for 3 seconds. The fan is thin-blooded, barely hurts, and once every 10 seconds it blows its road. The gust hits only the other side, pushing those fighters in front of it back by a quarter of the road. A berserker ignores that gust and covers the fighters behind him. That gust also stretches any fire or ice and keeps it burning 2 seconds longer. Each road holds at most two. The ward carries a great shield, a great deal of blood, and hits for 5. The javelin throws five long heavy shots, then fights up close with a short sword. The drum lifts three allies at once, the way a leveling caster lifts one. On levels 21 to 40 a cow waits 4 seconds, then the first charge hits harder than the blows after it, and it fights up close, slower and softer than a rider. From level 41 a crow does the same and hits harder: it waits 3 seconds, strikes the first enemy hard, then fights like the horse rider. From level 61, Smog, Buck, Scope, and Aria join them. Smog deals no damage and lays smoke where it walks. The smoke hides that stretch for 10 seconds. Buck fires a shotgun once a second, four times, then reloads for 2 seconds. Scope fires a long heavy shot every 3 seconds and has little blood. Aria sings, and the lift is half of a leveling caster, on every ally on every road at once. The bomber is fragile, its hit is heavy, and it strikes the berserker when one is alive. Level 40's general is an officer.
 
 Play lists seventy levels. The first is open. Winning a level opens the next. Levels 1 to 20 are monsters, and that is where each soldier is learned. Levels 21 to 40 are human soldiers. Levels 41 to 60 are monsters again, and the new monsters begin. Levels 61 to 70 alternate, monster then soldier, starting with monsters. The new soldiers begin on the soldier turns. Your purse stays the same. Theirs gets heavier as the levels climb, and it eases a little when the soldiers first arrive. Before you choose who to bring, the level shows the other side, each fighter with a skin and a name. Press a name to read blood, damage, attacking distance, attacking range, speed, and the special skill.
 
@@ -1494,9 +1494,10 @@ func _show_character() -> void:
 	var level := UiSkin.label("Rank %d" % int(pack["rank"]), 18, Color("1c140e"))
 	level.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(level)
-	column.add_child(_stat_block("Blood  %d", int(pack["hp"]), float(pack["hp"]) / float(peaks["hp"]), Color("c44536")))
-	column.add_child(_stat_block("Value  %d", int(pack["cost"]), float(pack["cost"]) / float(peaks["cost"]), Color("e6b325")))
-	column.add_child(_stat_block("Damage  %d", int(pack["damage"]), float(pack["damage"]) / float(peaks["damage"]), Color("e07a3d")))
+	column.add_child(_stat_block("Blood  %d" % int(pack["hp"]), float(pack["hp"]) / float(peaks["hp"]), Color("c44536")))
+	column.add_child(_stat_block("Value  %d" % int(pack["cost"]), float(pack["cost"]) / float(peaks["cost"]), Color("e6b325")))
+	column.add_child(_stat_block("Damage  %d" % int(pack["damage"]), float(pack["damage"]) / float(peaks["damage"]), Color("e07a3d")))
+	column.add_child(_stat_block("Speed  %s" % _num(float(pack["speed"])), float(pack["speed"]) / float(peaks["speed"]), Color("2f6f9f")))
 	var cool := UiSkin.label(_cooldown_line(character_id, float(pack["cooldown"])), 16, Color("2c2118"))
 	cool.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(cool)
@@ -1584,10 +1585,10 @@ func _wear_shown_skin() -> void:
 	_show_character()
 
 
-func _stat_block(template: String, amount: int, ratio: float, ink: Color) -> VBoxContainer:
+func _stat_block(shown: String, ratio: float, ink: Color) -> VBoxContainer:
 	var block := VBoxContainer.new()
 	block.add_theme_constant_override("separation", 2)
-	var line := UiSkin.label(template % amount, 16, Color("1c140e"))
+	var line := UiSkin.label(shown, 16, Color("1c140e"))
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	block.add_child(line)
 	var bar := StatBar.new()
@@ -1601,7 +1602,7 @@ func _stat_block(template: String, amount: int, ratio: float, ink: Color) -> VBo
 
 func _character_entry(id: String) -> Dictionary:
 	if id == "hero":
-		return {"id": "hero", "name": "Hero", "hp": 360, "damage": 44, "cost": 0, "cooldown": 0.0}
+		return {"id": "hero", "name": "Hero", "hp": 360, "damage": 44, "cost": 0, "cooldown": 0.0, "speed": 250.0}
 	var row: Dictionary = Catalog.find_in(roster, id)
 	if row.is_empty():
 		row = Catalog.find_in(Catalog.enemy_roster(), id)
@@ -1630,6 +1631,7 @@ func _stat_pack(id: String) -> Dictionary:
 		"damage": maxi(0, int(round(float(entry.get("damage", 0)) * factor))),
 		"cost": int(entry.get("cost", 0)),
 		"cooldown": float(entry.get("cooldown", 0.0)),
+		"speed": float(entry.get("speed", 0.0)),
 	}
 
 
@@ -1645,12 +1647,14 @@ func _group_peaks(ids: Array) -> Dictionary:
 	var hp := 1
 	var damage := 1
 	var cost := 1
+	var speed := 1.0
 	for raw in ids:
 		var pack: Dictionary = _stat_pack(str(raw))
 		hp = maxi(hp, int(pack["hp"]))
 		damage = maxi(damage, int(pack["damage"]))
 		cost = maxi(cost, int(pack["cost"]))
-	return {"hp": hp, "damage": damage, "cost": cost}
+		speed = maxf(speed, float(pack["speed"]))
+	return {"hp": hp, "damage": damage, "cost": cost, "speed": speed}
 
 
 func _cooldown_line(id: String, cool: float) -> String:
@@ -1674,29 +1678,41 @@ func _talent_line(id: String) -> String:
 func _super_line(id: String) -> String:
 	match id:
 		"hero":
-			return "Explosion, Light smashing, Freeze, and Enhance."
+			return "Four skills. Explosion hits the spot you choose. Light smashing cuts a line. Freeze holds fighters still. Enhance lifts your fighters. Each one costs 45 value, then every skill waits 10 seconds."
 		"sword":
-			return "Nine swords come out. Blood, damage, and speed all rise."
+			return "Nine bigger swords come out. Blood becomes three times, damage becomes three times, and speed becomes twice."
 		"archer":
-			return "Blood doubles."
+			return "One bigger archer comes out. Blood becomes twice, and the shot flies the whole road."
 		"shield":
-			return "Blood triples, the hit doubles, and they move faster."
+			return "One bigger shield comes out. Blood becomes three times, damage becomes twice, and speed becomes twice. A hit knocks one enemy back and holds them still for 1 second."
 		"saber":
-			return "Blood triples."
+			return "One bigger saber comes out. Blood becomes three times. Every third hit opens a wide cut."
 		"lancer":
-			return "Blood triples, and the spear reaches twice as far."
+			return "One bigger lancer comes out. Blood becomes three times, and the spear reaches twice as far. Every third hit throws three more thrusts."
 		"berserker":
-			return "The diamond calls them. Their size stays the same."
+			return "The diamond calls one berserker, and the size stays the same. They stand back up twice. On the third life, a quarter of each hit comes back at the attacker."
 		"horse":
-			return "Blood and damage double."
+			return "One bigger rider comes out. Blood becomes twice, and damage becomes twice."
 		"suicide":
-			return "Six of them come out. The blast triples, and they run faster."
+			return "Six bigger bombers come out on the hero's road. The blast becomes three times, and they run twice as fast."
 		"assassin":
-			return "Blood, damage, and speed double."
+			return "One bigger assassin comes out. Blood, damage, and speed all become twice."
 		"heal":
-			return "Blood doubles, and the heal stays with them."
+			return "One bigger healing caster comes out. Blood becomes twice, and one cast heals four allies."
 		"level":
-			return "Blood doubles, and the lift is three times as strong."
+			return "One bigger leveling caster comes out. Blood becomes twice, and the lift becomes three times as strong."
+		"walker":
+			return "Ten bigger walkers come out: three on the upper road, four on the middle road, and three on the lower road. Blood becomes three times, damage becomes three times, and speed becomes twice."
+		"runner":
+			return "Nine bigger runners come out, three on each road. Blood becomes three times, damage becomes three times, and speed becomes twice."
+		"herald":
+			return "One bigger herald comes out on the hero's road. Blood becomes twice, and speed stays the same. It calls four walkers every 2 seconds. Every third call also brings two oni, then it waits 2 seconds and starts again."
+		"viper":
+			return "Three bigger vipers come out, one on each road. Blood, damage, and speed become twice. The bite holds for 4 seconds, and 55% of blows miss."
+		"shell":
+			return "One bigger shell comes out on the hero's road. Blood becomes three times, damage becomes twice, and speed becomes twice. Each hit knocks one enemy back and holds them dizzy for 1 second."
+		"howler":
+			return "One howler comes out for each fighter with a long reach, and each howler hits its own target. That hit deals four times damage. For 6 seconds after the call, every new long-reach fighter, including a leveling caster or a healing caster, draws one more howler."
 		_:
 			return "No superpower."
 
@@ -2232,13 +2248,13 @@ func _foe_skill(entry: Dictionary, kind: String) -> String:
 		"runner":
 			return "Faster than a walker, and the next blow comes sooner."
 		"howler":
-			return "Hangs behind its castle. Only an archer can hit it there. It swings once for %d from behind the castle onto an archer, a leveling caster, or a healing caster, then stays on the road." % int(entry.get("swing", 0))
+			return "Hangs behind its castle. Only an archer can hit it there. It swings once for %d from behind the castle onto a fighter with a long reach, including an archer, a leveling caster, or a healing caster, then stays on the road. That swing deals double against a long reach." % int(entry.get("swing", 0))
 		"viper":
 			return "The bite holds one fighter still for 2 seconds. For a short time they cannot move or attack, and they hold the hurt pose until it ends. A healing caster can clear it. If two fighters are in front, it bites the one who hits harder and does not hold them. Most blows miss the viper."
 		"storm":
 			return "Waits, then lightning hits the fighter in front and jumps to four others, one by one. After five of those strikes, the next one hits every enemy on every road and the lightning links them all. For a short time they cannot move or attack, and they hold the hurt pose until it ends."
 		"herald":
-			return "Calls two other monsters every few seconds. Those calls pay no value when they fall."
+			return "Deals no damage. It has a long reach. When an enemy enters that reach, it calls two walkers where it stands, every 2 seconds. Those calls pay no value when they fall."
 		"shell":
 			return "Slow, hits softly, and carries a great deal of blood."
 		"reaver":
@@ -5834,6 +5850,7 @@ func _layout_check() -> void:
 	for _i in 4:
 		await get_tree().process_frame
 	var bars := 0
+	var saw_speed := false
 	var saw_blood := false
 	var saw_value := false
 	var saw_damage := false
@@ -5850,6 +5867,8 @@ func _layout_check() -> void:
 				saw_value = true
 			elif line == "Damage  80":
 				saw_damage = true
+			elif line.begins_with("Speed"):
+				saw_speed = true
 		for detail_child in detail_here.get_children():
 			detail_walk.append(detail_child)
 	var left_ok := _button_named(self, "<") != null
@@ -5870,8 +5889,8 @@ func _layout_check() -> void:
 			next_name = true
 		for name_child in name_here.get_children():
 			name_walk.append(name_child)
-	var char_ok := stage_count == 41 and bool(saw_groups["Ninja"]) and bool(saw_groups["Human soldiers"]) and bool(saw_groups["Monsters"]) and bars == 3 and saw_blood and saw_value and saw_damage and left_ok and right_ok and wearing_ok and shop_ok and next_name
-	print("CHAR page=", stage_count, " bars=", bars, " blood=", saw_blood, " value=", saw_value, " damage=", saw_damage, " ninja=", saw_groups["Ninja"], " human=", saw_groups["Human soldiers"], " monsters=", saw_groups["Monsters"], " left=", left_ok, " right=", right_ok, " wearing=", wearing_ok, " shop=", shop_ok, " next=", next_name, " ok=", char_ok)
+	var char_ok := stage_count == 41 and bool(saw_groups["Ninja"]) and bool(saw_groups["Human soldiers"]) and bool(saw_groups["Monsters"]) and bars == 4 and saw_blood and saw_value and saw_damage and saw_speed and left_ok and right_ok and wearing_ok and shop_ok and next_name
+	print("CHAR page=", stage_count, " bars=", bars, " blood=", saw_blood, " value=", saw_value, " damage=", saw_damage, " speed=", saw_speed, " ninja=", saw_groups["Ninja"], " human=", saw_groups["Human soldiers"], " monsters=", saw_groups["Monsters"], " left=", left_ok, " right=", right_ok, " wearing=", wearing_ok, " shop=", shop_ok, " next=", next_name, " ok=", char_ok)
 	_start_battle(["sword", "archer", "shield", "lancer", "berserker", "heal"], "layout", 1)
 	for _i in 6:
 		await get_tree().process_frame

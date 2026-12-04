@@ -47,6 +47,7 @@ const SHOUT_EN := 15434.0 / 22050.0
 const SPLASH_REACH := 70.0
 const SUPER_STEP := 3000
 const SUPER_CAP := 9000
+const LONG_REACH := 330.0
 
 
 static func castle_blood(rank: int) -> int:
@@ -101,6 +102,8 @@ var damage_events: int = 0
 var super_store: int = 0
 var super_marks: Dictionary = {}
 var super_armed: bool = false
+var howler_watch: float = 0.0
+var howler_watch_side: int = -1
 var super_key_lock: bool = false
 var strike_side: int = -2
 var strike_owner = null
@@ -875,6 +878,8 @@ func _process(delta: float) -> void:
 			enemy_cd[id] = maxf(0.0, float(enemy_cd[id]) - delta)
 		if not invasion or inv_stop <= 0.0:
 			player_value += player_income * delta
+		if howler_watch > 0.0:
+			howler_watch = maxf(0.0, howler_watch - delta)
 		_tick_hazards(delta)
 		_tick_frost(delta)
 		_tick_chill(delta)
@@ -1194,10 +1199,17 @@ func summon_player(id: String) -> void:
 			float_text(player_gate.position + Vector2(30, -48), Tr.t("Only one absorber."), Color("fff6c8"))
 		return
 	var squad := 1
+	var howler_aims: Array = []
 	if marked:
 		cost *= 2.0
 		cool *= 2.0
-		squad = SuperFight.bodies(id)
+		if id == "howler":
+			howler_aims = _long_arms(0)
+			squad = howler_aims.size()
+			if squad < 1:
+				squad = 1
+		else:
+			squad = SuperFight.bodies(id)
 	if float(player_cd[id]) > 0.0:
 		return
 	if player_value < cost:
@@ -1209,7 +1221,10 @@ func summon_player(id: String) -> void:
 	player_cd[id] = cool
 	if marked:
 		super_marks.erase(id)
-		_spawn_squad(entry, squad)
+		if id == "howler":
+			_spawn_howlers(entry, 0, howler_aims)
+		else:
+			_spawn_squad(entry, squad)
 	else:
 		_spawn(entry, 0)
 
@@ -1446,25 +1461,103 @@ func _spawn_squad(entry: Dictionary, squad: int) -> void:
 	var copy := entry.duplicate()
 	copy["super"] = true
 	var id := str(copy.get("id", ""))
-	var n := 0
-	if id == "sword":
+	var plan: Array = []
+	if id == "walker":
+		plan = [0, 0, 0, 1, 1, 1, 1, 2, 2, 2]
+	elif id == "runner":
+		plan = [0, 0, 0, 1, 1, 1, 2, 2, 2]
+	elif id == "viper":
+		plan = [0, 1, 2]
+	if not plan.is_empty():
 		var roads := maxi(lane_ys.size(), 1)
-		while n < squad:
-			_spawn(copy, 0, n % roads, float(int(n / roads)) * 28.0)
+		var seen: Dictionary = {}
+		var n := 0
+		while n < plan.size() and n < squad:
+			var road := int(plan[n])
+			if roads <= 1:
+				road = 0
+			elif road >= roads:
+				road = roads - 1
+			var used := int(seen.get(road, 0))
+			seen[road] = used + 1
+			_spawn(copy, 0, road, float(used) * 26.0)
 			n += 1
 		return
-	if id == "suicide":
+	var n_body := 0
+	if id == "sword":
+		var sword_roads := maxi(lane_ys.size(), 1)
+		while n_body < squad:
+			_spawn(copy, 0, n_body % sword_roads, float(int(n_body / sword_roads)) * 28.0)
+			n_body += 1
+		return
+	if id == "suicide" or id == "herald" or id == "shell":
 		var road := 1
 		if hero != null and is_instance_valid(hero):
 			road = int(hero.lane)
-		while n < squad:
-			_spawn(copy, 0, road, float(n) * 26.0)
-			n += 1
+		while n_body < squad:
+			_spawn(copy, 0, road, float(n_body) * 26.0)
+			n_body += 1
 		return
 	_spawn(copy, 0)
 
 
-func _spawn(entry: Dictionary, side: int, forced_road: int = -1, back: float = 0.0) -> void:
+func _spawn_howlers(entry: Dictionary, side: int, aims: Array) -> void:
+	var copy := entry.duplicate()
+	copy["super"] = true
+	howler_watch = 6.0
+	howler_watch_side = side
+	if aims.is_empty():
+		_spawn(copy, side)
+		return
+	var n := 0
+	while n < aims.size():
+		if _count(side) >= MAX_SIDE:
+			return
+		var born = _spawn(copy, side, -1, float(n) * 22.0)
+		var prey = aims[n]
+		if born != null and is_instance_valid(born) and born.has_method("mark_hunt"):
+			born.mark_hunt(prey)
+		n += 1
+
+
+func _long_arms(attacker_side: int) -> Array:
+	var found: Array = []
+	for body in hostile_targets(attacker_side):
+		if _body_long(body):
+			found.append(body)
+	return found
+
+
+func _body_long(body) -> bool:
+	if body == null or not is_instance_valid(body) or not ("data" in body):
+		return false
+	var id := str(body.data.get("id", ""))
+	if id == "archer" or id == "heal" or id == "level":
+		return true
+	return float(body.data.get("reach", 0.0)) >= LONG_REACH
+
+
+func _note_howler_hunt(unit) -> void:
+	if howler_watch <= 0.0 or unit == null or not is_instance_valid(unit):
+		return
+	if int(unit.side) == howler_watch_side:
+		return
+	if not _body_long(unit):
+		return
+	if _count(howler_watch_side) >= MAX_SIDE:
+		return
+	var entry := Catalog.find_in(enemy_roster, "howler")
+	if entry.is_empty():
+		return
+	var copy := entry.duplicate()
+	copy["super"] = true
+	copy["bounty"] = 0
+	var born = _spawn(copy, howler_watch_side)
+	if born != null and is_instance_valid(born) and born.has_method("mark_hunt"):
+		born.mark_hunt(unit)
+
+
+func _spawn(entry: Dictionary, side: int, forced_road: int = -1, back: float = 0.0, drop: Vector2 = Vector2(-99999.0, -99999.0)):
 	entry = _ranked(entry, side)
 	if bool(entry.get("super", false)):
 		entry = SuperFight.empower(entry)
@@ -1498,7 +1591,9 @@ func _spawn(entry: Dictionary, side: int, forced_road: int = -1, back: float = 0
 	else:
 		born -= back
 	unit.position = Vector2(born, y)
-	if kind == "elder":
+	if drop.x > -90000.0:
+		unit.position = drop
+	elif kind == "elder":
 		unit.position.x = randf_range(player_front + 36.0, enemy_front - 36.0)
 	unit.net_id = next_net
 	next_net += 1
@@ -1511,27 +1606,29 @@ func _spawn(entry: Dictionary, side: int, forced_road: int = -1, back: float = 0
 	var paint := str(entry.get("paint", "sword"))
 	Sfx.play(Painter.call_id(paint), Painter.call_pitch(paint) * randf_range(0.99, 1.01), -2.0 if side == 0 else -9.0)
 	poof(unit.position, Color("f3e6c8") if side == 0 else Color("c6e38a"))
+	_note_howler_hunt(unit)
+	return unit
 
 
-func summon_for_herald() -> void:
-	var allowed: Array = enemy_ids(level_no, rules, battle_time)
-	var base: Array = ["walker", "runner", "howler", "viper", "shell", "reaver"]
-	var pool: Array = []
-	for ident in base:
-		if allowed.has(ident):
-			pool.append(ident)
-	if pool.is_empty():
-		pool.append("walker")
-	for call_n in 2:
-		if _count(1) >= MAX_SIDE:
+func summon_beside(host, kind: String, count: int) -> void:
+	if host == null or not is_instance_valid(host):
+		return
+	var entry := Catalog.find_in(enemy_roster, kind)
+	if entry.is_empty():
+		return
+	var side := int(host.side)
+	var n := 0
+	while n < count:
+		if _count(side) >= MAX_SIDE:
 			return
-		var picked: String = str(pool[randi() % pool.size()])
-		var entry := Catalog.find_in(enemy_roster, picked)
-		if entry.is_empty():
-			continue
-		var copy := _scaled_enemy(entry)
+		var copy := entry.duplicate()
 		copy["bounty"] = 0
-		_spawn(copy, 1)
+		if side == 1:
+			copy = _scaled_enemy(copy)
+		var nudge := 18.0 + float(n) * 16.0
+		var at := Vector2(float(host.position.x) - float(host.facing) * nudge, float(host.position.y))
+		_spawn(copy, side, int(host.lane), 0.0, at)
+		n += 1
 
 
 func _count(side: int) -> int:
