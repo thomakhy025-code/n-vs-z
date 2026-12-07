@@ -39,7 +39,7 @@ const CALL_COST := {
 	"javelin": 8,
 	"ward": 12,
 	"fan": 10,
-	"drum": 12,
+	"drum": 18,
 	"cow": 8,
 	"bomber": 8,
 	"moth": 10,

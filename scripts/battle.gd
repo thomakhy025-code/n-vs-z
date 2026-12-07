@@ -127,6 +127,7 @@ var units: Array = []
 var buff_links: Dictionary = {}
 var hazards: Array = []
 var smokes: Array = []
+var smoke_holds: Array = []
 var absorb_flash = null
 var player_cd: Dictionary = {}
 var enemy_cd: Dictionary = {}
@@ -4502,7 +4503,7 @@ func spread_road(road: int, toward_x: float, walls: Array) -> void:
 	queue_redraw()
 
 
-func blow_road(road: int, attacker_side: int, amount: float, from_id: String, fan_x: float, through_berserker: bool = false) -> void:
+func blow_road(road: int, attacker_side: int, amount: float, from_id: String, fan_x: float, through_berserker: bool = false, smoke_hold: float = 10.0) -> void:
 	arm_strike(null, attacker_side)
 	var road_len := absf(enemy_front - player_front)
 	var push := road_len * 0.25
@@ -4547,6 +4548,7 @@ func blow_road(road: int, attacker_side: int, amount: float, from_id: String, fa
 		poof(Vector2(px, puff_y), Color("d5e6f2"))
 	Sfx.play("wind", 0.92, -6.0)
 	float_text(Vector2(fan_x - reach * 0.5, puff_y - 28.0), "WIND", Color("d5e6f2"))
+	_gust_smoke(road, attacker_side, smoke_hold)
 	arm_strike(null, -2)
 
 
@@ -4637,11 +4639,112 @@ func _shove_home(body, push: float) -> bool:
 	return true
 
 
-func drop_smoke(at: Vector2, _lane: int) -> void:
-	smokes.append({"x": at.x, "y": at.y, "left": 15.0})
+func drop_smoke(at: Vector2, road: int, owner_side: int) -> void:
+	if _smoke_held(road, owner_side):
+		return
+	if _fan_beside(road, owner_side):
+		_cover_smoke(road, owner_side)
+		return
+	smokes.append({
+		"x": at.x,
+		"y": at.y,
+		"left": 15.0,
+		"side": owner_side,
+		"lane": road,
+	})
+
+
+func _gust_smoke(road: int, fan_side: int, hold: float) -> void:
+	var enemy_side := 1 - fan_side
+	var had_ally := false
+	var kept: Array = []
+	for puff in smokes:
+		var same_road := int(puff.get("lane", -1)) == road
+		var puff_side := int(puff.get("side", -2))
+		if same_road and puff_side == enemy_side:
+			continue
+		if same_road and puff_side == fan_side:
+			had_ally = true
+		kept.append(puff)
+	smokes = kept
+	if had_ally:
+		_cover_smoke(road, fan_side)
+	_hold_smoke(road, enemy_side, hold)
+
+
+func _cover_smoke(road: int, owner_side: int) -> void:
+	var y := lane_y(road)
+	var x0 := minf(player_front, enemy_front)
+	var x1 := maxf(player_front, enemy_front)
+	var kept: Array = []
+	var refreshed := false
+	for puff in smokes:
+		if int(puff.get("lane", -1)) != road or int(puff.get("side", -2)) != owner_side:
+			kept.append(puff)
+			continue
+		if bool(puff.get("wide", false)) and not refreshed:
+			puff["left"] = 15.0
+			puff["x0"] = x0
+			puff["x1"] = x1
+			puff["y"] = y
+			kept.append(puff)
+			refreshed = true
+	if not refreshed:
+		kept.append({
+			"x": (x0 + x1) * 0.5,
+			"y": y,
+			"left": 15.0,
+			"side": owner_side,
+			"lane": road,
+			"wide": true,
+			"x0": x0,
+			"x1": x1,
+		})
+	smokes = kept
+
+
+func _fan_beside(road: int, owner_side: int) -> bool:
+	for unit in units:
+		if unit == null or not is_instance_valid(unit) or not unit.alive:
+			continue
+		if int(unit.side) != owner_side or int(unit.lane) != road:
+			continue
+		if str(unit.data.get("id", "")) == "fan":
+			return true
+	return false
+
+
+func _hold_smoke(road: int, owner_side: int, seconds: float) -> void:
+	var until := battle_time + maxf(seconds, 0.0)
+	for hold in smoke_holds:
+		if int(hold.get("lane", -1)) == road and int(hold.get("side", -2)) == owner_side:
+			hold["until"] = maxf(float(hold.get("until", 0.0)), until)
+			return
+	smoke_holds.append({"lane": road, "side": owner_side, "until": until})
+
+
+func _smoke_held(road: int, owner_side: int) -> bool:
+	for hold in smoke_holds:
+		if int(hold.get("lane", -1)) == road and int(hold.get("side", -2)) == owner_side and float(hold.get("until", 0.0)) > battle_time:
+			return true
+	return false
+
+
+func _expire_smoke_holds() -> void:
+	if smoke_holds.is_empty():
+		return
+	var write := 0
+	for hold in smoke_holds:
+		if float(hold.get("until", 0.0)) <= battle_time:
+			continue
+		smoke_holds[write] = hold
+		write += 1
+	if write < smoke_holds.size():
+		smoke_holds.resize(write)
 
 
 func _tick_smokes(delta: float) -> void:
+	_expire_smoke_holds()
 	if smokes.is_empty():
 		return
 	var write := 0

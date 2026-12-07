@@ -1043,7 +1043,7 @@ func _fan(delta: float) -> void:
 
 func _strike_fan(amount: float) -> void:
 	lunge = 1.0
-	battle.blow_road(lane, side, amount, str(data.get("id", "")), position.x, _is_super())
+	battle.blow_road(lane, side, amount, str(data.get("id", "")), position.x, _is_super(), float(data.get("interval", 10.0)))
 
 
 func _loose_shot(amount: float, foe, gate) -> void:
@@ -1191,7 +1191,7 @@ func _smog(delta: float) -> void:
 	smoke_tick -= delta
 	if smoke_tick <= 0.0:
 		smoke_tick = 0.42
-		battle.drop_smoke(position, lane)
+		battle.drop_smoke(position, lane, side)
 	var gate = battle.gate_for_attacker(side)
 	if gate != null and abs(position.x - gate.front_x) <= 28.0:
 		moving = false

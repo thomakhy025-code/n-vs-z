@@ -169,7 +169,7 @@ static func line(id: String) -> String:
 		"firebow":
 			return "Firebow. A hard shot, then fire stays on that spot."
 		"fan":
-			return "Fan. It blows its road and pushes the fighters in front back."
+			return "Fan. It blows its road and pushes the fighters in front back. It blows away enemy smoke on that road, and it spreads a teammate's smoke across the road."
 		"ward":
 			return "Ward. A great shield, and a great deal of blood."
 		"javelin":
@@ -181,7 +181,7 @@ static func line(id: String) -> String:
 		"cow":
 			return "Cow. It waits, then it charges. After that it fights up close, slower than the crow."
 		"smog":
-			return "Smog. It deals no damage. Smoke hides the road where it walks."
+			return "Smog. It deals no damage. Smoke hides where it walks. A teammate's fan spreads that smoke across the road."
 		"buck":
 			return "Buck. It fires a shotgun, then it reloads."
 		"scope":
