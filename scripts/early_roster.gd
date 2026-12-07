@@ -4,14 +4,13 @@ const Catalog = preload("res://scripts/unit_catalog.gd")
 
 # Skill danger, judged beside blood and damage. Walker is pinned at level 1.
 # Scores (blood * 0.08 + damage * 2.2 + danger):
-# runner 48, herald 54, viper 97, shell 99, howler 110, reaver 126, storm 147, oni 228.
+# runner 48, herald 54, viper 97, shell 99, howler 110, storm 147, oni 228.
 const SKILL := {
 	"runner": 6.0,
 	"herald": 28.0,
 	"viper": 36.0,
 	"shell": 12.0,
 	"howler": 48.0,
-	"reaver": 18.0,
 	"storm": 78.0,
 	"oni": 40.0,
 }
@@ -117,7 +116,7 @@ static func apply_token(text: String) -> bool:
 	if not bit_text.is_valid_int():
 		return false
 	var bits := int(bit_text)
-	if bits < 0 or bits > 511:
+	if bits < 0 or bits >= (1 << names.size()):
 		return false
 	unlocks = next_map
 	demos = {}
@@ -151,8 +150,6 @@ static func line(id: String) -> String:
 			return "Shell. It is slow, hits softly, and carries a great deal of blood."
 		"howler":
 			return "Howler. A short blade cannot reach it. It swings onto a fighter with a long reach, that hit deals double, and an archer can shoot it."
-		"reaver":
-			return "Reaver. It hits harder, and it strikes one fighter."
 		"storm":
 			return "Storm. Lightning hits one fighter, then jumps to four others, one by one. After five of those strikes, the next one hits every enemy and the lightning links them all."
 		"oni":
@@ -200,6 +197,8 @@ static func line(id: String) -> String:
 
 
 static func _roll_with(rng: RandomNumberGenerator) -> void:
+	var names := order()
+	var openings := names.size() - 1
 	var bag: Array = []
 	for lv in range(2, 20):
 		bag.append(lv)
@@ -209,7 +208,7 @@ static func _roll_with(rng: RandomNumberGenerator) -> void:
 		bag[i] = bag[j]
 		bag[j] = swap
 	var picks: Array = []
-	for i in 8:
+	for i in openings:
 		picks.append(int(bag[i]))
 	for i in range(1, picks.size()):
 		var current := int(picks[i])
@@ -218,7 +217,6 @@ static func _roll_with(rng: RandomNumberGenerator) -> void:
 			picks[spot] = picks[spot - 1]
 			spot -= 1
 		picks[spot] = current
-	var names := order()
 	unlocks = {"walker": 1}
 	for i in picks.size():
 		unlocks[str(names[i + 1])] = int(picks[i])

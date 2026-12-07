@@ -160,8 +160,6 @@ static func _painted(kind: String) -> Dictionary:
 			return _look(Color("e6c36a"), Color("4a3048"), Color("e6c36a"), "staff", false, "beast")
 		"shell":
 			return _look(Color("8a9a78"), Color("7a8490"), Color("d7dde6"), "hammer", false, "beast")
-		"reaver":
-			return _look(Color("e0c2a0"), Color("3a1818"), Color("e24b3b"), "axe", false, "beast")
 		"boss":
 			return _look(Color("e0c2a0"), Color("241c16"), Color("e6c36a"), "polearm", false, "soldier")
 		"spear":
@@ -262,8 +260,6 @@ static func call_id(paint: String) -> String:
 			return "call_dead"
 		"storm":
 			return "call_magic"
-		"reaver":
-			return "call_oni"
 		"oni", "boss", "captain", "general":
 			return "call_oni"
 		"knives":
@@ -361,8 +357,6 @@ static func call_pitch(paint: String) -> float:
 			return 0.82
 		"shell":
 			return 0.7
-		"reaver":
-			return 0.9
 		"walker", "spear":
 			return 0.94
 		"scout":
@@ -2899,7 +2893,7 @@ static func _ellipse(ci: CanvasItem, center: Vector2, rx: float, ry: float, colo
 
 
 static func _is_beast(paint: String) -> bool:
-	return paint == "howler" or paint == "viper" or paint == "storm" or paint == "herald" or paint == "shell" or paint == "reaver" or paint == "moth" or paint == "elder" or paint == "glut" or paint == "brood" or paint == "ling" or paint == "walker" or paint == "runner" or paint == "oni"
+	return paint == "howler" or paint == "viper" or paint == "storm" or paint == "herald" or paint == "shell" or paint == "moth" or paint == "elder" or paint == "glut" or paint == "brood" or paint == "ling" or paint == "walker" or paint == "runner" or paint == "oni"
 
 
 static func paint_ailment(ci: CanvasItem, bone: float, still: float, clock: float) -> void:
@@ -2947,8 +2941,6 @@ static func _paint_beast(ci: CanvasItem, paint: String, phase: String, beat: int
 			_beast_herald(ci, phase, chop, calling, clock)
 		"shell":
 			_beast_shell(ci, phase, chop, step)
-		"reaver":
-			_beast_reaver(ci, phase, chop, step)
 		"moth":
 			_beast_moth(ci, phase, chop, step)
 		"elder":
@@ -2965,7 +2957,7 @@ static func _paint_beast(ci: CanvasItem, paint: String, phase: String, beat: int
 			_beast_runner(ci, phase, chop, step)
 		"oni":
 			_beast_oni(ci, phase, chop, step)
-	if paint == "howler" or paint == "viper" or paint == "storm" or paint == "herald" or paint == "shell" or paint == "reaver":
+	if paint == "howler" or paint == "viper" or paint == "storm" or paint == "herald" or paint == "shell":
 		_dire_stripe(ci)
 	_tilt = 0.0
 
@@ -3122,47 +3114,6 @@ static func _beast_shell(ci: CanvasItem, phase: String, chop: float, step: float
 	_dot(ci, Vector2(18 + shove, 2.2), 1.15, Color("1a140c"))
 	if phase == "act" and chop > 0.35:
 		_arc(ci, Vector2(18 + shove, 5), 9.0, -0.7, 0.7, 8, Color(0.92, 0.94, 0.96, 0.75), 2.4)
-
-
-static func _beast_reaver(ci: CanvasItem, phase: String, chop: float, step: float) -> void:
-	var cloth := Color("3a1818")
-	var skin := Color("6a5c50")
-	var horn := Color("e6c36a")
-	var steel := Color("d5dde6")
-	_ellipse(ci, Vector2(0, 20), 15, 4.0, Color(0, 0, 0, 0.28))
-	_line(ci, Vector2(-4, 8), Vector2(-7.0 - step * 6.0, 18), cloth.darkened(0.25), 4.2)
-	_line(ci, Vector2(3, 8), Vector2(8.0 + step * 6.0, 18), cloth, 4.4)
-	_poly(ci, PackedVector2Array([
-		Vector2(-13, -6),
-		Vector2(12, -8),
-		Vector2(11, 12),
-		Vector2(-11, 12),
-	]), cloth)
-	_line(ci, Vector2(-12, 1), Vector2(12, 3), Color("c44536"), 3.0)
-	_ellipse(ci, Vector2(3, -16), 8, 8, Color("2a1412"))
-	_ellipse(ci, Vector2(4, -15), 5.5, 5.2, skin.darkened(0.08))
-	_line(ci, Vector2(-1, -22), Vector2(-6, -32), horn, 2.8)
-	_line(ci, Vector2(6, -22), Vector2(11, -32), horn, 2.8)
-	_dot(ci, Vector2(2, -15), 1.25, Color("d6f5a8"))
-	_dot(ci, Vector2(6.5, -15), 1.25, Color("d6f5a8"))
-	var along := 0.35
-	if phase == "act":
-		along = clampf(chop * 0.5 + 0.55, 0.0, 1.0)
-	var grip := Vector2(lerpf(2.0, 12.0, along), lerpf(-2.0, 2.0, along))
-	var tip := Vector2(lerpf(-2.0, 22.0, along), lerpf(-24.0, 6.0, along))
-	_line(ci, Vector2(6, -4), grip, skin, 3.6)
-	_line(ci, grip, tip, Color("6b4a32"), 3.0)
-	var dir := tip - grip
-	var side := Vector2(-dir.y, dir.x)
-	if side.length() > 1.0:
-		side = side.normalized()
-	_poly(ci, PackedVector2Array([
-		grip + side * 5.0,
-		grip - side * 2.0,
-		tip,
-	]), steel)
-	if phase == "act" and chop > 0.4:
-		_arc(ci, tip, 12.0, -1.3, 0.55, 10, Color(0.9, 0.32, 0.22, 0.8), 2.8)
 
 
 static func beat_open(chop: float) -> bool:
@@ -4059,8 +4010,6 @@ static func _poster_beast(ci: CanvasItem, paint: String, _name: String) -> void:
 			_poster_herald(ci)
 		"shell":
 			_poster_shell(ci)
-		"reaver":
-			_poster_reaver(ci)
 		"moth":
 			_poster_moth(ci)
 		"elder":
@@ -4165,22 +4114,6 @@ static func _poster_shell(ci: CanvasItem) -> void:
 	_ellipse(ci, Vector2(14, 2), 6, 5, Color("8a9a78"))
 	_dot(ci, Vector2(16, 1), 1.1, Color("1c140e"))
 	_line(ci, Vector2(10, 6), Vector2(18, 12), iron.darkened(0.2), 3.0)
-
-
-static func _poster_reaver(ci: CanvasItem) -> void:
-	var cloth := Color("3a1818")
-	_ellipse(ci, Vector2(0, 16), 16, 3.6, Color(0, 0, 0, 0.28))
-	_line(ci, Vector2(-8, 8), Vector2(-14, 16), cloth, 4.2)
-	_line(ci, Vector2(6, 10), Vector2(12, 16), cloth.lightened(0.08), 4.2)
-	_ellipse(ci, Vector2(0, 0), 14, 12, cloth)
-	_ellipse(ci, Vector2(4, -14), 7, 7, Color("1a1010"))
-	_dot(ci, Vector2(7, -14), 1.2, Color("e24b3b"))
-	_line(ci, Vector2(-4, 2), Vector2(-18, 14), Color("6a5438"), 3.2)
-	_poly(ci, PackedVector2Array([
-		Vector2(-14, 12),
-		Vector2(-24, 16),
-		Vector2(-8, 16),
-	]), Color("e24b3b"))
 
 
 static func _poster_moth(ci: CanvasItem) -> void:

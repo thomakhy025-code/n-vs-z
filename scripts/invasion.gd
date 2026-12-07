@@ -32,7 +32,6 @@ const CALL_COST := {
 	"viper": 8,
 	"shell": 12,
 	"howler": 10,
-	"reaver": 12,
 	"storm": 16,
 	"oni": 25,
 	"knives": 5,

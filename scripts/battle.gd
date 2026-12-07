@@ -1034,10 +1034,10 @@ static func enemy_ids(level_no: int, rules: Dictionary, _battle_time: float) -> 
 	if human:
 		return ["knives", "firebow", "javelin", "ward", "fan", "drum", "cow", "bomber"]
 	if dire:
-		return ["walker", "runner", "moth", "viper", "shell", "brood", "elder", "howler", "reaver", "glut", "oni", "storm", "crow"]
+		return ["walker", "runner", "moth", "viper", "shell", "brood", "elder", "howler", "glut", "oni", "storm", "crow"]
 	if level_no <= 19:
 		return Early.pool(level_no)
-	return ["walker", "runner", "viper", "shell", "howler", "herald", "reaver", "oni", "storm"]
+	return ["walker", "runner", "viper", "shell", "howler", "herald", "oni", "storm"]
 
 
 static func faced_enemy(entry: Dictionary, rules: Dictionary) -> Dictionary:
