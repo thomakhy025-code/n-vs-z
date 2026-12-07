@@ -20,6 +20,12 @@ static func bodies(id: String) -> int:
 		return 3
 	if id == "knives":
 		return 9
+	if id == "crow":
+		return 3
+	if id == "cow":
+		return 10
+	if id == "buck" or id == "bomber":
+		return 6
 	return 1
 
 
@@ -93,8 +99,32 @@ static func empower(entry: Dictionary) -> Dictionary:
 			hp_m = 3.0
 			dmg_m = 2.0
 			spd_m = 2.0
+		"javelin", "drum", "smog", "aria":
+			hp_m = 2.0
+			dmg_m = 2.0
+		"crow", "cow":
+			hp_m = 2.0
+			dmg_m = 2.0
+			spd_m = 2.0
+		"buck":
+			hp_m = 3.0
+			dmg_m = 3.0
+			spd_m = 2.0
+		"scope":
+			hp_m = 2.0
+			dmg_m = 2.0
+			reach_m = 2.0
+		"bomber":
+			dmg_m = 3.0
+			spd_m = 2.0
 	if id == "fan":
 		copy["interval"] = 5.0
+	if id == "scope":
+		copy["interval"] = 2.0
+	if id == "crow" or id == "cow":
+		copy["opening"] = maxi(1, int(round(float(copy.get("opening", 1)) * 4.0)))
+	if id == "drum" or id == "smog" or id == "aria":
+		copy["damage"] = 0
 	copy["hp"] = maxi(1, int(round(float(copy["hp"]) * hp_m)))
 	var dmg := int(copy.get("damage", 0))
 	if dmg > 0 and dmg_m != 1.0:

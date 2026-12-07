@@ -1733,6 +1733,24 @@ func _super_line(id: String) -> String:
 			return "One bigger fan comes out on the hero's road. Blood becomes twice. The gust also blows a berserker, and it blows once every 5 seconds."
 		"ward":
 			return "One bigger ward comes out on the hero's road. Blood becomes three times, damage becomes twice, and speed becomes twice. Each hit knocks one enemy back and holds them dizzy for 1 second."
+		"javelin":
+			return "One bigger javelin comes out on the hero's road. Blood becomes twice, and damage becomes twice. It throws lances until it dies, and each lance hits every enemy near where it lands."
+		"drum":
+			return "One bigger drum comes out on the hero's road. Blood becomes twice. The lift is half again as strong, and each beat heals six allies at once."
+		"crow":
+			return "Three bigger crows come out on the hero's road. Blood becomes twice, the later hits become twice, the first hit becomes four times, and speed becomes twice. When it dies, a smaller explosion hits nearby enemies."
+		"cow":
+			return "Ten bigger cows come out on the hero's road, one every half second. Blood becomes twice, the later hits become twice, the first hit becomes four times, and speed becomes twice. The first hit knocks one enemy back and holds them dizzy for half a second."
+		"smog":
+			return "One bigger smog comes out on the hero's road. Blood becomes twice. The smoke stays for 25 seconds. While it walks, it throws a smoke grenade every second onto a random road, and that grenade covers a quarter of the road."
+		"buck":
+			return "Six bigger bucks come out, two on each road. Blood becomes three times, damage becomes three times, and speed becomes twice."
+		"scope":
+			return "One bigger scope comes out on the hero's road. Blood becomes twice, and damage becomes twice. The shot reaches twice the normal long distance, it aims at the enemy there with the highest damage, and it fires every 2 seconds."
+		"aria":
+			return "One bigger aria comes out on the hero's road. Blood becomes twice. The song lifts allies the way a leveling caster does, and it also heals them the way a healing caster does."
+		"bomber":
+			return "Six bigger bombers come out on the hero's road. Blood stays the same, damage becomes three times, and speed becomes twice."
 		_:
 			return "No superpower."
 

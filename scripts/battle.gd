@@ -128,6 +128,7 @@ var buff_links: Dictionary = {}
 var hazards: Array = []
 var smokes: Array = []
 var smoke_holds: Array = []
+var arrivals: Array = []
 var absorb_flash = null
 var player_cd: Dictionary = {}
 var enemy_cd: Dictionary = {}
@@ -887,6 +888,7 @@ func _process(delta: float) -> void:
 		_tick_slashes(delta)
 		_tick_bursts(delta)
 		_tick_smokes(delta)
+		_tick_arrivals(delta)
 		_redraw_fx()
 		if duel:
 			enemy_value += enemy_income * delta
@@ -1471,6 +1473,8 @@ func _spawn_squad(entry: Dictionary, squad: int) -> void:
 		plan = [0, 1, 2]
 	elif id == "knives":
 		plan = [0, 0, 0, 1, 1, 1, 2, 2, 2]
+	elif id == "buck":
+		plan = [0, 0, 1, 1, 2, 2]
 	if not plan.is_empty():
 		var roads := maxi(lane_ys.size(), 1)
 		var seen: Dictionary = {}
@@ -1493,7 +1497,10 @@ func _spawn_squad(entry: Dictionary, squad: int) -> void:
 			_spawn(copy, 0, n_body % sword_roads, float(int(n_body / sword_roads)) * 28.0)
 			n_body += 1
 		return
-	if id == "suicide" or id == "herald" or id == "shell" or id == "storm" or id == "oni" or id == "elder" or id == "glut" or id == "moth" or id == "firebow" or id == "fan" or id == "ward":
+	if id == "cow":
+		_queue_cows(copy, squad)
+		return
+	if id == "suicide" or id == "herald" or id == "shell" or id == "storm" or id == "oni" or id == "elder" or id == "glut" or id == "moth" or id == "firebow" or id == "fan" or id == "ward" or id == "javelin" or id == "drum" or id == "crow" or id == "smog" or id == "scope" or id == "aria" or id == "bomber":
 		var road := 1
 		if hero != null and is_instance_valid(hero):
 			road = int(hero.lane)
@@ -1639,7 +1646,52 @@ func _count(side: int) -> int:
 	for unit in units:
 		if is_instance_valid(unit) and unit.alive and unit.side == side:
 			total += 1
+	for job in arrivals:
+		if int(job.get("side", -1)) == side:
+			total += 1
 	return total
+
+
+func _queue_cows(entry: Dictionary, squad: int) -> void:
+	var road := 1
+	if hero != null and is_instance_valid(hero):
+		road = int(hero.lane)
+	var n := 0
+	while n < squad:
+		arrivals.append({
+			"entry": entry,
+			"side": 0,
+			"road": road,
+			"back": 0.0,
+			"left": float(n) * 0.5,
+		})
+		n += 1
+
+
+func _tick_arrivals(delta: float) -> void:
+	if finished:
+		arrivals.clear()
+		return
+	if arrivals.is_empty():
+		return
+	var due: Array = []
+	var write := 0
+	for job in arrivals:
+		var left := float(job.get("left", 0.0)) - delta
+		if left <= 0.0:
+			due.append(job)
+			continue
+		job["left"] = left
+		arrivals[write] = job
+		write += 1
+	if write < arrivals.size():
+		arrivals.resize(write)
+	for job in due:
+		var born_side := int(job.get("side", 0))
+		if _count(born_side) >= MAX_SIDE:
+			continue
+		var born_entry: Dictionary = job.get("entry", {})
+		_spawn(born_entry, born_side, int(job.get("road", 1)), float(job.get("back", 0.0)))
 
 
 func sheltered(body) -> bool:
@@ -2716,6 +2768,8 @@ func on_unit_down(unit) -> void:
 			buff_links[source] = []
 	if str(unit.data.get("id", "")) == "brood" and not bool(unit.data.get("child", false)):
 		_hatch_lings(unit)
+	if str(unit.data.get("id", "")) == "crow" and bool(unit.data.get("super", false)):
+		_crow_pop(unit)
 	if boss_up and _unit_id(unit) == "boss":
 		_finish_battle(1)
 		return
@@ -4639,24 +4693,44 @@ func _shove_home(body, push: float) -> bool:
 	return true
 
 
-func drop_smoke(at: Vector2, road: int, owner_side: int) -> void:
+func drop_smoke(at: Vector2, road: int, owner_side: int, life: float = 15.0) -> void:
 	if _smoke_held(road, owner_side):
 		return
 	if _fan_beside(road, owner_side):
-		_cover_smoke(road, owner_side)
+		_cover_smoke(road, owner_side, life)
 		return
 	smokes.append({
 		"x": at.x,
 		"y": at.y,
-		"left": 15.0,
+		"left": life,
 		"side": owner_side,
 		"lane": road,
+	})
+
+
+func drop_smoke_span(road: int, owner_side: int, x0: float, x1: float, life: float) -> void:
+	if _smoke_held(road, owner_side):
+		return
+	if _fan_beside(road, owner_side):
+		_cover_smoke(road, owner_side, life)
+		return
+	var y := lane_y(road)
+	smokes.append({
+		"x": (x0 + x1) * 0.5,
+		"y": y,
+		"left": life,
+		"side": owner_side,
+		"lane": road,
+		"wide": true,
+		"x0": minf(x0, x1),
+		"x1": maxf(x0, x1),
 	})
 
 
 func _gust_smoke(road: int, fan_side: int, hold: float) -> void:
 	var enemy_side := 1 - fan_side
 	var had_ally := false
+	var ally_life := 15.0
 	var kept: Array = []
 	for puff in smokes:
 		var same_road := int(puff.get("lane", -1)) == road
@@ -4665,14 +4739,15 @@ func _gust_smoke(road: int, fan_side: int, hold: float) -> void:
 			continue
 		if same_road and puff_side == fan_side:
 			had_ally = true
+			ally_life = maxf(ally_life, float(puff.get("left", 15.0)))
 		kept.append(puff)
 	smokes = kept
 	if had_ally:
-		_cover_smoke(road, fan_side)
+		_cover_smoke(road, fan_side, ally_life)
 	_hold_smoke(road, enemy_side, hold)
 
 
-func _cover_smoke(road: int, owner_side: int) -> void:
+func _cover_smoke(road: int, owner_side: int, life: float = 15.0) -> void:
 	var y := lane_y(road)
 	var x0 := minf(player_front, enemy_front)
 	var x1 := maxf(player_front, enemy_front)
@@ -4682,8 +4757,9 @@ func _cover_smoke(road: int, owner_side: int) -> void:
 		if int(puff.get("lane", -1)) != road or int(puff.get("side", -2)) != owner_side:
 			kept.append(puff)
 			continue
+		life = maxf(life, float(puff.get("left", 0.0)))
 		if bool(puff.get("wide", false)) and not refreshed:
-			puff["left"] = 15.0
+			puff["left"] = life
 			puff["x0"] = x0
 			puff["x1"] = x1
 			puff["y"] = y
@@ -4693,7 +4769,7 @@ func _cover_smoke(road: int, owner_side: int) -> void:
 		kept.append({
 			"x": (x0 + x1) * 0.5,
 			"y": y,
-			"left": 15.0,
+			"left": life,
 			"side": owner_side,
 			"lane": road,
 			"wide": true,
@@ -4757,6 +4833,29 @@ func _tick_smokes(delta: float) -> void:
 		write += 1
 	if write < smokes.size():
 		smokes.resize(write)
+
+
+func _crow_pop(unit) -> void:
+	if unit == null or not is_instance_valid(unit):
+		return
+	var radius := _blast_radius() * 0.5
+	var center: Vector2 = unit.position
+	var owner_side := int(unit.side)
+	var crowd: Array = []
+	for body in _bodies():
+		crowd.append(body)
+	arm_strike(null, owner_side)
+	for body in crowd:
+		if body == unit or not is_instance_valid(body) or not body.alive or not body.has_method("take_damage"):
+			continue
+		if int(body.side) == owner_side:
+			continue
+		if body.position.distance_to(center) > radius:
+			continue
+		body.take_damage(400.0, true, "fire", radius)
+	arm_strike(null, -2)
+	_note_burst_at(center, radius)
+	Sfx.play("fx_ex", 1.12, -4.0)
 
 
 func _hatch_lings(parent) -> void:

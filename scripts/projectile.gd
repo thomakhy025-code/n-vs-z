@@ -143,6 +143,7 @@ func _process(delta: float) -> void:
 			_drop_hazard(at, road)
 			if splash > 0.0 and battle.has_method("splash_foes"):
 				battle.splash_foes(at, road, damage, shooter_side, splash)
+				battle.poof(at, Color("e7eef6"))
 			else:
 				foe.take_damage(damage, false, from_id, max_dist)
 			battle.arm_strike(null, -2)
@@ -238,6 +239,16 @@ func _land_lance() -> void:
 			best_d = gap
 			best = foe
 	battle.arm_strike(shot_owner, shooter_side)
+	if splash > 0.0 and battle.has_method("splash_foes"):
+		battle.splash_foes(aim_point, lane, damage, shooter_side, splash)
+		battle.poof(aim_point, Color("e7eef6"))
+		if hits_gate:
+			var splash_gate = battle.gate_for_attacker(shooter_side)
+			if splash_gate != null and splash_gate.hp > 0.0 and absf(splash_gate.front_x - aim_point.x) <= 36.0:
+				splash_gate.take_damage(damage)
+		battle.arm_strike(null, -2)
+		_end()
+		return
 	if best != null:
 		best.take_damage(damage, false, from_id, max_dist)
 	elif hits_gate:

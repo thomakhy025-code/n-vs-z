@@ -98,6 +98,7 @@ var sit_left: float = 0.0
 var rounds: int = 4
 var loading: float = 0.0
 var smoke_tick: float = 0.15
+var grenade_tick: float = 1.0
 var root_left: float = 0.0
 var frost_time: float = 0.0
 var _phase_name: String = "idle"
@@ -586,6 +587,10 @@ func _fight(delta: float) -> void:
 		_hunt(delta)
 		return
 	var foe = _nearest_foe()
+	if _is_super() and role == "scope":
+		var priority = _highest_in_reach()
+		if priority != null:
+			foe = priority
 	if str(data.get("id", "")) == "bomber":
 		var marked = _marked_berserker()
 		if marked != null:
@@ -615,7 +620,13 @@ func _support(delta: float) -> void:
 		if not drum_targets.is_empty():
 			target = drum_targets[0]
 		if role == "aria":
-			battle.set_buff_group(self, drum_targets, 0.1)
+			var aria_power := 0.1
+			if _is_super():
+				aria_power = 0.2 * float(data.get("rank_factor", 1.0))
+			battle.set_buff_group(self, drum_targets, aria_power)
+		elif _is_super() and role == "drum":
+			var drum_power := 0.3 * float(data.get("rank_factor", 1.0))
+			battle.set_buff_group(self, drum_targets, drum_power)
 		else:
 			battle.set_buff_group(self, drum_targets)
 		if not drum_targets.is_empty() and attack_timer <= 0.0 and not winding:
@@ -624,7 +635,7 @@ func _support(delta: float) -> void:
 			cast_t = 0.55
 			winding = true
 			strike_sent = false
-			support_pulse = false
+			support_pulse = _is_super() and (role == "drum" or role == "aria")
 	else:
 		target = _support_target()
 		if role == "heal" and target != null and attack_timer <= 0.0 and not winding:
@@ -900,6 +911,12 @@ func _resolve_strike() -> void:
 		battle.arm_strike(self, side)
 	if support_pulse:
 		support_pulse = false
+		if role == "drum" or role == "aria":
+			_heal_group(drum_targets, role == "aria")
+			cast_t = 0.55
+			if battle != null:
+				battle.arm_strike(null, -2)
+			return
 		var healed := 40.0 * float(data.get("rank_factor", 1.0)) * float(data.get("heal_power", 1.0))
 		var patients: Array = []
 		if _is_super() and role == "heal":
@@ -1009,14 +1026,20 @@ func _resolve_strike() -> void:
 		return
 	if role == "glut":
 		amount = float(data.get("chew", 16.0)) * damage_multiplier
+	var opening_hit := false
 	if (role == "crow" or role == "cow") and crow_fresh and foe != null and _along(foe) <= reach + 8.0:
 		amount = float(data.get("opening", amount)) * damage_multiplier
 		crow_fresh = false
+		opening_hit = true
 	if foe != null and _along(foe) <= reach + 8.0:
 		if int(foe.lane) != lane:
 			strike_to = foe.position
 			show_strike = true
 		foe.take_damage(amount, true, from_id, reach)
+		if opening_hit and role == "cow" and _is_super() and is_instance_valid(foe) and foe.alive:
+			if foe.has_method("apply_numb"):
+				foe.apply_numb(0.5)
+			_shove(foe)
 		_after_hit(foe)
 	elif gate != null and abs(position.x - gate.front_x) <= siege + 6.0:
 		gate.take_damage(amount)
@@ -1093,12 +1116,17 @@ func _throw_lance(amount: float, foe, gate) -> void:
 		aim = Vector2(gate.front_x, position.y - 8.0)
 		shoot = true
 	if shoot:
-		battle.fire_arrow(from, aim, amount, side, Color("d7c4a2"), reach + 80.0, lane, false, true, false, "javelin", "", 0.0, 0.0, "lance", self)
+		var splash_r := 0.0
+		if _is_super():
+			splash_r = 110.0
+		battle.fire_arrow(from, aim, amount, side, Color("d7c4a2"), reach + 80.0, lane, false, true, false, "javelin", "", 0.0, splash_r, "lance", self)
 		Sfx.play("hit_pierce", randf_range(1.12, 1.28), -5.0)
 	_spend_throw()
 
 
 func _spend_throw() -> void:
+	if _is_super():
+		return
 	throws_left = maxi(0, throws_left - 1)
 	if throws_left > 0:
 		return
@@ -1113,7 +1141,8 @@ func _spend_throw() -> void:
 
 func _drum_targets() -> Array:
 	var picked: Array = []
-	for _slot in 3:
+	var slots := 6 if _is_super() else 3
+	for _slot in slots:
 		var best = null
 		var best_score := -1.0
 		for ally in battle.support_candidates(side):
@@ -1188,17 +1217,76 @@ func _halted_by_air(delta: float) -> bool:
 
 
 func _smog(delta: float) -> void:
+	var life := 25.0 if _is_super() else 15.0
 	smoke_tick -= delta
 	if smoke_tick <= 0.0:
 		smoke_tick = 0.42
-		battle.drop_smoke(position, lane, side)
+		battle.drop_smoke(position, lane, side, life)
 	var gate = battle.gate_for_attacker(side)
 	if gate != null and abs(position.x - gate.front_x) <= 28.0:
 		moving = false
 		return
 	moving = true
+	if _is_super():
+		grenade_tick -= delta
+		if grenade_tick <= 0.0:
+			grenade_tick = 1.0
+			_lob_grenade()
 	_walk(delta)
 	_clamp_x()
+
+
+func _lob_grenade() -> void:
+	if battle == null or battle.lane_ys.is_empty():
+		return
+	var road: int = randi() % int(battle.lane_ys.size())
+	var x0 := minf(float(battle.player_front), float(battle.enemy_front))
+	var x1 := maxf(float(battle.player_front), float(battle.enemy_front))
+	var span := maxf(1.0, x1 - x0)
+	var cover := span * 0.25
+	var start := x0
+	if span > cover:
+		start = x0 + randf() * (span - cover)
+	battle.drop_smoke_span(road, side, start, start + cover, 25.0)
+
+
+func _heal_group(patients: Array, clear_hold: bool) -> void:
+	var healed := 40.0 * float(data.get("rank_factor", 1.0))
+	for patient in patients:
+		if patient == null or not is_instance_valid(patient) or not patient.alive:
+			continue
+		patient.hp = minf(patient.max_hp, patient.hp + healed)
+		if clear_hold and patient.has_method("clear_numb"):
+			patient.clear_numb()
+		if "heal_flash" in patient:
+			patient.heal_flash = 0.55
+		battle.float_text(patient.position + Vector2(0, -46), "+%d" % int(round(healed)), Color("8ee0a2"))
+	if not patients.is_empty():
+		heal_flash = 0.55
+		Sfx.play("heal", randf_range(0.96, 1.05), -8.0)
+
+
+func _highest_in_reach():
+	var reach := float(data["reach"])
+	var best = null
+	var best_score := -1.0
+	var best_along := 100000.0
+	for foe in battle.hostile_targets(side):
+		if foe == null or not is_instance_valid(foe) or not foe.alive:
+			continue
+		if _ignores_perch(foe):
+			continue
+		var along := _along(foe)
+		if along < -8.0 or along > reach + 8.0:
+			continue
+		var score := 0.0
+		if foe.has_method("damage_rating"):
+			score = float(foe.damage_rating())
+		if score > best_score + 0.01 or (absf(score - best_score) <= 0.01 and along < best_along):
+			best = foe
+			best_score = score
+			best_along = along
+	return best
 
 
 func _elder(delta: float) -> void:
