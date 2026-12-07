@@ -63,6 +63,7 @@ var strike_sent: bool = false
 var act_tool: String = "katana"
 var pending_kind: String = ""
 var numb: float = 0.0
+var web_left: float = 0.0
 var bone_t: float = 0.0
 var zap_t: float = 0.0
 var root_left: float = 0.0
@@ -174,7 +175,16 @@ func show_zap() -> void:
 	queue_redraw()
 
 
-func take_damage(amount: float, quiet: bool = false, _from_id: String = "", _from_reach: float = -1.0, dealer_side: int = -99) -> bool:
+func apply_web(seconds: float) -> void:
+	web_left = maxf(web_left, seconds)
+	queue_redraw()
+
+
+func webbed() -> bool:
+	return web_left > 0.0 and alive
+
+
+func take_damage(amount: float, quiet: bool = false, from_id: String = "", _from_reach: float = -1.0, dealer_side: int = -99) -> bool:
 	if not alive or invuln > 0.0:
 		return false
 	var dealer := dealer_side
@@ -195,9 +205,12 @@ func take_damage(amount: float, quiet: bool = false, _from_id: String = "", _fro
 	battle.float_text(position + Vector2(0, -58), str(int(round(amount))), Color("ffd27a"))
 	if not quiet:
 		Sfx.play("hit", 1.08, -6.0)
+	var shared := web_left > 0.0 and (from_id == "storm" or from_id == "fire" or from_id == "freeze" or from_id == "ice" or from_id == "water")
 	if hp <= 0.0:
 		hp = 0.0
 		_go_down()
+	if shared and battle != null and battle.has_method("share_web"):
+		battle.share_web(self, amount)
 	return true
 
 
@@ -226,6 +239,10 @@ func _process(delta: float) -> void:
 	home_lock = maxf(0.0, home_lock - delta)
 	gust_lock = maxf(0.0, gust_lock - delta)
 	numb = maxf(0.0, numb - delta)
+	var web_was := web_left
+	web_left = maxf(0.0, web_left - delta)
+	if web_left > 0.0 or web_was > 0.0:
+		queue_redraw()
 	bone_t = maxf(0.0, bone_t - delta)
 	var zap_was := zap_t
 	zap_t = maxf(0.0, zap_t - delta)
@@ -840,6 +857,11 @@ func _sync_muzzle() -> void:
 
 
 func _draw() -> void:
+	if web_left > 0.02 and alive:
+		var silk := Color(0.92, 0.94, 0.86, 0.9)
+		draw_arc(Vector2(0, -28), 22.0, 0.3, PI - 0.3, 7, silk, 1.6)
+		draw_line(Vector2(-16, -40), Vector2(16, -16), silk, 1.4)
+		draw_line(Vector2(-14, -14), Vector2(18, -36), silk, 1.4)
 	if zap_t <= 0.02 or not alive:
 		return
 	Stamp.paint_shock(self, zap_t, bob_time)

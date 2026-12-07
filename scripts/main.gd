@@ -1713,6 +1713,26 @@ func _super_line(id: String) -> String:
 			return "One bigger shell comes out on the hero's road. Blood becomes three times, damage becomes twice, and speed becomes twice. Each hit knocks one enemy back and holds them dizzy for 1 second."
 		"howler":
 			return "One howler comes out for each fighter with a long reach, and each howler hits its own target. That hit deals four times damage. For 6 seconds after the call, every new long-reach fighter, including a leveling caster or a healing caster, draws one more howler."
+		"storm":
+			return "One bigger storm comes out on the hero's road. Blood becomes twice, damage becomes twice, and speed stays the same. The lightning holds fighters still for twice as long."
+		"oni":
+			return "One bigger oni comes out on the hero's road. Blood becomes twice, damage becomes twice, and speed stays the same. Each hit gives it back the same amount of blood."
+		"elder":
+			return "One bigger elder comes out on the hero's road. Blood becomes twice, damage becomes twice, and speed stays the same. It strikes only enemies."
+		"glut":
+			return "One bigger glut comes out on the hero's road. Blood becomes twice. It eats three enemy fighters, then sits for 5 seconds and heals the blood those three had."
+		"moth":
+			return "Three bigger moths come out on the hero's road. Blood becomes twice, and damage becomes twice."
+		"brood":
+			return "Three bigger broods come out, one on each road. Blood becomes twice, and damage becomes twice. Each one spits a web that lasts 4 seconds. Storm, fire, freezing, and water hit every webbed enemy for the same amount. When it dies, four lings crawl out where it fell."
+		"knives":
+			return "Nine bigger knives come out, three on each road. Blood becomes three times, damage becomes three times, and speed becomes twice."
+		"firebow":
+			return "One bigger firebow comes out on the hero's road. Blood becomes twice, and damage becomes twice. Each shot looses three arrows at once."
+		"fan":
+			return "One bigger fan comes out on the hero's road. Blood becomes twice. The gust also blows a berserker, and it blows once every 5 seconds."
+		"ward":
+			return "One bigger ward comes out on the hero's road. Blood becomes three times, damage becomes twice, and speed becomes twice. Each hit knocks one enemy back and holds them dizzy for 1 second."
 		_:
 			return "No superpower."
 

@@ -1466,8 +1466,10 @@ func _spawn_squad(entry: Dictionary, squad: int) -> void:
 		plan = [0, 0, 0, 1, 1, 1, 1, 2, 2, 2]
 	elif id == "runner":
 		plan = [0, 0, 0, 1, 1, 1, 2, 2, 2]
-	elif id == "viper":
+	elif id == "viper" or id == "brood":
 		plan = [0, 1, 2]
+	elif id == "knives":
+		plan = [0, 0, 0, 1, 1, 1, 2, 2, 2]
 	if not plan.is_empty():
 		var roads := maxi(lane_ys.size(), 1)
 		var seen: Dictionary = {}
@@ -1490,7 +1492,7 @@ func _spawn_squad(entry: Dictionary, squad: int) -> void:
 			_spawn(copy, 0, n_body % sword_roads, float(int(n_body / sword_roads)) * 28.0)
 			n_body += 1
 		return
-	if id == "suicide" or id == "herald" or id == "shell":
+	if id == "suicide" or id == "herald" or id == "shell" or id == "storm" or id == "oni" or id == "elder" or id == "glut" or id == "moth" or id == "firebow" or id == "fan" or id == "ward":
 		var road := 1
 		if hero != null and is_instance_valid(hero):
 			road = int(hero.lane)
@@ -4123,7 +4125,7 @@ func _hurt_circle(caster, center: Vector2, radius: float, amount: float) -> void
 		var at: Vector2 = body.position
 		if at.distance_to(center) > radius:
 			continue
-		body.take_damage(amount, true, "hero", 400.0)
+		body.take_damage(amount, true, "fire", 400.0)
 	arm_strike(null, -2)
 
 
@@ -4214,7 +4216,7 @@ func _hurt_forward(caster, x0: float, x1: float, amount: float) -> void:
 			continue
 		if not _in_any_lane(body, x0, x1):
 			continue
-		body.take_damage(amount, true, "hero", 400.0)
+		body.take_damage(amount, true, "freeze", 400.0)
 	arm_strike(null, -2)
 
 
@@ -4500,13 +4502,15 @@ func spread_road(road: int, toward_x: float, walls: Array) -> void:
 	queue_redraw()
 
 
-func blow_road(road: int, attacker_side: int, amount: float, from_id: String, fan_x: float) -> void:
+func blow_road(road: int, attacker_side: int, amount: float, from_id: String, fan_x: float, through_berserker: bool = false) -> void:
 	arm_strike(null, attacker_side)
 	var road_len := absf(enemy_front - player_front)
 	var push := road_len * 0.25
 	var moved_any := false
 	var cover_side := 1 - attacker_side
-	var walls := _gust_walls(road, cover_side)
+	var walls: Array = []
+	if not through_berserker:
+		walls = _gust_walls(road, cover_side)
 	var bodies: Array = []
 	for unit in units:
 		if is_instance_valid(unit) and unit.alive:
@@ -4525,7 +4529,7 @@ func blow_road(road: int, attacker_side: int, amount: float, from_id: String, fa
 		if int(body.side) == attacker_side:
 			continue
 		# A living berserker of that side stops the shove, the hit, and the fire stretch.
-		if _gust_spares(body, walls):
+		if not through_berserker and _gust_spares(body, walls):
 			continue
 		if body.has_method("take_damage"):
 			body.take_damage(amount, true, from_id, 1200.0)
@@ -4654,20 +4658,43 @@ func _tick_smokes(delta: float) -> void:
 
 func _hatch_lings(parent) -> void:
 	var entry := Catalog.find_in(enemy_roster, "ling")
-	if entry.is_empty():
+	if entry.is_empty() or parent == null or not is_instance_valid(parent):
 		return
 	var road := int(parent.lane)
 	var at: Vector2 = parent.position
-	for hatch_i in 3:
-		if _count(1) >= MAX_SIDE:
+	var born_side := int(parent.side)
+	var count := 3
+	if bool(parent.data.get("super", false)):
+		count = 4
+	var hatch_i := 0
+	while hatch_i < count:
+		if _count(born_side) >= MAX_SIDE:
 			return
-		var copy := _scaled_enemy(entry)
+		var copy := entry.duplicate()
+		if born_side == 1:
+			copy = _scaled_enemy(entry)
 		copy["child"] = true
-		copy["bounty"] = 1
-		_spawn(copy, 1)
-		var born = units[units.size() - 1]
-		born.lane = road
-		born.position = Vector2(at.x + float(hatch_i - 1) * 16.0, lane_y(road))
+		copy["bounty"] = 1 if born_side == 1 else 0
+		var drop_x := at.x + float(hatch_i) * 18.0 - float(count - 1) * 9.0
+		_spawn(copy, born_side, road, 0.0, Vector2(drop_x, lane_y(road)))
+		hatch_i += 1
+
+
+func share_web(victim, amount: float) -> void:
+	if amount <= 0.0:
+		return
+	var crowd: Array = []
+	for unit in units:
+		if unit == victim or not is_instance_valid(unit) or not unit.alive:
+			continue
+		if unit.has_method("webbed") and bool(unit.webbed()):
+			crowd.append(unit)
+	if hero != null and hero != victim and is_instance_valid(hero) and hero.alive and hero.has_method("webbed") and bool(hero.webbed()):
+		crowd.append(hero)
+	if foe != null and foe != victim and is_instance_valid(foe) and foe.alive and foe.has_method("webbed") and bool(foe.webbed()):
+		crowd.append(foe)
+	for body in crowd:
+		body.take_damage(amount, true, "web", 0.0)
 
 
 func _tick_hazards(delta: float) -> void:

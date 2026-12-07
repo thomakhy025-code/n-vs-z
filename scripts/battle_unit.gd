@@ -54,6 +54,9 @@ var pending_gate = null
 var boss_marks: Array[Vector2] = []
 var net_id: int = 0
 var numb: float = 0.0
+var web_left: float = 0.0
+var glut_eaten: int = 0
+var glut_feast: float = 0.0
 var bone_t: float = 0.0
 var zap_t: float = 0.0
 var perched: bool = false
@@ -238,6 +241,14 @@ func is_perched() -> bool:
 	return perched
 
 
+func apply_web(seconds: float) -> void:
+	web_left = maxf(web_left, seconds)
+
+
+func webbed() -> bool:
+	return web_left > 0.0 and alive
+
+
 func apply_numb(seconds: float) -> void:
 	numb = maxf(numb, seconds)
 	winding = false
@@ -320,11 +331,22 @@ func take_damage(amount: float, quiet: bool = false, from_id: String = "", from_
 		_reflect_thorn(amount)
 	if hp <= 0.0:
 		if _open_next_life():
+			_share_magic(amount, from_id)
 			return true
 		hp = 0.0
 		alive = false
 		_report_down()
+	_share_magic(amount, from_id)
 	return true
+
+
+func _share_magic(amount: float, from_id: String) -> void:
+	if web_left <= 0.0 or amount <= 0.0:
+		return
+	if from_id != "storm" and from_id != "fire" and from_id != "freeze" and from_id != "ice" and from_id != "water":
+		return
+	if battle != null and battle.has_method("share_web"):
+		battle.share_web(self, amount)
 
 
 func _report_down() -> void:
@@ -406,6 +428,7 @@ func _process(delta: float) -> void:
 	blink_wait = maxf(0.0, blink_wait - delta)
 	bob_time += delta
 	numb = maxf(0.0, numb - delta)
+	web_left = maxf(0.0, web_left - delta)
 	bone_t = maxf(0.0, bone_t - delta)
 	zap_t = maxf(0.0, zap_t - delta)
 	bolt_t = maxf(0.0, bolt_t - delta)
@@ -962,13 +985,21 @@ func _resolve_strike() -> void:
 			gate.take_damage(amount)
 		return
 	if role == "aoe" or role == "suicide":
+		var drunk := 0.0
 		for marked_body in battle.hostile_targets(side):
 			if int(marked_body.lane) != lane and not battle.is_boss(marked_body):
 				continue
 			if abs(marked_body.position.x - position.x) <= reach:
-				marked_body.take_damage(amount, true, from_id, reach)
+				if marked_body.take_damage(amount, true, from_id, reach) == true:
+					drunk += amount
 		if gate != null and abs(position.x - gate.front_x) <= reach + 8.0:
 			gate.take_damage(amount)
+			drunk += amount
+		if _is_super() and from_id == "oni" and drunk > 0.0 and alive:
+			var gained := minf(drunk, maxf(0.0, max_hp - hp))
+			hp += gained
+			if gained >= 1.0:
+				battle.float_text(position + Vector2(0, -46), "+%d" % int(round(gained)), Color("8ee0a2"))
 		if role == "suicide":
 			Sfx.play("explode", randf_range(0.92, 1.05), -3.0)
 			take_damage(float(data.get("self_damage", 40)), true, from_id)
@@ -1009,7 +1040,7 @@ func _fan(delta: float) -> void:
 
 func _strike_fan(amount: float) -> void:
 	lunge = 1.0
-	battle.blow_road(lane, side, amount, str(data.get("id", "")), position.x)
+	battle.blow_road(lane, side, amount, str(data.get("id", "")), position.x, _is_super())
 
 
 func _loose_shot(amount: float, foe, gate) -> void:
@@ -1036,7 +1067,16 @@ func _loose_shot(amount: float, foe, gate) -> void:
 		aim = Vector2(gate.front_x, position.y - 16.0)
 		shoot = true
 	if shoot:
-		battle.fire_arrow(position + Vector2(0, -16), aim, amount, side, tint, reach + 40.0, lane, false, true, cross, from_id, hazard, burn)
+		var shots := 1
+		if _is_super() and role == "firebow":
+			shots = 3
+		var shot_i := 0
+		while shot_i < shots:
+			var lift := 0.0
+			if shots > 1:
+				lift = (float(shot_i) - 1.0) * 14.0
+			battle.fire_arrow(position + Vector2(0, -16), aim + Vector2(0, lift), amount, side, tint, reach + 40.0, lane, false, true, cross, from_id, hazard, burn)
+			shot_i += 1
 	if role == "javelin":
 		_spend_throw()
 
@@ -1145,7 +1185,7 @@ func _smog(delta: float) -> void:
 
 
 func _elder(delta: float) -> void:
-	var mark = _nearest_anybody()
+	var mark = _nearest_enemy() if _is_super() else _nearest_anybody()
 	if mark == null:
 		moving = true
 		_walk(delta, 0.45)
@@ -1160,6 +1200,21 @@ func _elder(delta: float) -> void:
 	moving = true
 	_walk(delta)
 	_clamp_x()
+
+
+func _nearest_enemy():
+	var best = null
+	var best_d := 100000.0
+	for body in battle.hostile_targets(side):
+		if body == null or not is_instance_valid(body) or not body.alive:
+			continue
+		if int(body.lane) != lane and not battle.is_berserker(body) and not battle.is_boss(body):
+			continue
+		var dist := absf(float(body.position.x) - position.x)
+		if dist < best_d:
+			best_d = dist
+			best = body
+	return best
 
 
 func _nearest_anybody():
@@ -1253,6 +1308,9 @@ func _wall_in_reach(reach: float) -> bool:
 
 
 func _devour(meal) -> void:
+	var meal_hp := 0.0
+	if "hp" in meal:
+		meal_hp = maxf(0.0, float(meal.hp))
 	if meal.has_method("_report_down"):
 		meal.hp = 0.0
 		meal.alive = false
@@ -1260,12 +1318,25 @@ func _devour(meal) -> void:
 	elif meal.has_method("_go_down"):
 		meal.hp = 0.0
 		meal._go_down()
-	hp = minf(max_hp, hp + max_hp * 0.2)
-	sit_left = 5.0
 	act = 1.0
 	lunge = 1.0
 	battle.float_text(position + Vector2(0, -42), "eat", Color("e24b3b"))
 	Sfx.play("hit", 0.72, -6.0)
+	if _is_super():
+		glut_eaten += 1
+		glut_feast += meal_hp
+		if glut_eaten < 3:
+			return
+		var gain := minf(glut_feast, maxf(0.0, max_hp - hp))
+		hp += gain
+		sit_left = 5.0
+		glut_eaten = 0
+		glut_feast = 0.0
+		if gain >= 1.0:
+			battle.float_text(position + Vector2(0, -58), "+%d" % int(round(gain)), Color("8ee0a2"))
+		return
+	hp = minf(max_hp, hp + max_hp * 0.2)
+	sit_left = 5.0
 
 
 func _gunshot(amount: float, foe, gate, reach: float) -> void:
@@ -1581,7 +1652,7 @@ func _burst_storm(amount: float, reach: float, gate) -> void:
 			var zapped = foe_body.take_damage(amount, true, "storm", reach)
 			if zapped == true and is_instance_valid(foe_body) and foe_body.alive:
 				if foe_body.has_method("apply_numb"):
-					foe_body.apply_numb(1.0)
+					foe_body.apply_numb(2.0 if _is_super() else 1.0)
 				if foe_body.has_method("show_bones"):
 					foe_body.show_bones()
 				if foe_body.has_method("show_zap"):
@@ -1651,7 +1722,7 @@ func _land_storm(target) -> void:
 		var zapped = struck.take_damage(storm_amount, true, "storm", storm_reach)
 		if zapped == true and is_instance_valid(struck) and struck.alive:
 			if struck.has_method("apply_numb"):
-				struck.apply_numb(1.0)
+				struck.apply_numb(2.0 if _is_super() else 1.0)
 			if struck.has_method("show_bones"):
 				struck.show_bones()
 			if struck.has_method("show_zap"):
@@ -1929,7 +2000,7 @@ func _sync_bars() -> void:
 		bits |= 2
 	if bolt_t > 0.02:
 		bits |= 4
-	if bone_t > 0.02 or numb > 0.02:
+	if bone_t > 0.02 or numb > 0.02 or web_left > 0.02:
 		bits |= 8
 	if level_stacks > 0:
 		bits |= 16
@@ -2007,6 +2078,11 @@ func draw_bars(ci: Node2D) -> void:
 	_draw_cast_fx(ci)
 	if bone_t > 0.0 or numb > 0.0:
 		Stamp.paint_ailment(ci, bone_t, numb, bob_time)
+	if web_left > 0.0:
+		var silk := Color(0.92, 0.94, 0.86, 0.9)
+		ci.draw_arc(Vector2(0, -16), 18.0, 0.3, PI - 0.3, 7, silk, 1.5)
+		ci.draw_line(Vector2(-14, -26), Vector2(14, -8), silk, 1.3)
+		ci.draw_line(Vector2(-12, -6), Vector2(16, -24), silk, 1.3)
 	if zap_t > 0.02:
 		Stamp.paint_shock(ci, zap_t, bob_time)
 	if role == "drum" or role == "aria":
@@ -2209,12 +2285,28 @@ func _after_hit(foe) -> void:
 	if not _is_super():
 		return
 	var id := str(data.get("id", ""))
-	if (id == "shield" or id == "shell") and foe != null and is_instance_valid(foe) and foe.alive:
+	if (id == "shield" or id == "shell" or id == "ward") and foe != null and is_instance_valid(foe) and foe.alive:
 		if foe.has_method("apply_numb"):
 			foe.apply_numb(1.0)
 		_shove(foe)
 	if (id == "lancer" or id == "saber") and super_phase == "":
 		_note_chain(foe)
+	if id == "brood":
+		_spit_web()
+
+
+func _spit_web() -> void:
+	var reach := float(data.get("reach", 70.0))
+	for body in battle.hostile_targets(side):
+		if body == null or not is_instance_valid(body) or not body.alive:
+			continue
+		if int(body.lane) != lane and not battle.is_berserker(body) and not battle.is_boss(body):
+			continue
+		if absf(float(body.position.x) - position.x) > reach + 8.0:
+			continue
+		if body.has_method("apply_web"):
+			body.apply_web(4.0)
+	lunge = 1.0
 
 
 func _shove(body) -> void:
