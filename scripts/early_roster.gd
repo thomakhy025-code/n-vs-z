@@ -173,7 +173,7 @@ static func line(id: String) -> String:
 		"ward":
 			return "Ward. A great shield, and a great deal of blood."
 		"javelin":
-			return "Javelin. It throws long shots, then fights up close."
+			return "Javelin. It throws lances in an arc, then fights with a sword."
 		"drum":
 			return "Drum. It deals no damage. It lifts three allies at once."
 		"crow":

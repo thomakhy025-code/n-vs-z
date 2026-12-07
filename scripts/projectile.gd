@@ -24,6 +24,11 @@ var splash: float = 0.0
 var shot_style: String = ""
 var shot_owner = null
 var trail: Array[Vector2] = []
+var arc: bool = false
+var gravity: float = 0.0
+var flight: float = 0.0
+var flight_max: float = 0.0
+var aim_point: Vector2 = Vector2.ZERO
 var _shaft: Sprite2D
 var _flick_a: Sprite2D
 var _flick_b: Sprite2D
@@ -48,6 +53,10 @@ func setup(from: Vector2, aim: Vector2, amount: float, side: int, color: Color, 
 	splash = splash_reach
 	shot_style = style
 	shot_owner = owner
+	if style == "lance":
+		_arm_lance(from, aim)
+		z_index = 640
+		return
 	var delta := aim - from
 	if not seek_cross:
 		delta.y = 0.0
@@ -70,6 +79,8 @@ func _ready() -> void:
 		dir = Vector2.RIGHT
 	_shaft.rotation = dir.angle()
 	add_child(_shaft)
+	if arc:
+		_shaft.visible = false
 	if shot_style == "road":
 		cosmetic = true
 		_shaft.scale = Vector2(2.6, 2.6)
@@ -99,9 +110,16 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not flying or battle == null or battle.finished or battle.paused:
 		return
+	if arc:
+		velocity.y += gravity * delta
+		flight += delta
+		queue_redraw()
 	var step := velocity * delta
 	position += step
 	traveled += step.length()
+	if arc and (flight >= flight_max or _passed_mark()):
+		_land_lance()
+		return
 	if hazard == "fire":
 		if from_id == "hero":
 			trail.append(position)
@@ -180,6 +198,76 @@ func _drop_hazard(at: Vector2, road: int) -> void:
 func _hit_road() -> void:
 	if battle != null and battle.has_method("strike_road"):
 		battle.strike_road(lane, damage, shooter_side, shot_owner, from_id)
+
+
+func _arm_lance(from: Vector2, aim: Vector2) -> void:
+	arc = true
+	aim_point = aim
+	road_y = aim.y
+	max_dist = 4000.0
+	var dx := aim.x - from.x
+	var span := maxf(absf(dx), 48.0)
+	flight_max = clampf(span / 540.0, 0.38, 1.05)
+	var arc_h := clampf(span * 0.28, 56.0, 150.0)
+	var mid_y := minf(from.y, aim.y) - arc_h
+	gravity = 4.0 * (aim.y - 2.0 * mid_y + from.y) / (flight_max * flight_max)
+	var vy := (aim.y - from.y) / flight_max - 0.5 * gravity * flight_max
+	velocity = Vector2(dx / flight_max, vy)
+
+
+func _passed_mark() -> bool:
+	if flight < flight_max * 0.45:
+		return false
+	var past := (position.x - aim_point.x) * velocity.x
+	return past > 16.0 and absf(position.y - road_y) < 42.0
+
+
+func _land_lance() -> void:
+	if not flying or battle == null:
+		return
+	flying = false
+	var best = null
+	var best_d := 42.0
+	for foe in battle.hostile_targets(shooter_side):
+		if _perch_miss(foe):
+			continue
+		if not battle.is_boss(foe) and int(foe.lane) != lane:
+			continue
+		var gap := absf(float(foe.position.x) - aim_point.x)
+		if gap < best_d:
+			best_d = gap
+			best = foe
+	battle.arm_strike(shot_owner, shooter_side)
+	if best != null:
+		best.take_damage(damage, false, from_id, max_dist)
+	elif hits_gate:
+		var gate = battle.gate_for_attacker(shooter_side)
+		if gate != null and gate.hp > 0.0 and absf(gate.front_x - aim_point.x) <= 36.0:
+			gate.take_damage(damage)
+	battle.arm_strike(null, -2)
+	_end()
+
+
+func _draw() -> void:
+	if not arc or not flying:
+		return
+	var shade := Vector2(0.0, road_y - position.y)
+	draw_circle(shade, 6.0, Color(0, 0, 0, 0.22))
+	var dir := velocity
+	if dir.length() < 1.0:
+		dir = Vector2.RIGHT
+	else:
+		dir = dir.normalized()
+	var tail := -dir * 18.0
+	var neck := dir * 8.0
+	var tip := dir * 22.0
+	var side := Vector2(-dir.y, dir.x)
+	draw_line(tail, neck, Color("8a6844"), 3.6)
+	draw_colored_polygon(PackedVector2Array([
+		neck + side * 3.4,
+		neck - side * 3.4,
+		tip,
+	]), Color("e7eef6"))
 
 
 func _end() -> void:

@@ -3155,7 +3155,7 @@ static func _paint_court(ci: CanvasItem, paint: String, phase: String, beat: int
 		"ward":
 			_court_ward(ci, step, chop)
 		"javelin":
-			_court_javelin(ci, step, chop, phase, spears)
+			_court_javelin(ci, step, phase, spears, beat)
 		"drum":
 			_court_drum(ci, step, chop, phase, clock)
 		"crow":
@@ -3320,35 +3320,73 @@ static func _court_ward(ci: CanvasItem, step: float, chop: float) -> void:
 	_dot(ci, Vector2(5.4, -33), 1.1, Color("d7e6f2"))
 
 
-static func _court_javelin(ci: CanvasItem, step: float, chop: float, phase: String, spears: int) -> void:
+static func _court_javelin(ci: CanvasItem, step: float, phase: String, spears: int, beat: int) -> void:
 	var chest := _court_person(ci, Color("243048"), Color("c4a574"), step)
-	var wood := Color("8a6844")
-	var steel := Color("d5dde6")
+	var shoulder := chest + Vector2(8, 4)
 	if spears <= 0:
-		var hand := chest + Vector2(4, 6)
-		var tip := hand + Vector2(8.0 + clampf(chop, 0.0, 1.0) * 14.0, -6.0)
-		_court_blade(ci, hand, tip)
+		_javelin_sword(ci, chest, shoulder, phase, beat)
 		return
 	var carried := mini(spears, 3)
 	for lance_i in carried:
-		var base := chest + Vector2(-12.0 - float(lance_i) * 4.0, 8.0)
-		var top := base + Vector2(-2.0 + float(lance_i) * 5.0, -28.0)
-		_line(ci, base, top, wood, 2.6)
-		_poly(ci, PackedVector2Array([
-			top + Vector2(-3.0, 1.0),
-			top + Vector2(3.0, 1.0),
-			top + Vector2(0.0, -8.0),
-		]), steel)
+		var base := chest + Vector2(-14.0 - float(lance_i) * 3.0, 6.0)
+		var top := base + Vector2(-4.0 + float(lance_i) * 3.0, -30.0)
+		_lance(ci, base, top)
+	var hand := chest + Vector2(10, -6)
+	var tip := hand + Vector2(8, -22)
+	if phase != "act":
+		_arm(ci, shoulder, hand, Color("e7c2a4"), Color("243048"), 3.4)
+		_lance(ci, hand, tip)
+		return
+	if beat <= 0:
+		hand = chest + Vector2(-8, -16)
+		tip = hand + Vector2(-12, -14)
+	elif beat == 1:
+		hand = chest + Vector2(2, -24)
+		tip = hand + Vector2(4, -16)
+	elif beat == 2:
+		hand = chest + Vector2(16, -6)
+		tip = hand + Vector2(24, 2)
+	else:
+		hand = chest + Vector2(18, 4)
+		tip = hand
+	_arm(ci, shoulder, hand, Color("e7c2a4"), Color("243048"), 3.4)
+	if beat < 3:
+		_lance(ci, hand, tip)
+
+
+static func _lance(ci: CanvasItem, grip: Vector2, tip: Vector2) -> void:
+	var dir := tip - grip
+	if dir.length() < 1.0:
+		return
+	dir = dir.normalized()
+	var side := Vector2(-dir.y, dir.x)
+	var neck := tip - dir * 8.0
+	_line(ci, grip, neck, Color("8a6844"), 2.8)
+	_poly(ci, PackedVector2Array([
+		neck + side * 3.2,
+		neck - side * 3.2,
+		tip,
+	]), Color("e7eef6"))
+
+
+static func _javelin_sword(ci: CanvasItem, chest: Vector2, shoulder: Vector2, phase: String, beat: int) -> void:
+	var hand := chest + Vector2(6, 4)
+	var tip := hand + Vector2(10, 8)
 	if phase == "act":
-		var hand := chest + Vector2(2, -2)
-		var reach := 14.0 + clampf(chop, 0.0, 1.0) * 22.0
-		var tip := hand + Vector2(reach, -2)
-		_line(ci, hand, tip, wood, 2.6)
-		_poly(ci, PackedVector2Array([
-			tip + Vector2(-2, 3),
-			tip + Vector2(-2, -3),
-			tip + Vector2(8, 0),
-		]), steel)
+		if beat <= 0:
+			hand = chest + Vector2(-2, -2)
+			tip = hand + Vector2(-10, -18)
+		elif beat == 1:
+			hand = chest + Vector2(4, -8)
+			tip = hand + Vector2(2, -20)
+		elif beat == 2:
+			hand = chest + Vector2(12, 0)
+			tip = hand + Vector2(20, 6)
+		else:
+			hand = chest + Vector2(8, 6)
+			tip = hand + Vector2(8, 12)
+	_arm(ci, shoulder, hand, Color("e7c2a4"), Color("243048"), 3.4)
+	_court_blade(ci, hand, tip)
 
 
 static func _court_drum(ci: CanvasItem, step: float, chop: float, phase: String, clock: float) -> void:

@@ -949,7 +949,10 @@ func _resolve_strike() -> void:
 	var reach := float(data["reach"])
 	var siege := minf(reach, 150.0)
 	var from_id := str(data.get("id", ""))
-	if role == "firebow" or role == "javelin":
+	if role == "javelin":
+		_throw_lance(amount, foe, gate)
+		return
+	if role == "firebow":
 		_loose_shot(amount, foe, gate)
 		return
 	if role == "buck" or role == "scope":
@@ -1077,8 +1080,22 @@ func _loose_shot(amount: float, foe, gate) -> void:
 				lift = (float(shot_i) - 1.0) * 14.0
 			battle.fire_arrow(position + Vector2(0, -16), aim + Vector2(0, lift), amount, side, tint, reach + 40.0, lane, false, true, cross, from_id, hazard, burn)
 			shot_i += 1
-	if role == "javelin":
-		_spend_throw()
+func _throw_lance(amount: float, foe, gate) -> void:
+	var reach := float(data["reach"])
+	var siege := minf(reach, 150.0)
+	var from := position + Vector2(facing * 10.0, -30.0)
+	var aim := Vector2.ZERO
+	var shoot := false
+	if foe != null and _along(foe) <= reach + 8.0:
+		aim = Vector2(float(foe.position.x), float(foe.position.y) - 10.0)
+		shoot = true
+	elif gate != null and abs(position.x - gate.front_x) <= siege + 6.0:
+		aim = Vector2(gate.front_x, position.y - 8.0)
+		shoot = true
+	if shoot:
+		battle.fire_arrow(from, aim, amount, side, Color("d7c4a2"), reach + 80.0, lane, false, true, false, "javelin", "", 0.0, 0.0, "lance", self)
+		Sfx.play("hit_pierce", randf_range(1.12, 1.28), -5.0)
+	_spend_throw()
 
 
 func _spend_throw() -> void:
