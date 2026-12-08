@@ -190,6 +190,7 @@ static func _pose(slot: int, look: Dictionary, extra: Dictionary) -> Dictionary:
 		"loading": loading,
 		"sit": sit,
 		"tale": "",
+		"slot": slot,
 	}
 
 
@@ -251,6 +252,7 @@ class BakeHost extends Node:
 		else:
 			vp = _viewport(Vector2i(int(baker.STRIDE) * int(baker.SLOTS), int(baker.CELL_H)))
 			var drawer := SheetDrawer.new()
+			drawer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			drawer.look = look
 			drawer.extra = baker.call("_extra", bits)
 			drawer.bake_script = baker

@@ -1967,8 +1967,6 @@ func _sync_body() -> void:
 
 func _place_sprite() -> void:
 	var sc := _body_scale()
-	if str(data.get("id", "")) == "sword":
-		sc *= 1.25
 	var bob := 0.0
 	if moving and alive and debut <= 0.0:
 		bob = sin(bob_time * 8.0) * 1.5

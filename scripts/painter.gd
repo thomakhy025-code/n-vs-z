@@ -1626,9 +1626,9 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 			_ellipse(ci, Vector2(10.0 + t * 12.0, 21.0), 8.0, 2.4, Color(1, 0.94, 0.82, 0.32 * (1.0 - t)))
 	_tilt = float(motion["tilt"])
 	if paint == "sword":
-		_paint_soft_sword(ci, chest, rear, front, tip, step, ground, phase, skin, cloth, trim)
-		if phase == "act" and beat == contact_beat(weapon) and t > 0.35:
-			_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(trim.r, trim.g, trim.b, (1.0 - t) * 0.75), 3.2)
+		_tilt = 0.0
+		_ellipse(ci, Vector2(0.0, 22.0), 26.0, 7.0, Color(0.12, 0.18, 0.1, 0.28))
+		_paint_sword_art(ci, _sword_slot(pose, phase, beat, clock))
 		_tilt = 0.0
 		return
 	if mount and not bool(look.get("sheet", false)) and worn != "night":
@@ -2512,6 +2512,39 @@ static func _back(ci: CanvasItem, chest: Vector2, faction: String, weapon: Strin
 	if weapon == "bow":
 		_box(ci, Rect2(chest.x - 13.0, chest.y - 4.0, 7.0, 13.0), cloth.lightened(0.08))
 		_line(ci, chest + Vector2(-11.0, -6.0), chest + Vector2(-9.0, -1.0), trim, 1.3)
+
+
+const SWORD_ART = [
+	preload("res://art/sword/f0.png"),
+	preload("res://art/sword/f1.png"),
+	preload("res://art/sword/f2.png"),
+	preload("res://art/sword/f3.png"),
+	preload("res://art/sword/f4.png"),
+	preload("res://art/sword/f5.png"),
+	preload("res://art/sword/f6.png"),
+	preload("res://art/sword/f7.png"),
+]
+
+
+static func _sword_slot(pose: Dictionary, phase: String, beat: int, clock: float) -> int:
+	var given := int(pose.get("slot", -1))
+	if given >= 0:
+		return clampi(given, 0, 7)
+	if phase == "act":
+		return 4 + clampi(beat, 0, 3)
+	if phase == "march":
+		var stride := fposmod(clock * 8.0, TAU) / TAU
+		return clampi(int(stride * 4.0), 0, 3)
+	return 0
+
+
+static func _paint_sword_art(ci: CanvasItem, slot: int) -> void:
+	var tex: Texture2D = SWORD_ART[clampi(slot, 0, 7)]
+	var dest_h := 200.0
+	var dest_w := dest_h * float(tex.get_width()) / float(tex.get_height())
+	var feet := Vector2(190.0, 348.0) * (dest_h / 380.0)
+	var origin := Vector2(0.0, 18.0) - feet
+	ci.draw_texture_rect(tex, Rect2(origin, Vector2(dest_w, dest_h)), false)
 
 
 static func _paint_soft_sword(ci: CanvasItem, chest: Vector2, rear: Vector2, front: Vector2, tip: Vector2, step: float, ground: float, phase: String, skin: Color, cloth: Color, trim: Color) -> void:
