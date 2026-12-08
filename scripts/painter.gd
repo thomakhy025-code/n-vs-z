@@ -1590,6 +1590,12 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		cloth = cloth.lerp(Color.WHITE, wash)
 		trim = trim.lerp(Color.WHITE, wash)
 	var beast := str(look.get("paint", ""))
+	if _cast_shows(look):
+		_tilt = 0.0
+		_ellipse(ci, Vector2(0.0, 22.0), 16.0, 4.2, Color(0.12, 0.18, 0.1, 0.28))
+		_paint_cast_art(ci, beast, _sword_slot(pose, phase, beat, clock))
+		_tilt = 0.0
+		return
 	if _is_beast(beast):
 		_paint_beast(ci, beast, phase, beat, t, clock, pose)
 		return
@@ -2594,6 +2600,36 @@ static func _sword_frames(look: Dictionary) -> Array:
 	if bool(look.get("sheet", false)):
 		return SWORD_SHEET
 	return SWORD_ART
+
+
+static var _cast_tex: Dictionary = {}
+
+
+static func _cast_shows(look: Dictionary) -> bool:
+	var paint := str(look.get("paint", ""))
+	if paint == "" or paint == "sword" or paint == "hero":
+		return false
+	if str(look.get("dress", "")) != "":
+		return false
+	if bool(look.get("sheet", false)):
+		return false
+	return ResourceLoader.exists("res://art/cast/%s/f0.png" % paint)
+
+
+static func _paint_cast_art(ci: CanvasItem, kind: String, slot: int) -> void:
+	var use := clampi(slot, 0, 7)
+	var key := "%s:%d" % [kind, use]
+	var tex: Texture2D = _cast_tex.get(key, null)
+	if tex == null:
+		tex = load("res://art/cast/%s/f%d.png" % [kind, use])
+		if tex == null:
+			return
+		_cast_tex[key] = tex
+	var dest_h := 168.0
+	var dest_w := dest_h * float(tex.get_width()) / float(tex.get_height())
+	var feet := Vector2(190.0, 346.0) * (dest_h / 380.0)
+	var origin := Vector2(0.0, 18.0) - feet
+	ci.draw_texture_rect(tex, Rect2(origin, Vector2(dest_w, dest_h)), false)
 
 
 static func _paint_hero_art(ci: CanvasItem, slot: int) -> void:

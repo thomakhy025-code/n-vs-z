@@ -6286,6 +6286,10 @@ class CharacterStage:
 			head_y = -88.0
 			foot_y = 26.0
 			span_x = 168.0
+		if dress == "" and not sheet and kind != "sword" and kind != "hero":
+			head_y = -100.0
+			foot_y = 32.0
+			span_x = 200.0
 		var span_y := foot_y - head_y
 		var zoom := minf((size.x - 12.0) / span_x, (size.y - 16.0) / span_y)
 		zoom = clampf(zoom, 0.35, 4.2)
@@ -6374,6 +6378,10 @@ class Portrait:
 			head_y = -88.0
 			foot_y = 26.0
 			span_x = 168.0
+		if dress == "" and not sheet and kind != "sword" and kind != "hero":
+			head_y = -100.0
+			foot_y = 32.0
+			span_x = 200.0
 		var span_y := foot_y - head_y
 		var zoom := minf((size.x - 12.0) / span_x, (size.y - 8.0) / span_y)
 		if fit:
