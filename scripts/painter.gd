@@ -1619,8 +1619,9 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	var tip := chest + tip_off
 	_tilt = 0.0
 	var worn := str(look.get("dress", ""))
+	var painted_hero := paint == "hero" and worn == "" and not bool(look.get("sheet", false)) and weapon != "bow"
 	var soft_sword := paint == "sword"
-	if not soft_sword:
+	if not soft_sword and not painted_hero:
 		_ellipse(ci, Vector2(lean * 0.2, 22.0), 16.0 + absf(step) * 3.0, 4.2, Color(0, 0, 0, 0.32))
 		if phase == "act" and beat == contact_beat(weapon) and t > 0.4:
 			_ellipse(ci, Vector2(10.0 + t * 12.0, 21.0), 8.0, 2.4, Color(1, 0.94, 0.82, 0.32 * (1.0 - t)))
@@ -1670,6 +1671,12 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		_paint_sheet(ci, look, chest, rear, front, tip, step, ground, phase, beat, t, cycle, snap, mount, flash, drop)
 		if phase == "act" and beat == contact_beat(weapon) and t > 0.35 and not _is_quiet(cycle):
 			_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(trim.r, trim.g, trim.b, (1.0 - t) * 0.8), 3.0)
+		_tilt = 0.0
+		return
+	if painted_hero:
+		_tilt = 0.0
+		_ellipse(ci, Vector2(0.0, 22.0), 16.0, 4.2, Color(0.12, 0.18, 0.1, 0.28))
+		_paint_hero_art(ci, _sword_slot(pose, phase, beat, clock))
 		_tilt = 0.0
 		return
 	_back(ci, chest, faction, weapon, cloth, trim, bool(look.get("pack", true)), snap)
@@ -2514,6 +2521,16 @@ static func _back(ci: CanvasItem, chest: Vector2, faction: String, weapon: Strin
 		_line(ci, chest + Vector2(-11.0, -6.0), chest + Vector2(-9.0, -1.0), trim, 1.3)
 
 
+const HERO_ART = [
+	preload("res://art/hero/f0.png"),
+	preload("res://art/hero/f1.png"),
+	preload("res://art/hero/f2.png"),
+	preload("res://art/hero/f3.png"),
+	preload("res://art/hero/f4.png"),
+	preload("res://art/hero/f5.png"),
+	preload("res://art/hero/f6.png"),
+	preload("res://art/hero/f7.png"),
+]
 const SWORD_ART = [
 	preload("res://art/sword/f0.png"),
 	preload("res://art/sword/f1.png"),
@@ -2577,6 +2594,15 @@ static func _sword_frames(look: Dictionary) -> Array:
 	if bool(look.get("sheet", false)):
 		return SWORD_SHEET
 	return SWORD_ART
+
+
+static func _paint_hero_art(ci: CanvasItem, slot: int) -> void:
+	var tex: Texture2D = HERO_ART[clampi(slot, 0, 7)]
+	var dest_h := 168.0
+	var dest_w := dest_h * float(tex.get_width()) / float(tex.get_height())
+	var feet := Vector2(190.0, 346.0) * (dest_h / 380.0)
+	var origin := Vector2(0.0, 18.0) - feet
+	ci.draw_texture_rect(tex, Rect2(origin, Vector2(dest_w, dest_h)), false)
 
 
 static func _paint_sword_art(ci: CanvasItem, look: Dictionary, slot: int) -> void:

@@ -1247,7 +1247,7 @@ func _lay_smoke_trail(life: float) -> void:
 		smoke_armed = true
 		return
 	# The cloud is wide. Keep its front edge on ground already walked.
-	var cover := position.x - facing * 46.0
+	var cover := position.x - facing * 36.0
 	var ahead := (cover - smoke_mark) * facing
 	if ahead < 8.0:
 		if (position.x - smoke_mark) * facing < -4.0:
@@ -1256,7 +1256,7 @@ func _lay_smoke_trail(life: float) -> void:
 	var y: float = battle.lane_y(lane)
 	var guard := 0
 	while ahead >= 8.0 and guard < 12:
-		var next := smoke_mark + facing * minf(34.0, ahead)
+		var next := smoke_mark + facing * minf(58.0, ahead)
 		battle.drop_smoke(Vector2(next, y), lane, side, life)
 		smoke_mark = next
 		ahead = (cover - smoke_mark) * facing
