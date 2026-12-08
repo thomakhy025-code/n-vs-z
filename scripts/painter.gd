@@ -1627,7 +1627,7 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	_tilt = float(motion["tilt"])
 	if paint == "sword":
 		_tilt = 0.0
-		_ellipse(ci, Vector2(0.0, 22.0), 26.0, 7.0, Color(0.12, 0.18, 0.1, 0.28))
+		_ellipse(ci, Vector2(0.0, 22.0), 16.0, 4.2, Color(0.12, 0.18, 0.1, 0.28))
 		_paint_sword_art(ci, _sword_slot(pose, phase, beat, clock))
 		_tilt = 0.0
 		return
@@ -2540,9 +2540,9 @@ static func _sword_slot(pose: Dictionary, phase: String, beat: int, clock: float
 
 static func _paint_sword_art(ci: CanvasItem, slot: int) -> void:
 	var tex: Texture2D = SWORD_ART[clampi(slot, 0, 7)]
-	var dest_h := 200.0
+	var dest_h := 168.0
 	var dest_w := dest_h * float(tex.get_width()) / float(tex.get_height())
-	var feet := Vector2(190.0, 348.0) * (dest_h / 380.0)
+	var feet := Vector2(190.0, 346.0) * (dest_h / 380.0)
 	var origin := Vector2(0.0, 18.0) - feet
 	ci.draw_texture_rect(tex, Rect2(origin, Vector2(dest_w, dest_h)), false)
 

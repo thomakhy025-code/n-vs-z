@@ -6271,9 +6271,9 @@ class CharacterStage:
 		var foot_y := 24.0
 		var span_x := 78.0
 		if kind == "sword":
-			head_y = -150.0
-			foot_y = 28.0
-			span_x = 180.0
+			head_y = -64.0
+			foot_y = 26.0
+			span_x = 148.0
 		elif kind == "horse":
 			head_y = -42.0
 			foot_y = 26.0
@@ -6351,9 +6351,9 @@ class Portrait:
 		var foot_y := 24.0
 		var span_x := 78.0
 		if kind == "sword":
-			head_y = -150.0
-			foot_y = 28.0
-			span_x = 180.0
+			head_y = -64.0
+			foot_y = 26.0
+			span_x = 148.0
 		elif kind == "horse":
 			head_y = -42.0
 			foot_y = 26.0
