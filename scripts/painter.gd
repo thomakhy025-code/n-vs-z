@@ -1619,12 +1619,18 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	var tip := chest + tip_off
 	_tilt = 0.0
 	var worn := str(look.get("dress", ""))
-	var soft_sword := paint == "sword" and worn != "night" and worn != "school" and not bool(look.get("sheet", false))
+	var soft_sword := paint == "sword"
 	if not soft_sword:
 		_ellipse(ci, Vector2(lean * 0.2, 22.0), 16.0 + absf(step) * 3.0, 4.2, Color(0, 0, 0, 0.32))
 		if phase == "act" and beat == contact_beat(weapon) and t > 0.4:
 			_ellipse(ci, Vector2(10.0 + t * 12.0, 21.0), 8.0, 2.4, Color(1, 0.94, 0.82, 0.32 * (1.0 - t)))
 	_tilt = float(motion["tilt"])
+	if paint == "sword":
+		_paint_soft_sword(ci, chest, rear, front, tip, step, ground, phase, skin, cloth, trim)
+		if phase == "act" and beat == contact_beat(weapon) and t > 0.35:
+			_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(trim.r, trim.g, trim.b, (1.0 - t) * 0.75), 3.2)
+		_tilt = 0.0
+		return
 	if mount and not bool(look.get("sheet", false)) and worn != "night":
 		_horse(ci, cloth, trim, step, drop)
 	var snap := 0.0
@@ -1664,12 +1670,6 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		_paint_sheet(ci, look, chest, rear, front, tip, step, ground, phase, beat, t, cycle, snap, mount, flash, drop)
 		if phase == "act" and beat == contact_beat(weapon) and t > 0.35 and not _is_quiet(cycle):
 			_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(trim.r, trim.g, trim.b, (1.0 - t) * 0.8), 3.0)
-		_tilt = 0.0
-		return
-	if paint == "sword":
-		_paint_soft_sword(ci, chest, rear, front, tip, step, ground, phase, skin, cloth, trim)
-		if phase == "act" and beat == contact_beat(weapon) and t > 0.35:
-			_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(trim.r, trim.g, trim.b, (1.0 - t) * 0.75), 3.2)
 		_tilt = 0.0
 		return
 	_back(ci, chest, faction, weapon, cloth, trim, bool(look.get("pack", true)), snap)
@@ -2516,8 +2516,10 @@ static func _back(ci: CanvasItem, chest: Vector2, faction: String, weapon: Strin
 
 static func _paint_soft_sword(ci: CanvasItem, chest: Vector2, rear: Vector2, front: Vector2, tip: Vector2, step: float, ground: float, phase: String, skin: Color, cloth: Color, trim: Color) -> void:
 	var grow := 1.85
-	var ink := Color("1a120e")
-	var suit := cloth.lightened(0.28)
+	var ink := Color("140e0c")
+	var suit := cloth
+	if suit.get_luminance() < 0.42:
+		suit = Color("7d8aa3")
 	var held := _tilt
 	_tilt = 0.0
 	_round(ci, _grown(Vector2(step * 0.15, ground + 5.0), ground, grow), (22.0 + absf(step) * 1.6) * grow, 7.0 * grow, Color(0.16, 0.24, 0.14, 0.3))
@@ -2539,13 +2541,13 @@ static func _paint_soft_sword(ci: CanvasItem, chest: Vector2, rear: Vector2, fro
 	_round(ci, _grown(head, ground, grow), 13.4 * grow, 13.8 * grow, ink)
 	_round(ci, _grown(head + Vector2(0.8, 0.2), ground, grow), 11.0 * grow, 11.4 * grow, suit)
 	_round(ci, _grown(head + Vector2(4.8, -4.6), ground, grow), 3.6 * grow, 2.6 * grow, suit.lightened(0.26))
-	_round(ci, _grown(head + Vector2(3.6, 2.8), ground, grow), 6.0 * grow, 5.2 * grow, skin)
-	_round(ci, _grown(head + Vector2(5.0, 1.0), ground, grow), 2.2 * grow, 1.4 * grow, skin.lightened(0.16))
+	_round(ci, _grown(head + Vector2(3.2, 2.4), ground, grow), 8.2 * grow, 7.4 * grow, skin)
+	_round(ci, _grown(head + Vector2(5.2, 0.6), ground, grow), 3.0 * grow, 2.0 * grow, skin.lightened(0.18))
 	if phase == "hurt" or phase == "fall":
-		_line(ci, _grown(head + Vector2(2.0, 1.6), ground, grow), _grown(head + Vector2(6.8, 2.8), ground, grow), ink, 2.2 * grow)
+		_line(ci, _grown(head + Vector2(2.0, 1.6), ground, grow), _grown(head + Vector2(7.4, 3.2), ground, grow), ink, 2.4 * grow)
 	else:
-		_round(ci, _grown(head + Vector2(5.0, 2.0), ground, grow), 1.9 * grow, 2.2 * grow, Color("1c1614"))
-		_dot(ci, _grown(head + Vector2(5.6, 1.3), ground, grow), 0.85 * grow, Color("f7f4ee"))
+		_round(ci, _grown(head + Vector2(5.4, 2.2), ground, grow), 2.6 * grow, 3.0 * grow, Color("1c1614"))
+		_dot(ci, _grown(head + Vector2(6.2, 1.2), ground, grow), 1.15 * grow, Color("f7f4ee"))
 	_line(ci, _grown(head + Vector2(-1.4, -1.8), ground, grow), _grown(head + Vector2(7.6, -0.4), ground, grow), trim, 3.0 * grow)
 	_soft_limb(ci, _grown(chest + Vector2(2.0, 0.0), ground, grow), _grown(front, ground, grow), ink, suit.lightened(0.06), 8.2 * grow, 5.0 * grow)
 	_soft_hand(ci, _grown(front, ground, grow), ink, skin, grow)
