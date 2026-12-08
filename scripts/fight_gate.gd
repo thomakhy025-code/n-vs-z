@@ -395,9 +395,6 @@ func _add_call(out: PackedStringArray, seen: Dictionary, kind: String) -> void:
 class SoldierPoster:
 	extends Control
 
-	const Grass = preload("res://art/field_grass.jpg")
-	const Road = preload("res://art/field_path.jpg")
-
 	var clock: float = 0.0
 
 	func _process(delta: float) -> void:
@@ -415,22 +412,19 @@ class SoldierPoster:
 			var ink := Color("0c1844").lerp(Color("e07a62"), t)
 			draw_rect(Rect2(0, y, size.x, horizon / 17.0 + 1.0), ink)
 			band += 1
-		draw_texture_rect(Grass, Rect2(0, horizon - 6.0, size.x, size.y - horizon + 12.0), false)
-		var ribbon := clampf(size.y * 0.07, 36.0, 64.0)
-		draw_texture_rect(Road, Rect2(-8.0, size.y * 0.62 - ribbon * 0.5, size.x + 16.0, ribbon), false)
-		draw_texture_rect(Road, Rect2(-8.0, size.y * 0.78 - ribbon * 0.5, size.x + 16.0, ribbon), false)
+		draw_rect(Rect2(0, horizon, size.x, size.y - horizon), Color("243628"))
 		draw_circle(Vector2(size.x * 0.12, size.y * 0.08), size.y * 0.07, Color(0.96, 0.94, 0.88, 0.9))
 		draw_circle(Vector2(size.x * 0.14, size.y * 0.06), size.y * 0.055, Color("1a2748"))
 		# Drawn back to front. The loading strip stays in the sky, so the
 		# bodies and their weapons can stand in the open field.
 		var cast: Array = [
-			["oni", 0.80, 0.46, 2.6, 0.0],
-			["hero", 0.46, 0.58, 3.2, 0.0],
-			["sword", 0.22, 0.64, 2.8, 0.0],
-			["archer", 0.64, 0.64, 2.8, 0.0],
-			["drum", 0.78, 0.74, 2.8, 0.0],
-			["fan", 0.90, 0.72, 2.7, 0.0],
-			["ward", 0.10, 0.76, 2.8, 0.0],
+			["crow", 0.70, 0.38, 3.2, 0.0],
+			["javelin", 0.30, 0.68, 4.0, 0.0],
+			["fan", 0.62, 0.66, 4.0, 0.0],
+			["drum", 0.76, 0.70, 3.9, 0.0],
+			["firebow", 0.48, 0.70, 4.1, 0.0],
+			["ward", 0.18, 0.72, 4.2, 0.0],
+			["knives", 0.40, 0.74, 4.3, 0.0],
 		]
 		for item in cast:
 			var row: Array = item
