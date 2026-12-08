@@ -1618,11 +1618,13 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	var front := chest + front_off
 	var tip := chest + tip_off
 	_tilt = 0.0
-	_ellipse(ci, Vector2(lean * 0.2, 22.0), 16.0 + absf(step) * 3.0, 4.2, Color(0, 0, 0, 0.32))
-	if phase == "act" and beat == contact_beat(weapon) and t > 0.4:
-		_ellipse(ci, Vector2(10.0 + t * 12.0, 21.0), 8.0, 2.4, Color(1, 0.94, 0.82, 0.32 * (1.0 - t)))
-	_tilt = float(motion["tilt"])
 	var worn := str(look.get("dress", ""))
+	var soft_sword := paint == "sword" and worn != "night" and worn != "school" and not bool(look.get("sheet", false))
+	if not soft_sword:
+		_ellipse(ci, Vector2(lean * 0.2, 22.0), 16.0 + absf(step) * 3.0, 4.2, Color(0, 0, 0, 0.32))
+		if phase == "act" and beat == contact_beat(weapon) and t > 0.4:
+			_ellipse(ci, Vector2(10.0 + t * 12.0, 21.0), 8.0, 2.4, Color(1, 0.94, 0.82, 0.32 * (1.0 - t)))
+	_tilt = float(motion["tilt"])
 	if mount and not bool(look.get("sheet", false)) and worn != "night":
 		_horse(ci, cloth, trim, step, drop)
 	var snap := 0.0
@@ -1662,6 +1664,12 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		_paint_sheet(ci, look, chest, rear, front, tip, step, ground, phase, beat, t, cycle, snap, mount, flash, drop)
 		if phase == "act" and beat == contact_beat(weapon) and t > 0.35 and not _is_quiet(cycle):
 			_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(trim.r, trim.g, trim.b, (1.0 - t) * 0.8), 3.0)
+		_tilt = 0.0
+		return
+	if paint == "sword":
+		_paint_soft_sword(ci, chest, rear, front, tip, step, ground, phase, skin, cloth, trim)
+		if phase == "act" and beat == contact_beat(weapon) and t > 0.35:
+			_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(trim.r, trim.g, trim.b, (1.0 - t) * 0.75), 3.2)
 		_tilt = 0.0
 		return
 	_back(ci, chest, faction, weapon, cloth, trim, bool(look.get("pack", true)), snap)
@@ -2504,6 +2512,93 @@ static func _back(ci: CanvasItem, chest: Vector2, faction: String, weapon: Strin
 	if weapon == "bow":
 		_box(ci, Rect2(chest.x - 13.0, chest.y - 4.0, 7.0, 13.0), cloth.lightened(0.08))
 		_line(ci, chest + Vector2(-11.0, -6.0), chest + Vector2(-9.0, -1.0), trim, 1.3)
+
+
+static func _paint_soft_sword(ci: CanvasItem, chest: Vector2, rear: Vector2, front: Vector2, tip: Vector2, step: float, ground: float, phase: String, skin: Color, cloth: Color, trim: Color) -> void:
+	var grow := 1.85
+	var ink := Color("1a120e")
+	var suit := cloth.lightened(0.28)
+	var held := _tilt
+	_tilt = 0.0
+	_round(ci, _grown(Vector2(step * 0.15, ground + 5.0), ground, grow), (22.0 + absf(step) * 1.6) * grow, 7.0 * grow, Color(0.16, 0.24, 0.14, 0.3))
+	_tilt = held
+	var hip := chest + Vector2(0.0, 8.0)
+	var back_foot := Vector2(-6.0 - step * 7.0, ground - 1.0)
+	var fore_foot := Vector2(7.0 + step * 6.0, ground - 2.0)
+	_soft_limb(ci, _grown(hip + Vector2(-3.0, 0.0), ground, grow), _grown(back_foot, ground, grow), ink, suit.darkened(0.08), 9.0 * grow, 5.4 * grow)
+	_soft_limb(ci, _grown(hip + Vector2(3.0, 1.0), ground, grow), _grown(fore_foot, ground, grow), ink, suit.lightened(0.08), 9.4 * grow, 5.8 * grow)
+	_round(ci, _grown(chest + Vector2(0.0, 2.0), ground, grow), 13.2 * grow, 14.6 * grow, ink)
+	_round(ci, _grown(chest + Vector2(0.6, 1.2), ground, grow), 10.6 * grow, 12.0 * grow, suit)
+	_round(ci, _grown(chest + Vector2(-3.4, 3.8), ground, grow), 5.6 * grow, 7.4 * grow, suit.darkened(0.22))
+	_round(ci, _grown(chest + Vector2(4.4, -2.8), ground, grow), 3.6 * grow, 4.4 * grow, suit.lightened(0.2))
+	_round(ci, _grown(chest + Vector2(1.2, 1.8), ground, grow), 3.6 * grow, 4.2 * grow, trim.darkened(0.02))
+	_round(ci, _grown(chest + Vector2(1.8, 0.6), ground, grow), 1.6 * grow, 1.7 * grow, trim.lightened(0.4))
+	_soft_limb(ci, _grown(chest + Vector2(-2.0, -1.0), ground, grow), _grown(rear, ground, grow), ink, suit, 8.0 * grow, 4.8 * grow)
+	_soft_hand(ci, _grown(rear, ground, grow), ink, skin, grow)
+	var head := chest + Vector2(2.4, -17.0)
+	_round(ci, _grown(head, ground, grow), 13.4 * grow, 13.8 * grow, ink)
+	_round(ci, _grown(head + Vector2(0.8, 0.2), ground, grow), 11.0 * grow, 11.4 * grow, suit)
+	_round(ci, _grown(head + Vector2(4.8, -4.6), ground, grow), 3.6 * grow, 2.6 * grow, suit.lightened(0.26))
+	_round(ci, _grown(head + Vector2(3.6, 2.8), ground, grow), 6.0 * grow, 5.2 * grow, skin)
+	_round(ci, _grown(head + Vector2(5.0, 1.0), ground, grow), 2.2 * grow, 1.4 * grow, skin.lightened(0.16))
+	if phase == "hurt" or phase == "fall":
+		_line(ci, _grown(head + Vector2(2.0, 1.6), ground, grow), _grown(head + Vector2(6.8, 2.8), ground, grow), ink, 2.2 * grow)
+	else:
+		_round(ci, _grown(head + Vector2(5.0, 2.0), ground, grow), 1.9 * grow, 2.2 * grow, Color("1c1614"))
+		_dot(ci, _grown(head + Vector2(5.6, 1.3), ground, grow), 0.85 * grow, Color("f7f4ee"))
+	_line(ci, _grown(head + Vector2(-1.4, -1.8), ground, grow), _grown(head + Vector2(7.6, -0.4), ground, grow), trim, 3.0 * grow)
+	_soft_limb(ci, _grown(chest + Vector2(2.0, 0.0), ground, grow), _grown(front, ground, grow), ink, suit.lightened(0.06), 8.2 * grow, 5.0 * grow)
+	_soft_hand(ci, _grown(front, ground, grow), ink, skin, grow)
+	_soft_blade(ci, _grown(front, ground, grow), _grown(tip, ground, grow), ink, trim, grow)
+
+
+static func _grown(at: Vector2, ground: float, grow: float) -> Vector2:
+	return Vector2(at.x * grow, ground + (at.y - ground) * grow)
+
+
+static func _round(ci: CanvasItem, center: Vector2, rx: float, ry: float, color: Color) -> void:
+	var pts := PackedVector2Array()
+	var segs := 22
+	for i in segs:
+		var angle := TAU * float(i) / float(segs)
+		pts.append(_around(center + Vector2(cos(angle) * rx, sin(angle) * ry)))
+	if pts.size() >= 3:
+		ci.draw_colored_polygon(pts, color)
+
+
+static func _soft_limb(ci: CanvasItem, a: Vector2, b: Vector2, ink: Color, fill: Color, outer: float, inner: float) -> void:
+	_line(ci, a, b, ink, outer)
+	_line(ci, a, b, fill, inner)
+
+
+static func _soft_hand(ci: CanvasItem, at: Vector2, ink: Color, skin: Color, grow: float) -> void:
+	_dot(ci, at, 4.0 * grow, ink)
+	_dot(ci, at, 2.6 * grow, skin)
+
+
+static func _soft_blade(ci: CanvasItem, grip: Vector2, tip: Vector2, ink: Color, trim: Color, grow: float) -> void:
+	var aim := tip - grip
+	if aim.length() < 38.0:
+		aim = Vector2(22.0, 16.0)
+	var end := grip + aim
+	var side := Vector2(-aim.y, aim.x).normalized()
+	var hilt := grip - aim.normalized() * (8.0 * grow)
+	_line(ci, hilt, grip, ink, 6.2 * grow)
+	_line(ci, hilt, grip, Color("6b4630"), 3.4 * grow)
+	_round(ci, grip, 3.6 * grow, 2.4 * grow, trim.darkened(0.12))
+	_poly(ci, PackedVector2Array([
+		grip + side * (4.6 * grow),
+		grip - side * (4.6 * grow),
+		end - side * (1.3 * grow),
+		end + side * (1.3 * grow),
+	]), ink)
+	_poly(ci, PackedVector2Array([
+		grip + side * (2.5 * grow),
+		grip - side * (2.5 * grow),
+		end - side * (0.45 * grow),
+		end + side * (0.45 * grow),
+	]), trim.lightened(0.38))
+	_dot(ci, grip + aim.normalized() * (10.0 * grow) + side * (0.8 * grow), 1.6 * grow, Color(1, 1, 1, 0.7))
 
 
 static func _torso(ci: CanvasItem, chest: Vector2, cloth: Color, trim: Color, faction: String) -> void:
