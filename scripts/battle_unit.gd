@@ -98,6 +98,8 @@ var sit_left: float = 0.0
 var rounds: int = 4
 var loading: float = 0.0
 var smoke_tick: float = 0.15
+var smoke_mark: float = 0.0
+var smoke_armed: bool = false
 var grenade_tick: float = 1.0
 var root_left: float = 0.0
 var frost_time: float = 0.0
@@ -1218,13 +1220,10 @@ func _halted_by_air(delta: float) -> bool:
 
 func _smog(delta: float) -> void:
 	var life := 25.0 if _is_super() else 15.0
-	smoke_tick -= delta
-	if smoke_tick <= 0.0:
-		smoke_tick = 0.42
-		battle.drop_smoke(position, lane, side, life)
 	var gate = battle.gate_for_attacker(side)
 	if gate != null and abs(position.x - gate.front_x) <= 28.0:
 		moving = false
+		_lay_smoke_trail(life)
 		return
 	moving = true
 	if _is_super():
@@ -1232,8 +1231,36 @@ func _smog(delta: float) -> void:
 		if grenade_tick <= 0.0:
 			grenade_tick = 1.0
 			_lob_grenade()
+	if not smoke_armed:
+		smoke_mark = position.x
+		smoke_armed = true
 	_walk(delta)
 	_clamp_x()
+	_lay_smoke_trail(life)
+
+
+func _lay_smoke_trail(life: float) -> void:
+	if battle == null:
+		return
+	if not smoke_armed:
+		smoke_mark = position.x
+		smoke_armed = true
+		return
+	# The cloud is wide. Keep its front edge on ground already walked.
+	var cover := position.x - facing * 46.0
+	var ahead := (cover - smoke_mark) * facing
+	if ahead < 8.0:
+		if (position.x - smoke_mark) * facing < -4.0:
+			smoke_mark = position.x
+		return
+	var y: float = battle.lane_y(lane)
+	var guard := 0
+	while ahead >= 8.0 and guard < 12:
+		var next := smoke_mark + facing * minf(34.0, ahead)
+		battle.drop_smoke(Vector2(next, y), lane, side, life)
+		smoke_mark = next
+		ahead = (cover - smoke_mark) * facing
+		guard += 1
 
 
 func _lob_grenade() -> void:

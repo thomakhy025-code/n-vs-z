@@ -1628,7 +1628,7 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	if paint == "sword":
 		_tilt = 0.0
 		_ellipse(ci, Vector2(0.0, 22.0), 16.0, 4.2, Color(0.12, 0.18, 0.1, 0.28))
-		_paint_sword_art(ci, _sword_slot(pose, phase, beat, clock))
+		_paint_sword_art(ci, look, _sword_slot(pose, phase, beat, clock))
 		_tilt = 0.0
 		return
 	if mount and not bool(look.get("sheet", false)) and worn != "night":
@@ -2524,6 +2524,36 @@ const SWORD_ART = [
 	preload("res://art/sword/f6.png"),
 	preload("res://art/sword/f7.png"),
 ]
+const SWORD_SHEET = [
+	preload("res://art/sword/sheet/f0.png"),
+	preload("res://art/sword/sheet/f1.png"),
+	preload("res://art/sword/sheet/f2.png"),
+	preload("res://art/sword/sheet/f3.png"),
+	preload("res://art/sword/sheet/f4.png"),
+	preload("res://art/sword/sheet/f5.png"),
+	preload("res://art/sword/sheet/f6.png"),
+	preload("res://art/sword/sheet/f7.png"),
+]
+const SWORD_SCHOOL = [
+	preload("res://art/sword/school/f0.png"),
+	preload("res://art/sword/school/f1.png"),
+	preload("res://art/sword/school/f2.png"),
+	preload("res://art/sword/school/f3.png"),
+	preload("res://art/sword/school/f4.png"),
+	preload("res://art/sword/school/f5.png"),
+	preload("res://art/sword/school/f6.png"),
+	preload("res://art/sword/school/f7.png"),
+]
+const SWORD_NIGHT = [
+	preload("res://art/sword/night/f0.png"),
+	preload("res://art/sword/night/f1.png"),
+	preload("res://art/sword/night/f2.png"),
+	preload("res://art/sword/night/f3.png"),
+	preload("res://art/sword/night/f4.png"),
+	preload("res://art/sword/night/f5.png"),
+	preload("res://art/sword/night/f6.png"),
+	preload("res://art/sword/night/f7.png"),
+]
 
 
 static func _sword_slot(pose: Dictionary, phase: String, beat: int, clock: float) -> int:
@@ -2538,8 +2568,20 @@ static func _sword_slot(pose: Dictionary, phase: String, beat: int, clock: float
 	return 0
 
 
-static func _paint_sword_art(ci: CanvasItem, slot: int) -> void:
-	var tex: Texture2D = SWORD_ART[clampi(slot, 0, 7)]
+static func _sword_frames(look: Dictionary) -> Array:
+	var dress := str(look.get("dress", ""))
+	if dress == "night":
+		return SWORD_NIGHT
+	if dress == "school":
+		return SWORD_SCHOOL
+	if bool(look.get("sheet", false)):
+		return SWORD_SHEET
+	return SWORD_ART
+
+
+static func _paint_sword_art(ci: CanvasItem, look: Dictionary, slot: int) -> void:
+	var frames: Array = _sword_frames(look)
+	var tex: Texture2D = frames[clampi(slot, 0, 7)]
 	var dest_h := 168.0
 	var dest_w := dest_h * float(tex.get_width()) / float(tex.get_height())
 	var feet := Vector2(190.0, 346.0) * (dest_h / 380.0)
