@@ -182,6 +182,11 @@ var trial_on: bool = false
 var trial_left: int = 0
 var duel: bool = false
 var invasion: bool = false
+var promo: bool = false
+var promo_beats: Array = []
+var promo_at: int = 0
+var promo_done: bool = false
+var promo_report: float = 5.0
 var inv_plan: Dictionary = {}
 var inv_time: float = 0.0
 var inv_spawned: Array = [false, false, false, false, false]
@@ -288,7 +293,7 @@ func start(chosen: Array, run_mode: String, level_index: int = 1) -> void:
 		enemy_cd[str(entry["id"])] = 0.0
 	_build_world()
 	_build_hud()
-	if mode != "":
+	if mode != "" and mode != "promo":
 		Engine.max_fps = 60
 	if mode == "":
 		Engine.time_scale = 1.0
@@ -301,6 +306,9 @@ func start(chosen: Array, run_mode: String, level_index: int = 1) -> void:
 	elif mode == "shot":
 		Engine.time_scale = 8.0
 		hero.bot = true
+	elif mode == "promo":
+		Engine.time_scale = 1.0
+		_arm_promo()
 
 
 func begin_duel(local_ids: Array, other_ids: Array, side: int, runs_world: bool, skins: Dictionary) -> void:
@@ -900,6 +908,8 @@ func _process(delta: float) -> void:
 				foe.bot_sword = true
 		elif invasion:
 			_tick_invasion(delta)
+		elif promo:
+			_tick_promo(delta)
 		elif trial_on or battle_time < _rule_f("warmup", 0.0):
 			lull = 0.0
 			wave_left = 0
@@ -907,7 +917,9 @@ func _process(delta: float) -> void:
 			enemy_income += _rule_f("growth", ENEMY_GROWTH) * delta
 			enemy_value += enemy_income * delta
 			_enemy_ai(delta)
-		if mode != "" and mode != "duel":
+		if promo:
+			_drive_hero()
+		elif mode != "" and mode != "duel":
 			_autoplay(delta)
 			_drive_hero()
 		if hero != null and (not duel or local_side == 0):
@@ -1176,6 +1188,127 @@ func _drive_hero() -> void:
 		hero.bot_axis = Vector2(dir2, 0)
 		hero.bot_sword = absf(enemy_front - hero.position.x) <= 90.0
 		hero.bot_shoot = true
+
+
+# A directed night for the promotion film. One company, one take, no save.
+func _arm_promo() -> void:
+	promo = true
+	hero.bot = true
+	player_value = 120.0
+	player_income = 6.2
+	enemy_income = 0.0
+	enemy_value = 0.0
+	if enemy_gate != null:
+		enemy_gate.max_hp = 460.0
+		enemy_gate.hp = 460.0
+		enemy_gate.queue_redraw()
+	if hint != null:
+		hint.visible = false
+	if coin_label != null:
+		coin_label.text = Tr.t("Lent for one night.")
+	if level_label != null:
+		level_label.text = Tr.t("Night road")
+	if super_label != null:
+		super_label.visible = false
+	for raw_gem in super_gems:
+		var gem: Button = raw_gem
+		gem.visible = false
+	promo_beats = [
+		{"t": 0.35, "do": "call", "id": "sword", "road": 1},
+		{"t": 0.55, "do": "foe", "id": "walker", "road": 1, "x": 760.0, "hp": 0.78, "dmg": 0.62},
+		{"t": 0.70, "do": "call", "id": "archer", "road": 1},
+		{"t": 1.05, "do": "foe", "id": "walker", "road": 1, "x": 880.0, "hp": 0.78, "dmg": 0.62},
+		{"t": 1.15, "do": "call", "id": "shield", "road": 0},
+		{"t": 1.45, "do": "foe", "id": "walker", "road": 0, "x": 820.0, "hp": 0.78, "dmg": 0.62},
+		{"t": 2.60, "do": "foe", "id": "shell", "road": 1, "x": 980.0, "hp": 0.42, "dmg": 0.55},
+		{"t": 3.60, "do": "call", "id": "sword", "road": 2},
+		{"t": 5.10, "do": "foe", "id": "runner", "road": 0, "x": 920.0, "hp": 0.85, "dmg": 0.6},
+		{"t": 5.45, "do": "foe", "id": "runner", "road": 2, "x": 960.0, "hp": 0.85, "dmg": 0.6},
+		{"t": 6.30, "do": "call", "id": "horse", "road": 1},
+		{"t": 7.90, "do": "call", "id": "saber", "road": 1},
+		{"t": 8.70, "do": "call", "id": "berserker", "road": 1},
+		{"t": 10.60, "do": "foe", "id": "howler", "road": 1, "x": -1.0, "hp": 0.85, "dmg": 0.7},
+		{"t": 12.40, "do": "foe", "id": "walker", "road": 0, "x": 860.0, "hp": 0.8, "dmg": 0.62},
+		{"t": 12.80, "do": "foe", "id": "walker", "road": 2, "x": 900.0, "hp": 0.8, "dmg": 0.62},
+		{"t": 13.30, "do": "foe", "id": "runner", "road": 1, "x": 1000.0, "hp": 0.8, "dmg": 0.58},
+		{"t": 14.20, "do": "call", "id": "archer", "road": 0},
+		{"t": 16.60, "do": "foe", "id": "storm", "road": 0, "x": 840.0, "hp": 0.7, "dmg": 0.32},
+		{"t": 18.40, "do": "call", "id": "sword", "road": 2},
+		{"t": 20.80, "do": "foe", "id": "oni", "road": 1, "x": 1000.0, "hp": 0.2, "dmg": 0.38},
+	]
+	promo_at = 0
+	_promo_mark("arm")
+
+
+func _tick_promo(_delta: float) -> void:
+	if promo_done:
+		return
+	while promo_at < promo_beats.size() and battle_time >= float(promo_beats[promo_at]["t"]):
+		_promo_fire(promo_beats[promo_at])
+		promo_at += 1
+	if player_gate != null and player_gate.hp > 0.0 and player_gate.hp < 700.0:
+		player_gate.hp = 1700.0
+	if not finished and battle_time > 46.0:
+		promo_done = true
+		print("PROMO_END timeout t=%.2f" % battle_time)
+		get_tree().quit()
+		return
+	if battle_time >= promo_report:
+		promo_report += 5.0
+		var ehp := -1.0
+		if enemy_gate != null:
+			ehp = enemy_gate.hp
+		var php := -1.0
+		if player_gate != null:
+			php = player_gate.hp
+		print("PROMO_HP t=%.1f clan=%.0f cursed=%.0f ours=%d theirs=%d" % [battle_time, php, ehp, _count(0), _count(1)])
+
+
+func _promo_fire(beat: Dictionary) -> void:
+	var kind := str(beat.get("do", ""))
+	if kind == "call":
+		_promo_mark("call %s r%d" % [str(beat["id"]), int(beat["road"])])
+		_promo_call(str(beat["id"]), int(beat["road"]))
+	elif kind == "foe":
+		_promo_mark("foe %s r%d" % [str(beat["id"]), int(beat["road"])])
+		_promo_foe(str(beat["id"]), int(beat["road"]), float(beat.get("x", -1.0)), float(beat.get("hp", 1.0)), float(beat.get("dmg", 1.0)))
+
+
+func _promo_call(id: String, road: int) -> void:
+	if hero != null and is_instance_valid(hero):
+		hero.lane = clampi(road, 0, maxi(lane_ys.size() - 1, 0))
+	summon_player(id)
+
+
+func _promo_foe(id: String, road: int, at_x: float, hp_scale: float, dmg_scale: float) -> void:
+	var entry := Catalog.find_in(enemy_roster, id)
+	if entry.is_empty():
+		return
+	var copy := faced_enemy(entry, rules)
+	copy["hp"] = maxi(1, int(round(float(copy["hp"]) * hp_scale)))
+	if int(copy.get("damage", 0)) > 0:
+		copy["damage"] = maxi(1, int(round(float(copy["damage"]) * dmg_scale)))
+	if copy.has("swing"):
+		copy["swing"] = maxi(1, int(round(float(copy["swing"]) * dmg_scale)))
+	var back := 0.0
+	if at_x >= 0.0:
+		back = at_x - enemy_rear
+	_spawn(copy, 1, road, back)
+
+
+func _promo_mark(tag: String) -> void:
+	var line := "PROMO %.3f %s" % [battle_time, tag]
+	print(line)
+	var path := "res://promo/trial_marks.txt"
+	var previous := ""
+	if FileAccess.file_exists(path):
+		previous = FileAccess.get_file_as_string(path)
+	if tag == "arm":
+		previous = ""
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return
+	file.store_string(previous + line + "\n")
 
 
 func summon_player(id: String) -> void:
@@ -2859,7 +2992,7 @@ func on_gate_fallen(defender_side: int) -> void:
 	if duel:
 		_finish_battle(defender_side, true)
 		return
-	if defender_side == 1 and str(rules.get("lesson", "")) != "" and not trial_on:
+	if defender_side == 1 and str(rules.get("lesson", "")) != "" and not trial_on and not promo:
 		_begin_trial()
 		return
 	if defender_side == 1 and bool(rules.get("boss", false)) and not boss_up:
@@ -2918,11 +3051,11 @@ func _finish_battle(defender_side: int, from_gate: bool = false) -> void:
 		won = defender_side != local_side
 	if not invasion:
 		Sfx.play("win" if won else "lose", 1.0, -2.0)
-	if not duel:
+	if not duel and not promo:
 		var purse := get_parent()
 		if purse != null and purse.has_method("flush_hold"):
 			purse.flush_hold()
-	if mode != "" and mode != "duel":
+	if mode != "" and mode != "duel" and not promo:
 		return
 	_close_pause()
 	_bank_win(defender_side)
@@ -2935,7 +3068,7 @@ func _finish_battle(defender_side: int, from_gate: bool = false) -> void:
 
 
 func _bank_win(defender_side: int) -> void:
-	if invasion:
+	if invasion or promo:
 		return
 	if win_banked:
 		return
@@ -2951,7 +3084,7 @@ func _bank_win(defender_side: int) -> void:
 
 
 func _show_result(defender_side: int) -> void:
-	if ending_sent or _battle_is_quitting():
+	if promo or ending_sent or _battle_is_quitting():
 		return
 	ending_sent = true
 	var won := defender_side == 1
@@ -2976,6 +3109,8 @@ func _start_castle_break(defender_side: int) -> void:
 	var gate = player_gate if defender_side == 0 else enemy_gate
 	if gate != null and is_instance_valid(gate) and gate.has_method("begin_break"):
 		gate.begin_break()
+	if promo:
+		return
 	var view := get_viewport_rect().size
 	break_from = view * 0.5
 	break_aim = break_from
@@ -3003,6 +3138,11 @@ func _tick_castle_break(delta: float) -> void:
 		break_cam.position = break_from.lerp(break_aim, ease)
 		var zoom := lerpf(1.0, 2.45, ease)
 		break_cam.zoom = Vector2(zoom, zoom)
+	if promo and not promo_done and castle_break >= 2.15:
+		promo_done = true
+		print("PROMO_END break t=%.2f" % battle_time)
+		get_tree().quit()
+		return
 	if castle_break >= BREAK_TIME:
 		castle_break = -2.0
 		_show_result(break_side)
@@ -3233,12 +3373,12 @@ func _update_hud(delta: float) -> void:
 	if value_label.text != value_text:
 		value_label.text = value_text
 	_paint_super()
-	if coin_label != null:
+	if coin_label != null and not promo:
 		var coin_text := _coin_board_text()
 		if coin_label.text != coin_text:
 			coin_label.text = coin_text
 	if level_label != null and not duel:
-		var level_text := Tr.t("Level %d  ·  %s" % [level_no, str(rules["name"])])
+		var level_text := Tr.t("Night road") if promo else Tr.t("Level %d  ·  %s" % [level_no, str(rules["name"])])
 		if level_label.text != level_text:
 			level_label.text = level_text
 		if _hud_level_size != 18:

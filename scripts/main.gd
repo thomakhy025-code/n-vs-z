@@ -336,6 +336,8 @@ func _ready() -> void:
 		_win_check()
 	elif _has_arg("--shot"):
 		_shot_flow()
+	elif _has_arg("--promo"):
+		_promo_reel()
 	elif _has_arg("--sim-cheap"):
 		_start_battle(["sword", "archer", "shield", "lancer", "horse", "heal"], "sim")
 	elif _has_arg("--sim"):
@@ -354,7 +356,7 @@ func _has_arg(flag: String) -> bool:
 
 
 func _harness() -> bool:
-	return _has_arg("--smoke") or _has_arg("--layout") or _has_arg("--sim") or _has_arg("--sim-cheap") or _has_arg("--shot") or _has_arg("--win-check") or _has_arg("--unlock-check") or _has_arg("--duel-smoke") or _has_arg("--roster-probe") or _has_arg("--look-shot")
+	return _has_arg("--smoke") or _has_arg("--layout") or _has_arg("--sim") or _has_arg("--sim-cheap") or _has_arg("--shot") or _has_arg("--win-check") or _has_arg("--unlock-check") or _has_arg("--duel-smoke") or _has_arg("--roster-probe") or _has_arg("--look-shot") or _has_arg("--promo")
 
 
 func _maybe_demo() -> bool:
@@ -463,6 +465,21 @@ func _unpack_intros(text: String) -> Dictionary:
 			continue
 		bag[id] = true
 	return bag
+
+
+func _promo_reel() -> void:
+	Tr.set_lang("en")
+	loadout = ["sword", "archer", "shield", "saber", "horse", "berserker"]
+	chosen_level = 3
+	screen = "battle"
+	_clear_screens()
+	_drop_battle()
+	var battle = BattleScript.new()
+	add_child(battle)
+	battle.rank_mode = "own"
+	battle.rank_left = {}
+	battle.rank_right = {}
+	battle.start(loadout, "promo", 3)
 
 
 func _shot_flow() -> void:
@@ -4111,7 +4128,7 @@ func _switch_account() -> void:
 	switch_open = true
 	switch_from_uid = Cloud.uid()
 	held_profile = {}
-	Cloud.sign_in()
+	Cloud.sign_in(Cloud.signed_in)
 
 
 func _bind_cloud() -> void:

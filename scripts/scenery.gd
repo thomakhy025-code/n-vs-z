@@ -1,8 +1,6 @@
 extends Node2D
 
 const PainterScript = preload("res://scripts/painter.gd")
-const FieldGrass = preload("res://art/field_grass.jpg")
-const FieldPath = preload("res://art/field_path.jpg")
 
 var stars: PackedVector2Array = PackedVector2Array()
 var ash: Array = []
@@ -111,9 +109,13 @@ func _tree(at: Vector2, scale: float) -> void:
 
 
 func _band(level: int) -> int:
-	if level < 1:
+	if level <= 20:
 		return 0
-	return mini(6, int((level - 1) / 10))
+	if level <= 40:
+		return 1
+	if level <= 60:
+		return 4
+	return 6
 
 
 func _paint_field(ci: CanvasItem, info: Dictionary, level: int) -> void:
@@ -125,6 +127,8 @@ func _paint_field(ci: CanvasItem, info: Dictionary, level: int) -> void:
 	var sky2 := Color("1c3058")
 	var far := Color("1a2744")
 	var near := Color("243656")
+	var ground := Color("4e3a2c")
+	var road := Color("6d5340")
 	var wood := Color("6b3a2a")
 	var stone := Color("2c3644")
 	var glow := Color("3dffa0")
@@ -136,6 +140,8 @@ func _paint_field(ci: CanvasItem, info: Dictionary, level: int) -> void:
 			sky2 = Color("f6c9a2")
 			far = Color("a08aaa")
 			near = Color("c4a0b0")
+			ground = Color("8a6a4e")
+			road = Color("a07c58")
 			wood = Color("c45a3a")
 			stone = Color("5c6a78")
 			lit = false
@@ -144,6 +150,8 @@ func _paint_field(ci: CanvasItem, info: Dictionary, level: int) -> void:
 			sky2 = Color("d5e0e4")
 			far = Color("7f949c")
 			near = Color("9aafb4")
+			ground = Color("4e5c58")
+			road = Color("5e6e68")
 			wood = Color("6e5040")
 			stone = Color("4a5860")
 			glow = Color("d7fff0")
@@ -153,6 +161,8 @@ func _paint_field(ci: CanvasItem, info: Dictionary, level: int) -> void:
 			sky2 = Color("c5d4e6")
 			far = Color("d5deea")
 			near = Color("eef3f8")
+			ground = Color("d5dde6")
+			road = Color("b7c0c8")
 			wood = Color("8a5a48")
 			stone = Color("8a97a4")
 			glow = Color("d8fff0")
@@ -162,6 +172,8 @@ func _paint_field(ci: CanvasItem, info: Dictionary, level: int) -> void:
 			sky2 = Color("2a3a28")
 			far = Color("1a2820")
 			near = Color("24362c")
+			ground = Color("2e3428")
+			road = Color("3e4638")
 			wood = Color("4a3428")
 			stone = Color("2a3330")
 			glow = Color("9dffc8")
@@ -170,6 +182,8 @@ func _paint_field(ci: CanvasItem, info: Dictionary, level: int) -> void:
 			sky2 = Color("f6d7a0")
 			far = Color("a85a38")
 			near = Color("c47848")
+			ground = Color("6a4a32")
+			road = Color("8a6244")
 			wood = Color("a84830")
 			stone = Color("6a584c")
 			lit = false
@@ -178,6 +192,8 @@ func _paint_field(ci: CanvasItem, info: Dictionary, level: int) -> void:
 			sky2 = Color("3a1848")
 			far = Color("2a1430")
 			near = Color("4a2040")
+			ground = Color("3a241c")
+			road = Color("5a382c")
 			wood = Color("8a2430")
 			stone = Color("322838")
 			glow = Color("7dffa8")
@@ -233,7 +249,13 @@ func _paint_field(ci: CanvasItem, info: Dictionary, level: int) -> void:
 	]), near)
 	ci.draw_rect(Rect2(0, horizon - 20.0, size.x, 26.0), Color(sky2.r, sky2.g, sky2.b, 0.28))
 	_woods(ci, size, horizon, near, band)
-	_paint_ground(ci, size, horizon, lanes, band)
+	ci.draw_rect(Rect2(0, horizon - 4.0, size.x, size.y - horizon + 8.0), ground)
+	ci.draw_rect(Rect2(0, horizon - 2.0, size.x, 22.0), ground.lightened(0.06))
+	if band == 2:
+		ci.draw_rect(Rect2(0, horizon - 10.0, size.x, 36.0), Color(0.85, 0.9, 0.92, 0.35))
+	if band == 3:
+		ci.draw_rect(Rect2(0, horizon - 2.0, size.x, 18.0), Color("f4f7fb"))
+	_field_life(ci, size, lanes, ground, band)
 	_torii(ci, Vector2(28.0, horizon + 18.0), wood, lit, fire)
 	_tower(ci, Vector2(size.x - 148.0, horizon + 28.0), stone, glow, fire, lit)
 	if band == 6:
@@ -243,6 +265,30 @@ func _paint_field(ci: CanvasItem, info: Dictionary, level: int) -> void:
 			ci.draw_rect(Rect2(lx, horizon - 28.0, 4.0, 34.0), Color("5c241c"))
 			ci.draw_circle(Vector2(lx + 2.0, horizon - 34.0), 8.0, Color(fire.r, fire.g, fire.b, 0.9))
 			lamp += 1
+	for road_y in lanes:
+		var y := float(road_y)
+		ci.draw_rect(Rect2(0, y - 16.0, size.x, 32.0), road.darkened(0.12))
+		ci.draw_rect(Rect2(0, y - 9.0, size.x, 18.0), road)
+		ci.draw_line(Vector2(0, y - 16.0), Vector2(size.x, y - 16.0), road.darkened(0.35), 3.0)
+		ci.draw_line(Vector2(0, y + 16.0), Vector2(size.x, y + 16.0), road.darkened(0.35), 3.0)
+		var dash := 0.0
+		while dash < size.x:
+			ci.draw_rect(Rect2(dash, y - 1.0, 18.0, 2.0), road.lightened(0.14))
+			dash += 46.0
+	var tuft := 0
+	while tuft < 16:
+		var tx := 24.0 + fmod(float(tuft) * 97.0, size.x - 48.0)
+		var ty := horizon + 8.0 + fmod(float(tuft) * 5.0, 10.0)
+		var grass := Color("2f6a34")
+		if band == 3:
+			grass = Color("e8eef4")
+		elif band == 5:
+			grass = Color("c47830")
+		elif band == 4:
+			grass = Color("1e3a28")
+		ci.draw_line(Vector2(tx, ty), Vector2(tx - 5.0, ty - 12.0), grass, 2.0)
+		ci.draw_line(Vector2(tx, ty), Vector2(tx + 5.0, ty - 11.0), grass.darkened(0.1), 2.0)
+		tuft += 1
 
 
 func _paint_motes(ci: CanvasItem, info: Dictionary, band: int, clock: float) -> void:
@@ -304,30 +350,48 @@ func _woods(ci: CanvasItem, size: Vector2, horizon: float, near: Color, band: in
 		i += 1
 
 
-func _field_tint(band: int) -> Color:
-	match band:
-		1:
-			return Color("fff6ea")
-		2:
-			return Color("e7f2ec")
-		3:
-			return Color("e8f0f6")
-		4:
-			return Color("a8c4a4")
-		5:
-			return Color("f3d7b0")
-		6:
-			return Color("d4c0dc")
-		_:
-			return Color.WHITE
+func _field_life(ci: CanvasItem, size: Vector2, lanes: Array, ground: Color, band: int) -> void:
+	var grass := Color("2a6a34")
+	if band == 0 or band == 6:
+		grass = Color("1d4a2c")
+	elif band == 3:
+		grass = Color("f4f7fb")
+	elif band == 4:
+		grass = Color("1c3a28")
+	elif band == 5:
+		grass = Color("c47830")
+	elif band == 2:
+		grass = Color("3d6a62")
+	var ranges: Array[Vector2] = [
+		Vector2(float(lanes[0]) + 20.0, float(lanes[1]) - 20.0),
+		Vector2(float(lanes[1]) + 20.0, float(lanes[2]) - 20.0),
+		Vector2(float(lanes[2]) + 22.0, size.y - 12.0),
+	]
+	var i := 0
+	while i < 36:
+		var span: Vector2 = ranges[i % 3]
+		if span.y <= span.x + 6.0:
+			i += 1
+			continue
+		var x := 30.0 + _unit(i, 4) * (size.x - 60.0)
+		var y := span.x + _unit(i, 8) * (span.y - span.x)
+		var at := Vector2(x, y)
+		if i % 4 == 0:
+			var radius := 10.0 + _unit(i, 2) * 14.0
+			var rock := ground.lightened(0.08 + _unit(i, 6) * 0.16)
+			if band == 3:
+				rock = Color("f7f9fc")
+			ci.draw_circle(at, radius, rock.darkened(0.08))
+			ci.draw_circle(at + Vector2(-radius * 0.2, -radius * 0.28), radius * 0.55, rock.lightened(0.12))
+		else:
+			_fern(ci, at, grass.lightened(_unit(i, 1) * 0.12))
+		i += 1
 
 
-func _paint_ground(ci: CanvasItem, size: Vector2, horizon: float, lanes: Array, band: int) -> void:
-	ci.draw_texture_rect(FieldGrass, Rect2(0.0, horizon - 6.0, size.x, size.y - horizon + 12.0), false, _field_tint(band))
-	var ribbon := clampf(size.y * 0.052, 30.0, 48.0)
-	for road_y in lanes:
-		var y := float(road_y)
-		ci.draw_texture_rect(FieldPath, Rect2(-6.0, y - ribbon * 0.5, size.x + 12.0, ribbon), false)
+func _fern(ci: CanvasItem, at: Vector2, ink: Color) -> void:
+	ci.draw_line(at, at + Vector2(-7.0, -16.0), ink, 2.0)
+	ci.draw_line(at, at + Vector2(0.0, -18.0), ink.lightened(0.08), 2.0)
+	ci.draw_line(at, at + Vector2(7.0, -14.0), ink.darkened(0.08), 2.0)
 
 
 func _unit(i: int, salt: int) -> float:

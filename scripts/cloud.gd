@@ -36,7 +36,7 @@ var _wait: float = 0.0
 const BOOT := """
 (function(){
   if (window.__acct) return;
-  window.__acct = {status:'boot', uid:'', name:'', email:'', error:'', saveJson:'', profileJson:'', boardJson:'', invasionJson:'', gen:0, started:false, want:false, cfg:null, auth:null, db:null, pendingToken:'', wantBoard:false, wantSignIn:false, boardTimer:0, boardBusy:false};
+  window.__acct = {status:'boot', uid:'', name:'', email:'', error:'', saveJson:'', profileJson:'', boardJson:'', invasionJson:'', gen:0, started:false, want:false, cfg:null, auth:null, db:null, pendingToken:'', wantBoard:false, wantSignIn:false, wantSwitch:false, boardTimer:0, boardBusy:false};
   function keepLetters(raw) {
     var out = '';
     var text = String(raw || '');
@@ -117,25 +117,32 @@ const BOOT := """
     else loadAt(0);
   };
   function pullProfile(a, user) {
-    a.db.collection('profiles').doc(user.uid).get().then(function(doc) {
+    var uid = user.uid;
+    a.db.collection('profiles').doc(uid).get().then(function(doc) {
+      if (a.uid !== uid) return;
       var data = doc.exists ? doc.data() : {};
       if (data && data.updated) delete data.updated;
       a.profileJson = JSON.stringify(data || {});
       a.gen += 1;
     }).catch(function() {
+      if (a.uid !== uid) return;
       a.error = 'Could not load the profile.';
       a.profileJson = '{}';
       a.gen += 1;
     });
   }
   function pullSave(a, user) {
-    a.db.collection('saves').doc(user.uid).get().then(function(doc) {
+    var uid = user.uid;
+    a.db.collection('saves').doc(uid).get().then(function(doc) {
+      if (a.uid !== uid) return;
       var data = doc.exists ? doc.data() : {};
       if (data && data.updated) delete data.updated;
       a.saveJson = JSON.stringify(data || {});
       a.gen += 1;
     }).catch(function() {
+      if (a.uid !== uid) return;
       a.error = 'Could not load the saved game.';
+      a.gen += 1;
     });
   }
   function applyUser(a, user, fresh) {
@@ -170,6 +177,9 @@ const BOOT := """
           a.error = 'Google sign-in did not finish.';
         });
       }
+      a.auth.getRedirectResult().catch(function() {
+        if (!a.error) a.error = 'Google sign-in did not finish.';
+      });
       a.auth.onAuthStateChanged(function(user) {
         if (user) {
           var fresh = a.uid !== user.uid;
@@ -186,8 +196,10 @@ const BOOT := """
         }
         if (a.wantBoard) fetchBoard(a);
         if (a.wantSignIn) {
-          if (user) a.wantSignIn = false;
-          else window.nvAcctSignIn();
+          var switching = !!a.wantSwitch;
+          a.wantSignIn = false;
+          a.wantSwitch = false;
+          if (switching || !user) window.nvAcctSignIn(switching);
         }
       });
     } catch (e) {
@@ -214,19 +226,47 @@ const BOOT := """
       + '&state=nvsz';
     location.assign(url);
   }
-  window.nvAcctSignIn = function() {
+  function forceChooser(a) {
+    var provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({prompt: 'select_account'});
+    a.auth.signInWithRedirect(provider).catch(function() { startRedirect(); });
+  }
+  function reloadAccount(a, user) {
+    if (a.error === 'Choose a Google account.') a.error = '';
+    pullSave(a, user);
+    pullProfile(a, user);
+  }
+  window.nvAcctSignIn = function(switching) {
     var a = window.__acct;
     if (!a.auth) {
       a.wantSignIn = true;
+      a.wantSwitch = !!switching;
       return;
     }
     a.wantSignIn = false;
+    a.wantSwitch = false;
+    var from = a.uid || '';
+    if (switching && from) a.error = 'Choose a Google account.';
     var provider = new firebase.auth.GoogleAuthProvider();
     provider.setCustomParameters({prompt: 'select_account'});
-    a.auth.signInWithPopup(provider).catch(function(err) {
+    var started = Date.now();
+    a.auth.signInWithPopup(provider).then(function(result) {
+      var user = result && result.user;
+      if (!user) return;
+      var same = from !== '' && user.uid === from;
+      if (switching && same && Date.now() - started < 900) {
+        forceChooser(a);
+        return;
+      }
+      if (same) reloadAccount(a, user);
+    }).catch(function(err) {
       var code = err && err.code ? err.code : '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
-      startRedirect();
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        if (a.error === 'Choose a Google account.') a.error = '';
+        return;
+      }
+      if (switching && from) forceChooser(a);
+      else startRedirect();
     });
   };
   window.nvAcctSignOut = function() {
@@ -532,14 +572,17 @@ func _process(delta: float) -> void:
 	_poll()
 
 
-func sign_in() -> void:
+func sign_in(switching: bool = false) -> void:
 	if not OS.has_feature("web"):
 		return
 	if not configured():
 		last_error = "Google sign-in is not connected yet."
 		account_changed.emit()
 		return
-	JavaScriptBridge.eval("nvAcctSignIn()", true)
+	JavaScriptBridge.eval("nvAcctSignIn(" + ("true" if switching else "false") + ")", true)
+	if switching:
+		last_error = "Choose a Google account."
+		account_changed.emit()
 
 
 func sign_out() -> void:
@@ -647,8 +690,6 @@ func _poll() -> void:
 			_last_profile_push = ""
 	if changed:
 		account_changed.emit()
-	if uid_changed:
-		save_text = ""
 	if save_text != "" and save_text != _last_save:
 		_last_save = save_text
 		var parsed: Variant = JSON.parse_string(save_text)
@@ -662,8 +703,6 @@ func _poll() -> void:
 		return
 	var profile_text := str(parts[7])
 	var board_text := str(parts[8])
-	if uid_changed:
-		profile_text = ""
 	if signed_in and profile_text != "" and profile_text != _last_profile:
 		_last_profile = profile_text
 		var profile_parsed: Variant = JSON.parse_string(profile_text)
