@@ -27,7 +27,7 @@ func _draw() -> void:
 			var x := x0
 			while x <= x1 + 0.5:
 				_puff(Vector2(x, y), left)
-				x += 96.0
+				x += 36.0
 		else:
 			_puff(Vector2(float(puff.get("x", 0.0)), float(puff.get("y", 0.0))), left)
 
@@ -37,8 +37,7 @@ func _puff(at: Vector2, left: float) -> void:
 	var wobble := 0.0
 	if battle != null:
 		wobble = battle.battle_time
-	var drift := sin(wobble * 1.4 + at.x * 0.02) * 8.0
-	var rise := cos(wobble * 0.8 + at.y * 0.015) * 5.0
+	var rise := cos(wobble * 0.8 + at.y * 0.015) * 4.0
 	Stamp.ensure()
-	Stamp.disc(self, at + Vector2(drift, -14.0 + rise), 28.0, Color(0.80, 0.82, 0.82, 0.24 * fade))
-	Stamp.disc(self, at + Vector2(-8.0 - drift * 0.4, -24.0 + rise), 16.0, Color(0.92, 0.93, 0.92, 0.12 * fade))
+	Stamp.disc(self, at + Vector2(0.0, -6.0 + rise), 34.0, Color(0.78, 0.80, 0.80, 0.42 * fade))
+	Stamp.disc(self, at + Vector2(0.0, -2.0 - rise), 26.0, Color(0.90, 0.91, 0.90, 0.28 * fade))

@@ -1247,7 +1247,7 @@ func _lay_smoke_trail(life: float) -> void:
 		smoke_armed = true
 		return
 	# The cloud is wide. Keep its front edge on ground already walked.
-	var cover := position.x - facing * 36.0
+	var cover := position.x - facing * 56.0
 	var ahead := (cover - smoke_mark) * facing
 	if ahead < 8.0:
 		if (position.x - smoke_mark) * facing < -4.0:
@@ -1256,7 +1256,7 @@ func _lay_smoke_trail(life: float) -> void:
 	var y: float = battle.lane_y(lane)
 	var guard := 0
 	while ahead >= 8.0 and guard < 12:
-		var next := smoke_mark + facing * minf(58.0, ahead)
+		var next := smoke_mark + facing * minf(36.0, ahead)
 		battle.drop_smoke(Vector2(next, y), lane, side, life)
 		smoke_mark = next
 		ahead = (cover - smoke_mark) * facing
@@ -1271,10 +1271,13 @@ func _lob_grenade() -> void:
 	var x1 := maxf(float(battle.player_front), float(battle.enemy_front))
 	var span := maxf(1.0, x1 - x0)
 	var cover := span * 0.25
-	var start := x0
-	if span > cover:
-		start = x0 + randf() * (span - cover)
-	battle.drop_smoke_span(road, side, start, start + cover, 25.0)
+	var front := position.x - facing * 56.0
+	var back := front - facing * cover
+	var start := clampf(minf(front, back), x0, x1)
+	var stop := clampf(maxf(front, back), x0, x1)
+	if stop - start < 24.0:
+		return
+	battle.drop_smoke_span(road, side, start, stop, 25.0)
 
 
 func _heal_group(patients: Array, clear_hold: bool) -> void:
