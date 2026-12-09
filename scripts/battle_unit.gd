@@ -605,9 +605,10 @@ func _fight(delta: float) -> void:
 	if foe != null and _along(foe) <= engage and (role == "suicide" or role == "aoe"):
 		rush = 1.45
 	moving = false
+	var at_gate: bool = gate != null and abs(position.x - gate.front_x) <= siege + 6.0
 	if foe != null and _along(foe) <= reach:
 		_try_strike(foe, gate)
-	elif foe == null and gate != null and abs(position.x - gate.front_x) <= siege + 6.0:
+	elif at_gate:
 		_try_strike(null, gate)
 	else:
 		moving = true
@@ -982,6 +983,9 @@ func _resolve_strike() -> void:
 			if foe != null and _along(foe) <= reach + 8.0:
 				var road_aim := Vector2(position.x + facing * 1600.0, position.y - 16.0)
 				battle.fire_arrow(position + Vector2(0, -16), road_aim, amount, side, Color("fff6c8"), 1800.0, lane, true, false, false, from_id, "", 0.0, 0.0, "road", self)
+			elif gate != null and abs(position.x - gate.front_x) <= siege + 6.0:
+				var tint_gate: Color = Color("b6e36a") if side == 1 else Color("f2d38a")
+				battle.fire_arrow(position + Vector2(0, -16), Vector2(gate.front_x, position.y - 16.0), amount, side, tint_gate, reach + 40.0, lane, true, true, false, from_id)
 			if battle != null:
 				battle.arm_strike(null, -2)
 			return

@@ -115,6 +115,7 @@ func _process(delta: float) -> void:
 		flight += delta
 		queue_redraw()
 	var step := velocity * delta
+	var before_x := position.x
 	position += step
 	traveled += step.length()
 	if arc and (flight >= flight_max or _passed_mark()):
@@ -126,45 +127,30 @@ func _process(delta: float) -> void:
 			while trail.size() > 4:
 				trail.pop_front()
 		_sync_fire()
+	if not cosmetic:
+		battle.arm_strike(shot_owner, shooter_side)
+		for foe in battle.hostile_targets(shooter_side):
+			if _perch_miss(foe):
+				continue
+			if _hits(foe):
+				var road := lane
+				if "lane" in foe:
+					road = int(foe.lane)
+				var at := Vector2(float(foe.position.x), battle.lane_y(road))
+				_drop_hazard(at, road)
+				if splash > 0.0 and battle.has_method("splash_foes"):
+					battle.splash_foes(at, road, damage, shooter_side, splash)
+					battle.poof(at, Color("e7eef6"))
+				else:
+					foe.take_damage(damage, false, from_id, max_dist)
+				battle.arm_strike(null, -2)
+				_end()
+				return
+		if hits_gate and _gate_on_step(before_x):
+			return
+		battle.arm_strike(null, -2)
 	if traveled >= max_dist:
 		queue_free()
-		return
-	if cosmetic:
-		return
-	battle.arm_strike(shot_owner, shooter_side)
-	for foe in battle.hostile_targets(shooter_side):
-		if _perch_miss(foe):
-			continue
-		if _hits(foe):
-			var road := lane
-			if "lane" in foe:
-				road = int(foe.lane)
-			var at := Vector2(float(foe.position.x), battle.lane_y(road))
-			_drop_hazard(at, road)
-			if splash > 0.0 and battle.has_method("splash_foes"):
-				battle.splash_foes(at, road, damage, shooter_side, splash)
-				battle.poof(at, Color("e7eef6"))
-			else:
-				foe.take_damage(damage, false, from_id, max_dist)
-			battle.arm_strike(null, -2)
-			_end()
-			return
-	if not hits_gate:
-		battle.arm_strike(null, -2)
-		return
-	var gate = battle.gate_for_attacker(shooter_side)
-	if gate != null and gate.hp > 0.0:
-		var gx: float = gate.front_x - position.x
-		if abs(gx) <= 22.0 and gx * velocity.x >= -10.0:
-			var gate_at := Vector2(gate.front_x, road_y)
-			_drop_hazard(gate_at, lane)
-			gate.take_damage(damage)
-			if splash > 0.0 and battle.has_method("splash_foes"):
-				battle.splash_foes(gate_at, lane, damage, shooter_side, splash)
-			battle.arm_strike(null, -2)
-			_end()
-			return
-	battle.arm_strike(null, -2)
 
 
 func _perch_miss(foe) -> bool:
@@ -173,6 +159,25 @@ func _perch_miss(foe) -> bool:
 	if foe != null and foe.has_method("is_perched") and foe.is_perched():
 		return true
 	return false
+
+
+func _gate_on_step(before_x: float) -> bool:
+	var gate = battle.gate_for_attacker(shooter_side)
+	if gate == null or gate.hp <= 0.0:
+		return false
+	var front := float(gate.front_x)
+	var low := minf(before_x, position.x) - 22.0
+	var high := maxf(before_x, position.x) + 22.0
+	if front < low or front > high:
+		return false
+	var gate_at := Vector2(front, road_y)
+	_drop_hazard(gate_at, lane)
+	gate.take_damage(damage)
+	if splash > 0.0 and battle.has_method("splash_foes"):
+		battle.splash_foes(gate_at, lane, damage, shooter_side, splash)
+	battle.arm_strike(null, -2)
+	_end()
+	return true
 
 
 func _hits(foe) -> bool:

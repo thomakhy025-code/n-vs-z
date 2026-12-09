@@ -2771,7 +2771,19 @@ func strike_road(road: int, amount: float, dealer_side: int, owner, from_id: Str
 		if body == owner or not body.has_method("take_damage"):
 			continue
 		body.take_damage(amount, false, from_id, 330.0)
+	var gate = gate_for_attacker(dealer_side)
+	if gate != null and gate.hp > 0.0 and _shot_meets_gate(owner, gate):
+		gate.take_damage(amount)
 	arm_strike(null, -2)
+
+
+func _shot_meets_gate(owner, gate) -> bool:
+	if owner == null or not is_instance_valid(owner):
+		return false
+	var reach := 150.0
+	if "data" in owner and owner.data is Dictionary:
+		reach = minf(float(owner.data.get("reach", 150.0)), 150.0)
+	return abs(float(owner.position.x) - float(gate.front_x)) <= reach + 6.0
 
 
 func _tick_mounts() -> void:
@@ -4735,6 +4747,9 @@ func blow_road(road: int, attacker_side: int, amount: float, from_id: String, fa
 		if attacker_side == 0:
 			home_x = enemy_front - 18.0
 		spread_road(road, home_x, walls)
+	var gate = gate_for_attacker(attacker_side)
+	if gate != null and gate.hp > 0.0 and abs(fan_x - float(gate.front_x)) <= 156.0:
+		gate.take_damage(amount)
 	var puff_y := lane_y(road)
 	var reach := minf(push, maxf(1.0, fan_x - player_front))
 	for puff_i in 4:
