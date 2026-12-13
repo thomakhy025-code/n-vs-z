@@ -1740,6 +1740,214 @@ static func _dress_ink(dress: String) -> Dictionary:
 			return {"cloth": Color("f4efe4"), "trim": Color("c44536")}
 
 
+static func paint_weapon_show(ci: CanvasItem, family: String, element: String, along: float) -> void:
+	var ink := _show_ink(element)
+	var hot := ink.lightened(0.45)
+	if family == "bow":
+		_show_bow(ci, element, ink, hot, along)
+	elif family == "wand":
+		_show_wand(ci, element, ink, hot, along)
+	elif family == "sword":
+		_show_sword(ci, element, ink, hot, along)
+
+
+static func _show_ink(element: String) -> Color:
+	match element:
+		"fire":
+			return Color("e07a3d")
+		"ice":
+			return Color("7eb6e0")
+		"lightning":
+			return Color("e6c36a")
+		"dark":
+			return Color("8a62b0")
+		_:
+			return Color("c8b48a")
+
+
+static func _show_sword(ci: CanvasItem, element: String, ink: Color, hot: Color, along: float) -> void:
+	var sweep := -1.15 + (1.0 - cos(along * TAU)) * 0.95
+	var dir := Vector2(cos(sweep), sin(sweep))
+	var side := Vector2(-dir.y, dir.x)
+	var hilt := Vector2(-4.0, 6.0)
+	var grip := hilt - dir * 13.0
+	var tip := hilt + dir * 36.0
+	if element == "fire":
+		var i := 0
+		while i < 5:
+			var at := hilt.lerp(tip, 0.32 + float(i) * 0.15)
+			var puff := 2.6 + sin(along * TAU * 2.0 + float(i)) * 1.4
+			ci.draw_circle(at + side * (7.0 + puff), puff, Color(ink.r, ink.g * 0.55, 0.08, 0.72))
+			ci.draw_circle(at + side * (8.0 + puff), puff * 0.45, Color(1.0, 0.86, 0.42, 0.9))
+			i += 1
+		ci.draw_arc(tip, 11.0, sweep - 1.1, sweep + 0.35, 12, Color(1.0, 0.62, 0.18, 0.85), 2.2)
+	elif element == "ice":
+		var i := 0
+		while i < 4:
+			var at := hilt.lerp(tip, 0.38 + float(i) * 0.16)
+			var shard := at + side * 5.0
+			ci.draw_colored_polygon(PackedVector2Array([
+				shard - dir * 2.0,
+				shard + side * 8.0,
+				shard + dir * 6.0,
+			]), Color(0.86, 0.96, 1.0, 0.95))
+			ci.draw_line(shard, shard + side * 7.0, Color(1, 1, 1, 0.8), 1.1)
+			i += 1
+	elif element == "lightning":
+		var bolt := PackedVector2Array()
+		var i := 0
+		while i < 6:
+			var at := hilt.lerp(tip, float(i) / 5.0)
+			var jag := 7.0 if i % 2 == 0 else -3.0
+			bolt.append(at + side * jag)
+			i += 1
+		ci.draw_polyline(bolt, hot, 2.4)
+		ci.draw_circle(tip + side * 4.0, 2.2, Color(1, 0.98, 0.8, 0.9))
+	elif element == "dark":
+		ci.draw_colored_polygon(PackedVector2Array([
+			hilt + side * 9.0,
+			tip + side * 6.0,
+			hilt - side * 7.0,
+		]), Color(0.35, 0.16, 0.55, 0.4))
+		ci.draw_colored_polygon(PackedVector2Array([
+			tip + side * 6.0,
+			tip - side * 5.0,
+			hilt - side * 7.0,
+		]), Color(0.28, 0.1, 0.45, 0.4))
+		ci.draw_circle(tip, 8.0, Color(0.45, 0.2, 0.7, 0.28))
+	var steel := Color("d7dde6")
+	if element == "ice":
+		steel = Color("d4f2ff")
+	elif element == "dark":
+		steel = Color("1c1428")
+	elif element == "fire":
+		steel = Color("f3d2b0")
+	ci.draw_colored_polygon(PackedVector2Array([
+		hilt + side * 3.4,
+		hilt - side * 3.4,
+		tip,
+	]), steel)
+	var edge := hot
+	if element == "dark":
+		edge = Color("d6ff6a")
+	elif element == "ice":
+		edge = Color("f7fbff")
+	ci.draw_line(hilt, tip, edge, 1.3)
+	ci.draw_line(grip, hilt, Color("5c4030"), 4.2)
+	ci.draw_line(hilt + side * 8.0, hilt - side * 8.0, Color("e2b034"), 2.6)
+
+
+static func _show_bow(ci: CanvasItem, element: String, ink: Color, hot: Color, along: float) -> void:
+	var center := Vector2(-16.0, 0.0)
+	ci.draw_arc(center, 18.0, -1.15, 1.15, 16, Color("6b4a32"), 3.2)
+	ci.draw_arc(center + Vector2(1.2, 0.0), 18.0, -1.05, 1.05, 14, Color("c8b48a"), 1.3)
+	var top := center + Vector2(3.0, -17.0)
+	var bot := center + Vector2(3.0, 17.0)
+	var flight := fposmod(along, 1.0)
+	var drawn := flight < 0.4
+	var nock := center + Vector2(-12.0, 0.0) if drawn else center + Vector2(2.0, 0.0)
+	ci.draw_line(top, nock, Color(ink.r, ink.g, ink.b, 0.85), 1.5)
+	ci.draw_line(nock, bot, Color(ink.r, ink.g, ink.b, 0.85), 1.5)
+	var tail := nock
+	var head := nock + Vector2(20.0, 0.0)
+	if not drawn:
+		var fly := (flight - 0.4) / 0.6
+		head = Vector2(lerpf(2.0, 38.0, fly), -1.0)
+		tail = head - Vector2(18.0, 0.0)
+		ci.draw_line(Vector2(-4.0, -1.0), tail, Color(ink.r, ink.g, ink.b, 0.35), 2.0)
+	_show_arrow(ci, tail, head, element, ink, hot)
+
+
+static func _show_arrow(ci: CanvasItem, tail: Vector2, head: Vector2, element: String, ink: Color, hot: Color) -> void:
+	var dir := head - tail
+	if dir.length() < 1.0:
+		return
+	var n := dir.normalized()
+	var side := Vector2(-n.y, n.x)
+	if element == "ice":
+		ci.draw_line(tail, head - n * 9.0, Color(0.72, 0.9, 1.0), 3.4)
+		ci.draw_line(tail, head - n * 9.0, Color(1, 1, 1, 0.9), 1.2)
+		ci.draw_colored_polygon(PackedVector2Array([
+			head + n * 8.0,
+			head - n * 2.0 + side * 5.2,
+			head - n * 12.0,
+			head - n * 2.0 - side * 5.2,
+		]), Color(0.55, 0.84, 1.0, 0.96))
+		ci.draw_line(head - n * 6.0, head + n * 4.0, Color(1, 1, 1, 0.95), 1.4)
+		ci.draw_circle(tail + side * 3.0, 1.8, Color(0.8, 0.95, 1.0, 0.75))
+		ci.draw_circle(tail - side * 2.2, 1.4, Color(1, 1, 1, 0.7))
+	elif element == "fire":
+		ci.draw_line(tail, head - n * 6.0, Color("6b3a22"), 2.6)
+		ci.draw_colored_polygon(PackedVector2Array([
+			head - n * 8.0 + side * 3.2,
+			head + n * 6.0,
+			head - n * 8.0 - side * 3.2,
+		]), ink)
+		ci.draw_circle(head + side * 3.5, 3.4, Color(1.0, 0.45, 0.1, 0.75))
+		ci.draw_circle(head - side * 2.0 + n * 2.0, 2.4, hot)
+		ci.draw_circle(head, 1.6, Color(1, 0.95, 0.7, 0.95))
+	elif element == "lightning":
+		var bolt := PackedVector2Array()
+		var i := 0
+		while i < 6:
+			var at := tail.lerp(head, float(i) / 5.0)
+			var jag := 4.5 if i % 2 == 0 else -3.2
+			bolt.append(at + side * jag)
+			i += 1
+		ci.draw_polyline(bolt, hot, 2.6)
+		ci.draw_circle(head, 2.4, Color(1, 0.98, 0.82, 0.95))
+	else:
+		ci.draw_line(tail, head - n * 8.0, Color("241428"), 3.2)
+		ci.draw_colored_polygon(PackedVector2Array([
+			head - n * 9.0 + side * 3.4,
+			head + n * 5.0,
+			head - n * 9.0 - side * 3.4,
+		]), ink)
+		ci.draw_circle(head - n * 2.0, 2.0, Color("d6ff6a"))
+
+
+static func _show_wand(ci: CanvasItem, element: String, ink: Color, hot: Color, along: float) -> void:
+	var foot := Vector2(0.0, 22.0)
+	var neck := Vector2(0.0, -6.0)
+	ci.draw_line(foot, neck, Color("5c4030"), 3.6)
+	ci.draw_line(foot + Vector2(1.1, 0.0), neck + Vector2(0.6, 0.0), Color("c8b48a"), 1.4)
+	var tip := Vector2(0.0, -16.0)
+	var pulse := 0.75 + sin(along * TAU) * 0.25
+	if element == "fire":
+		ci.draw_circle(tip + Vector2(0.0, 4.0), 7.0 * pulse, Color(ink.r, 0.28, 0.05, 0.55))
+		ci.draw_circle(tip + Vector2(-2.0, -2.0), 5.0 * pulse, ink)
+		ci.draw_circle(tip + Vector2(1.0, -6.0), 3.2 * pulse, hot)
+		ci.draw_circle(tip + Vector2(0.0, -8.0), 1.6, Color(1, 0.96, 0.75, 0.95))
+	elif element == "ice":
+		ci.draw_colored_polygon(PackedVector2Array([
+			tip + Vector2(0.0, -12.0 * pulse),
+			tip + Vector2(7.0, 0.0),
+			tip + Vector2(0.0, 8.0),
+			tip + Vector2(-7.0, 0.0),
+		]), Color(0.62, 0.88, 1.0, 0.95))
+		ci.draw_colored_polygon(PackedVector2Array([
+			tip + Vector2(0.0, -7.0),
+			tip + Vector2(3.2, 0.0),
+			tip + Vector2(0.0, 4.0),
+			tip + Vector2(-3.2, 0.0),
+		]), Color(0.94, 0.98, 1.0, 0.95))
+	elif element == "lightning":
+		ci.draw_circle(tip, 8.0 * pulse, Color(ink.r, ink.g, ink.b, 0.35))
+		ci.draw_circle(tip, 4.2, hot)
+		ci.draw_circle(tip, 1.8, Color(1, 0.98, 0.85))
+		var spin := along * TAU
+		ci.draw_line(tip, tip + Vector2(cos(spin), sin(spin)) * 12.0, hot, 1.6)
+		ci.draw_line(tip, tip + Vector2(cos(spin + 2.2), sin(spin + 2.2)) * 10.0, Color(1, 0.95, 0.7, 0.8), 1.3)
+	else:
+		ci.draw_circle(tip, 9.0 * pulse, Color(0.25, 0.08, 0.4, 0.55))
+		ci.draw_arc(tip, 8.0, 0.0, TAU, 20, ink, 2.0)
+		ci.draw_circle(tip, 3.4, Color("120814"))
+		ci.draw_circle(tip + Vector2(1.4, -1.2), 1.3, Color("d6ff6a"))
+	var mote := fposmod(along * 1.6, 1.0)
+	var at := tip + Vector2(lerpf(4.0, 30.0, mote), sin(mote * TAU) * 5.0)
+	ci.draw_circle(at, lerpf(3.2, 1.2, mote), Color(ink.r, ink.g, ink.b, 1.0 - mote * 0.45))
+
+
 static func _element_color(element: String) -> Color:
 	match element:
 		"fire":

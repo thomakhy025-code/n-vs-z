@@ -6492,25 +6492,49 @@ func _show_weapon() -> void:
 	var rule := UiSkin.label("Levels 9 and 10 spend Level 8 collections.", 15, Color("6b3a32"))
 	rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(rule)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	column.add_child(grid)
 	for raw_id in Armory.weapon_ids():
 		var id := str(raw_id)
 		var row: Dictionary = weapons.get(id, {})
 		var level := int(row.get("level", 0))
-		var weapon_btn := _menu_button(Armory.weapon_name(id), Armory.tint(Armory.element_of_weapon(id)), _wear_weapon.bind(id), 420, 16)
-		weapon_btn.text = Tr.t(Armory.weapon_name(id)) + "   " + Tr.t("Weapon level") + " %d" % level
-		weapon_btn.disabled = level < 1
-		column.add_child(weapon_btn)
+		var cell := VBoxContainer.new()
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.add_theme_constant_override("separation", 4)
+		grid.add_child(cell)
+		var worn_here := str(worn_slots[0].get("id", "")) == id or str(worn_slots[1].get("id", "")) == id
+		var card := WeaponShow.new()
+		card.family = Armory.family_of(id)
+		card.element = Armory.element_of_weapon(id)
+		card.caption = Armory.weapon_name(id)
+		card.level = level
+		card.marked = worn_here
+		card.custom_minimum_size = Vector2(240, 158)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cloth := Armory.tint(card.element)
+		var lum := cloth.r * 0.3 + cloth.g * 0.59 + cloth.b * 0.11
+		card.ink = Color("1c140e") if lum > 0.55 else Color("f3e6c8")
+		UiSkin.apply(card, cloth, 14, card.ink)
+		if level < 1:
+			card.disabled = true
+		else:
+			card.pressed.connect(_wear_weapon.bind(id))
+		cell.add_child(card)
 		var banks := Tr.t("Low") + " %d   " % int(row.get("low", 0)) + Tr.t("Mid") + " %d   " % int(row.get("mid", 0)) + Tr.t("Level 8") + " %d" % int(row.get("high", 0))
-		column.add_child(UiSkin.label(banks, 14, Color("6b3a32")))
+		cell.add_child(UiSkin.label(banks, 14, Color("6b3a32")))
 		if Armory.can_raise(level):
 			var bank := Armory.step_bank(level)
 			var cost := Armory.step_cost(level)
 			var have := int(row.get(bank, 0))
 			var raise_name := "Unlock" if level < 1 else "Raise"
-			column.add_child(UiSkin.label(Tr.t(Armory.bank_label(bank)) + "  %d / %d" % [have, cost], 14, Color("1c140e")))
+			cell.add_child(UiSkin.label(Tr.t(Armory.bank_label(bank)) + "  %d / %d" % [have, cost], 14, Color("1c140e")))
 			var raise_btn := _menu_button(raise_name, Color("f6c445"), _raise_weapon.bind(id), 220, 16)
 			raise_btn.disabled = have < cost
-			column.add_child(raise_btn)
+			cell.add_child(raise_btn)
 	var back := _menu_button("Back", Color("f3e6c8"), _show_menu)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(back)
@@ -6574,15 +6598,27 @@ func _wear_hero_skin(key: String) -> void:
 	_show_weapon()
 
 
-func _slot_button(index: int) -> Button:
+func _slot_button(index: int) -> Control:
 	var slot: Dictionary = worn_slots[index]
-	var title := "Slot 1" if index == 0 else "Slot 2"
-	var name := Tr.t("Empty")
-	if str(slot.get("id", "")) != "":
-		name = Tr.t(Armory.weapon_name(str(slot.get("id", "")))) + " / " + Tr.t(Armory.skill_name(str(slot.get("skill", ""))))
-	var btn := _menu_button(title, Color("e07a3d") if weapon_focus == index else Color("f3e6c8"), _focus_slot.bind(index), 300, 15)
-	btn.text = Tr.t(title) + "\n" + name
-	return btn
+	var id := str(slot.get("id", ""))
+	var card := WeaponShow.new()
+	card.custom_minimum_size = Vector2(220, 132)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.chosen = weapon_focus == index
+	if id == "":
+		card.caption = "Empty"
+	else:
+		card.family = Armory.family_of(id)
+		card.element = Armory.element_of_weapon(id)
+		card.caption = Armory.skill_name(str(slot.get("skill", "")))
+		card.level = int(weapons.get(id, {}).get("level", 1))
+		card.marked = true
+	var cloth := Armory.tint(card.element) if id != "" else (Color("e07a3d") if weapon_focus == index else Color("f3e6c8"))
+	var lum := cloth.r * 0.3 + cloth.g * 0.59 + cloth.b * 0.11
+	card.ink = Color("1c140e") if lum > 0.55 else Color("f3e6c8")
+	UiSkin.apply(card, cloth, 14, card.ink)
+	card.pressed.connect(_focus_slot.bind(index))
+	return card
 
 
 func _focus_slot(index: int) -> void:
@@ -6832,6 +6868,51 @@ class StatBar:
 		var wide: float = size.x * clampf(ratio, 0.0, 1.0)
 		if wide > 0.5:
 			draw_rect(Rect2(0, 2, wide, 10), ink)
+
+
+class WeaponShow:
+	extends Button
+
+	const Painter = preload("res://scripts/painter.gd")
+
+	var family: String = ""
+	var element: String = ""
+	var caption: String = ""
+	var level: int = 0
+	var marked: bool = false
+	var chosen: bool = false
+	var ink: Color = Color("1c140e")
+	var clock: float = 0.0
+
+	func _ready() -> void:
+		text = ""
+		focus_mode = Control.FOCUS_NONE
+		resized.connect(queue_redraw)
+
+	func _process(delta: float) -> void:
+		if family == "" or not is_visible_in_tree():
+			return
+		clock += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var art_h := size.y - 28.0
+		if art_h < 20.0:
+			return
+		if family != "":
+			var zoom := minf((size.x - 28.0) / 92.0, (art_h - 8.0) / 58.0)
+			zoom = clampf(zoom, 0.6, 2.4)
+			draw_set_transform(Vector2(size.x * 0.5, art_h * 0.56), 0.0, Vector2(zoom, zoom))
+			Painter.paint_weapon_show(self, family, element, fposmod(clock, 1.15) / 1.15)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var font := ThemeDB.fallback_font
+		var line := Tr.t(caption)
+		if level > 0:
+			line += "  %d" % level
+		draw_string(font, Vector2(6.0, size.y - 8.0), line, HORIZONTAL_ALIGNMENT_CENTER, size.x - 12.0, 15, ink)
+		if marked or chosen:
+			var ring := Color("2e8b57") if marked else Color("e6c36a")
+			draw_rect(Rect2(5.0, 5.0, size.x - 10.0, size.y - 10.0), ring, false, 3.0)
 
 
 class CharacterStage:
