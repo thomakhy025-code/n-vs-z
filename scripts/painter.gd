@@ -1838,9 +1838,10 @@ static func _plant_weapon(ci: CanvasItem, item: Dictionary, hand: Vector2, tip: 
 		grip = _turn(Vector2(0.0, 16.0), -0.72)
 	elif family == "wand":
 		facing = Vector2(0.0, -1.0)
-		grip = Vector2(0.0, 12.0)
+		grip = Vector2(0.0, 16.0)
 	else:
-		grip = Vector2(-2.0, 0.0)
+		facing = (_bow_curve(1.0) - _bow_curve(0.0)).normalized()
+		grip = _bow_curve(0.5)
 	var outer := aim.angle() - facing.angle()
 	var scale := 0.44
 	_gear_on = true
@@ -1995,36 +1996,94 @@ static func _sword_hilt(ci: CanvasItem, element: String, ang: float) -> void:
 	_gem(ci, _turn(Vector2(0.0, 22.6), ang), 1.7, gem)
 
 
+static func _bow_bend(a: Vector2, b: Vector2, c: Vector2, t: float) -> Vector2:
+	var u := 1.0 - t
+	return a * u * u + b * 2.0 * u * t + c * t * t
+
+
+static func _bow_curve(t: float) -> Vector2:
+	return _bow_bend(Vector2(-16.0, 24.0), Vector2(-42.0, -2.0), Vector2(20.0, -28.0), t)
+
+
 static func _show_bow(ci: CanvasItem, element: String, along: float) -> void:
-	var center := Vector2(-8.0, 0.0)
-	var radius := 24.0
-	var previous := Vector2.ZERO
+	var gem := _gear_gem(element)
+	var pts: Array[Vector2] = []
 	var step := 0
 	while step <= 8:
-		var ang := lerpf(-1.15, 1.15, float(step) / 8.0)
-		var at := center + Vector2(cos(ang), sin(ang)) * radius
-		if step > 0:
-			_band(ci, previous, at, 4.2, Color("5c3a22"))
-			_band(ci, previous, at, 2.6, Color("a8743e"))
-		previous = at
+		pts.append(_bow_curve(float(step) / 8.0))
 		step += 1
-	var top := center + Vector2(cos(-1.15), sin(-1.15)) * radius
-	var bot := center + Vector2(cos(1.15), sin(1.15)) * radius
-	var flight := fposmod(along, 1.0)
-	var drawn := flight < 0.42
-	var nock := center + Vector2(-8.0, 0.0) if drawn else center + Vector2(6.0, 0.0)
-	var string := _show_ink_flat(element)
-	_band(ci, top, nock, 0.8, string)
-	_band(ci, nock, bot, 0.8, string)
-	var tail := nock + Vector2(-6.0, 0.0)
-	var head := nock + Vector2(26.0, 0.0)
-	if not drawn:
-		var fly := (flight - 0.42) / 0.58
-		head = Vector2(lerpf(8.0, 40.0, fly), -1.0)
-		tail = head - Vector2(16.0, 0.0)
+	var chord := pts[8] - pts[0]
+	var outward := (_bow_curve(0.5) - (pts[0] + pts[8]) * 0.5).normalized()
+	step = 1
+	while step <= 7:
+		if step >= 3 and step <= 5:
+			step += 1
+			continue
+		var wobble := sin(along * TAU * 2.0 + float(step)) * 2.6
+		_limb_mark(ci, element, pts[step] + outward * 7.0, outward, 16.0 + wobble)
+		step += 1
+	step = 1
+	while step <= 8:
+		_band(ci, pts[step - 1], pts[step], 5.2, Color("5c3a22"))
+		_band(ci, pts[step - 1] - outward * 1.3, pts[step] - outward * 1.3, 2.8, Color("c4894a"))
+		step += 1
+	_band(ci, pts[3], pts[5], 5.6, Color("3e2616"))
+	var wrap_i := 0
+	while wrap_i < 3:
+		var t := 0.40 + float(wrap_i) * 0.08
+		var at := _bow_curve(t)
+		var tangent := (_bow_curve(t + 0.04) - _bow_curve(t - 0.04)).normalized()
+		var across := Vector2(-tangent.y, tangent.x)
+		_band(ci, at - across * 5.4, at + across * 5.4, 1.15, Color("e2c09a"))
+		wrap_i += 1
+	var glow := _show_ink_flat(element)
+	_band(ci, pts[0], pts[8], 1.7, glow)
+	_band(ci, pts[0], pts[8], 0.55, glow.lightened(0.42))
+	_bow_fitting(ci, pts[0], (pts[1] - pts[0]).normalized(), 4.4, gem, false)
+	_bow_fitting(ci, pts[8], (pts[8] - pts[7]).normalized(), 4.4, gem, false)
+	_bow_fitting(ci, pts[2], (pts[3] - pts[1]).normalized(), 4.2, gem, false)
+	_bow_fitting(ci, pts[6], (pts[7] - pts[5]).normalized(), 4.2, gem, false)
+	_bow_fitting(ci, pts[3], (pts[4] - pts[2]).normalized(), 6.4, gem, true)
+	_bow_fitting(ci, pts[5], (pts[6] - pts[4]).normalized(), 6.4, gem, true)
+	var inward := -outward
+	var drift := sin(along * TAU) * 1.2
+	var tail := pts[0].lerp(pts[8], 0.18) + inward * (11.0 + drift)
+	var head := pts[0].lerp(pts[8], 0.86) + inward * (11.0 + drift)
 	_show_arrow(ci, tail, head, element)
-	_gcircle(ci, top, 2.2, Color("8e98a4"))
-	_gcircle(ci, bot, 2.2, Color("8e98a4"))
+
+
+static func _bow_fitting(ci: CanvasItem, at: Vector2, tangent: Vector2, wide: float, gem: Color, with_gem: bool) -> void:
+	if tangent.length() < 0.2:
+		return
+	var n := Vector2(-tangent.y, tangent.x)
+	_tri(ci, at + tangent * wide, at + n * wide * 0.7, at - tangent * wide, Color("d5dbe3"))
+	_tri(ci, at + tangent * wide, at - n * wide * 0.7, at - tangent * wide, Color("7c868f"))
+	if with_gem:
+		_gem(ci, at, wide * 0.34, gem)
+
+
+static func _limb_mark(ci: CanvasItem, element: String, at: Vector2, outward: Vector2, reach: float) -> void:
+	var peak := at + outward * reach
+	if element == "fire":
+		_flame_tongue(ci, at, peak, Color("ff6a1a"), Color("ffd56a"))
+	elif element == "ice":
+		_crystal(ci, at + outward * (reach * 0.45), reach * 0.42, outward.angle())
+	elif element == "lightning":
+		_bolt_mark(ci, at, outward, outward.angle(), Color("fff3a8"))
+	else:
+		var side := Vector2(-outward.y, outward.x)
+		_tri(ci, at, peak, at + side * 4.2, Color("6a4588"))
+		_tri(ci, at, at.lerp(peak, 0.35), at - side * 3.2 + outward * 5.0, Color("2a1838"))
+
+
+static func _gear_gem(element: String) -> Color:
+	if element == "ice":
+		return Color("3aa0e0")
+	if element == "lightning":
+		return Color("f0c43a")
+	if element == "dark":
+		return Color("b6e05a")
+	return Color("e23b3b")
 
 
 static func _show_ink_flat(element: String) -> Color:
@@ -2047,61 +2106,95 @@ static func _show_arrow(ci: CanvasItem, tail: Vector2, head: Vector2, element: S
 		return
 	var n := span.normalized()
 	var side := Vector2(-n.y, n.x)
-	_band(ci, tail, head - n * 7.0, 1.7, Color("e6d2ae"))
-	_band(ci, tail, head - n * 7.0, 0.6, Color("fff6e4"))
-	_tri(ci, tail, tail + n * 5.0 + side * 3.4, tail + n * 6.0, Color("c44536"))
-	_tri(ci, tail, tail + n * 5.0 - side * 3.4, tail + n * 6.0, Color("8a3030"))
-	var neck := head - n * 6.0
-	if element == "fire":
-		_tri(ci, neck + side * 3.4, neck - side * 3.4, head + n * 6.0, Color("e85a22"))
-		_tri(ci, neck + side * 1.6, neck - side * 1.6, head + n * 2.4, Color("ffd56a"))
-		_flame_tongue(ci, head, head + side * 6.0 + n * 2.0, Color("ff6a1a"), Color("ffe08a"))
-	elif element == "ice":
-		_crystal(ci, head + n * 2.0, 7.0, 0.0)
-	elif element == "lightning":
-		_bolt_mark(ci, neck, n, -0.3, Color("fff3a8"))
-	else:
-		_tri(ci, neck + side * 3.6, neck - side * 3.6, head + n * 5.0, Color("6a4588"))
-		_tri(ci, neck + side * 1.5, neck - side * 1.5, head + n * 1.5, Color("241428"))
-		_gcircle(ci, head - n * 1.0, 1.6, Color("d6ff6a"))
+	var neck := head - n * 8.0
+	var gem := _shot_gem(element)
+	var fletch := _show_ink_flat(element)
+	_band(ci, tail + n * 7.0, neck, 2.05, Color("6b4428"))
+	_band(ci, tail + n * 7.0 - side * 0.6, neck - side * 0.6, 0.8, Color("e2c09a"))
+	_tri(ci, tail, tail + n * 9.0 + side * 6.4, tail + n * 11.0, fletch)
+	_tri(ci, tail + n * 1.5, tail + n * 8.0 - side * 5.6, tail + n * 10.0, fletch.darkened(0.16))
+	_tri(ci, tail + n * 2.0, tail + n * 7.0 + side * 3.2, tail + n * 8.5, fletch.lightened(0.2))
+	_band(ci, tail + n * 7.4, tail + n * 9.2, 2.6, Color("e2b034"))
+	_band(ci, neck - n * 1.8, neck + n * 1.2, 3.4, Color("8e98a4"))
+	_band(ci, neck - n * 0.6, neck + n * 0.6, 2.2, Color("e7eef6"))
+	var tip := head + n * 11.0
+	var left := neck + side * 4.6
+	var right := neck - side * 4.6
+	_tri(ci, tip, left, neck - n * 1.0, gem.lightened(0.28))
+	_tri(ci, tip, right, neck - n * 1.0, gem.darkened(0.08))
+	_tri(ci, tip.lerp(neck, 0.22), neck + side * 1.6, neck - side * 1.2, Color("fff8e4"))
+
+
+static func _shot_gem(element: String) -> Color:
+	if element == "ice":
+		return Color("bfe9ff")
+	if element == "lightning":
+		return Color("ffe38a")
+	if element == "dark":
+		return Color("c9a0e8")
+	return Color("ff8a2a")
 
 
 static func _show_wand(ci: CanvasItem, element: String, along: float) -> void:
-	var foot := Vector2(0.0, 22.0)
-	var neck := Vector2(0.0, -4.0)
-	var tip := Vector2(0.0, -14.0)
-	_band(ci, foot, neck, 3.6, Color("6b4124"))
-	_band(ci, foot + Vector2(0.8, 0.0), neck + Vector2(0.5, 0.0), 1.3, Color("c49662"))
-	_band(ci, Vector2(0.0, 16.0), Vector2(0.0, 18.2), 4.2, Color("8e98a4"))
-	_band(ci, Vector2(0.0, -1.0), Vector2(0.0, 2.2), 4.4, Color("5c6672"))
-	_band(ci, Vector2(0.0, -0.4), Vector2(0.0, 1.4), 3.2, Color("aeb6c0"))
-	var pulse := 0.86 + sin(along * TAU) * 0.14
-	var gem := Color("e23b3b")
-	if element == "ice":
-		gem = Color("3aa0e0")
-	elif element == "lightning":
-		gem = Color("f0c43a")
-	elif element == "dark":
-		gem = Color("b6e05a")
-	_gem(ci, Vector2(0.0, 0.4), 2.6, gem)
+	var pulse := 0.92 + sin(along * TAU) * 0.08
+	var gem := _gear_gem(element)
+	var gold := Color("e2b034")
+	var gold_lite := Color("fff1b8")
+	var crown := Vector2(0.0, -6.0)
+	_wand_aura(ci, element, crown + Vector2(0.0, -8.0), pulse)
+	_band(ci, Vector2(0.0, 30.0), Vector2(0.0, -1.0), 3.3, Color("5c3a22"))
+	_band(ci, Vector2(-0.85, 29.0), Vector2(-0.7, 0.0), 1.05, Color("c4894a"))
+	var wrap_i := 0
+	while wrap_i < 8:
+		var y := 26.5 - float(wrap_i) * 2.9
+		_band(ci, Vector2(-2.4, y + 1.5), Vector2(2.4, y - 1.35), 0.95, Color("e8c9a4"))
+		wrap_i += 1
+	_band(ci, Vector2(0.0, 16.6), Vector2(0.0, 18.4), 4.3, gold.darkened(0.14))
+	_band(ci, Vector2(0.0, 13.6), Vector2(0.0, 15.4), 4.3, gold)
+	_band(ci, Vector2(0.0, 14.0), Vector2(0.0, 15.0), 2.8, gold_lite)
+	_gem(ci, Vector2(0.7, 8.2), 1.35, gold_lite)
+	_band(ci, Vector2(0.0, 30.4), Vector2(0.0, 32.4), 4.2, gold)
+	_band(ci, Vector2(0.0, 30.8), Vector2(0.0, 32.0), 2.6, gold_lite)
+	var pommel := Vector2(0.0, 35.6)
+	_tri(ci, pommel + Vector2(0.0, 4.2), pommel + Vector2(-2.6, 0.4), pommel + Vector2(0.0, -1.2), gem.lightened(0.15))
+	_tri(ci, pommel + Vector2(0.0, 4.2), pommel + Vector2(2.6, 0.4), pommel + Vector2(0.0, -1.2), gem.darkened(0.12))
+	_tri(ci, crown + Vector2(-3.6, 2.2), crown + Vector2(3.6, 2.2), crown + Vector2(0.0, 6.2), gold.darkened(0.16))
+	_tri(ci, crown + Vector2(-4.4, 1.2), crown + Vector2(4.4, 1.2), crown + Vector2(0.0, -4.6), gold)
+	_tri(ci, crown + Vector2(-1.5, 0.4), crown + Vector2(1.5, 0.4), crown + Vector2(0.0, -3.4), gold_lite)
+	_tri(ci, crown + Vector2(-3.2, 0.2), crown + Vector2(-9.2, 2.4), crown + Vector2(-5.4, -6.4), gold)
+	_tri(ci, crown + Vector2(-5.0, -2.2), crown + Vector2(-8.6, -1.0), crown + Vector2(-6.2, -7.2), gold_lite)
+	_tri(ci, crown + Vector2(3.2, 0.2), crown + Vector2(9.2, 2.4), crown + Vector2(5.4, -6.4), gold.darkened(0.08))
+	_tri(ci, crown + Vector2(5.0, -2.2), crown + Vector2(8.6, -1.0), crown + Vector2(6.2, -7.2), gold)
+	var tip := crown + Vector2(0.0, -16.0 * pulse)
+	var foot := crown + Vector2(0.0, 1.6)
+	_tri(ci, tip, crown + Vector2(-5.4, -1.0), foot, gem.lightened(0.22))
+	_tri(ci, tip, crown + Vector2(5.4, -1.0), foot, gem.darkened(0.12))
+	_tri(ci, tip.lerp(foot, 0.18), crown + Vector2(-1.8, -4.0), crown + Vector2(1.2, -2.2), Color("fff6e0"))
+	var mote_i := 0
+	while mote_i < 6:
+		var p := fposmod(along * 0.65 + float(mote_i) * 0.17, 1.0)
+		var ang := float(mote_i) * TAU / 6.0 + along
+		var at := crown + Vector2(0.0, -8.0) + Vector2(cos(ang), sin(ang) * 0.66) * lerpf(10.0, 22.0, p)
+		_gcircle(ci, at, lerpf(1.8, 0.55, p), _show_ink_flat(element).lightened(0.2))
+		mote_i += 1
+
+
+static func _wand_aura(ci: CanvasItem, element: String, at: Vector2, pulse: float) -> void:
 	if element == "fire":
-		_flame_tongue(ci, tip + Vector2(0.0, 6.0), tip + Vector2(0.0, -16.0 * pulse), Color("ff6a1a"), Color("ffd56a"))
-		_flame_tongue(ci, tip + Vector2(-3.0, 4.0), tip + Vector2(-7.0, -6.0 * pulse), Color("ff7a28"), Color("ffe08a"))
-		_flame_tongue(ci, tip + Vector2(3.0, 4.0), tip + Vector2(6.0, -5.0 * pulse), Color("e85a22"), Color("ffb03a"))
+		_flame_tongue(ci, at + Vector2(0.0, 4.0), at + Vector2(1.0, -18.0 * pulse), Color("ff6a1a"), Color("ffd56a"))
+		_flame_tongue(ci, at + Vector2(-4.0, 2.0), at + Vector2(-8.0, -8.0 * pulse), Color("ff7a28"), Color("ffe08a"))
+		_flame_tongue(ci, at + Vector2(5.0, 3.0), at + Vector2(9.0, -7.0 * pulse), Color("e85a22"), Color("ffb03a"))
+		_flame_tongue(ci, at + Vector2(-1.0, -2.0), at + Vector2(3.0, -14.0 * pulse), Color("ff9340"), Color("fff0a8"))
 	elif element == "ice":
-		_crystal(ci, tip + Vector2(0.0, -2.0), 11.0 * pulse, 0.15)
+		_crystal(ci, at + Vector2(-7.0, -2.0), 6.5, 0.4)
+		_crystal(ci, at + Vector2(8.0, -1.0), 5.4, -0.5)
+		_crystal(ci, at + Vector2(1.0, -14.0 * pulse), 7.0, 0.1)
 	elif element == "lightning":
-		_gcircle(ci, tip, 8.0 * pulse, Color("e0a82e"))
-		_gcircle(ci, tip + Vector2(-1.0, -1.0), 4.4, Color("fff3a8"))
-		_gcircle(ci, tip + Vector2(-1.6, -1.8), 1.6, Color("fffdf2"))
-		_bolt_mark(ci, tip + Vector2(2.0, -2.0), Vector2(0.6, -1.0), along * TAU, Color("fff8c8"))
+		_bolt_mark(ci, at + Vector2(-6.0, 2.0), Vector2(-0.2, -1.0), -0.8, Color("fff3a8"))
+		_bolt_mark(ci, at + Vector2(5.0, 1.0), Vector2(0.7, -1.0), 0.4, Color("ffe38a"))
 	else:
-		_gcircle(ci, tip, 8.4 * pulse, Color("4a2868"))
-		_gcircle(ci, tip, 5.2, Color("1a1024"))
-		_gem(ci, tip + Vector2(-1.4, -1.2), 1.8, Color("d6ff6a"))
-	var mote := fposmod(along * 1.4, 1.0)
-	var at := tip + Vector2(lerpf(6.0, 28.0, mote), sin(mote * TAU) * 4.0)
-	_gcircle(ci, at, lerpf(3.0, 1.2, mote), _show_ink_flat(element))
+		_tri(ci, at + Vector2(-3.0, 2.0), at + Vector2(-8.0, -2.0), at + Vector2(-2.0, -12.0 * pulse), Color("6a4588"))
+		_tri(ci, at + Vector2(3.0, 1.0), at + Vector2(8.0, -3.0), at + Vector2(2.0, -11.0 * pulse), Color("4a2868"))
 
 
 static func _element_color(element: String) -> Color:

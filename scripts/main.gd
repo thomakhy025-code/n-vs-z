@@ -7535,7 +7535,7 @@ class DrawStage:
 		var looks: Array = [
 			[Color("c44536"), Color("e6c36a")],
 			[Color("2f6f9f"), Color("9fd4ff")],
-			[Color("e7a0b8"), Color("f6d5e0")],
+			[Color("e2b034"), Color("fff1b8")],
 			[Color("e8e4f2"), Color("f7f4ea")],
 			[Color("1a1220"), Color("c9a24a")],
 		]
