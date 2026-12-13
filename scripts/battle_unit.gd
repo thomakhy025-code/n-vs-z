@@ -418,7 +418,10 @@ func _process(delta: float) -> void:
 		if modulate.a <= 0.0:
 			queue_free()
 		return
-	attack_timer -= delta
+	var strike_rate := 1.0
+	if battle != null and battle.has_method("strike_rate"):
+		strike_rate = float(battle.strike_rate(self))
+	attack_timer -= delta * strike_rate
 	loading = maxf(0.0, loading - delta)
 	if life_left > 0.0:
 		life_left -= delta
@@ -488,7 +491,10 @@ func _tick_absorb(delta: float) -> void:
 	if absorb_left > 0.0:
 		return
 	absorb_done = true
-	var burst: float = absorb_pool * 1.3 + maxf(0.0, hp)
+	var bright := 1.0
+	if data.has("bright"):
+		bright = float(data["bright"])
+	var burst: float = absorb_pool * 1.3 * bright + maxf(0.0, hp)
 	absorb_pool = 0.0
 	_show_absorb_count()
 	if battle != null and battle.has_method("unleash_absorb"):
@@ -558,6 +564,8 @@ func _pace() -> float:
 		pace = 0.0
 	elif battle != null and battle.has_method("chill_pace"):
 		pace = float(battle.chill_pace(self))
+	if battle != null and battle.has_method("field_pace") and pace > 0.0:
+		pace *= float(battle.field_pace(self))
 	if horse_on and pace > 0.0:
 		pace *= 2.0
 	return pace
@@ -568,7 +576,12 @@ func _walk(delta: float, rush: float = 1.0) -> void:
 	if pace <= 0.0:
 		moving = false
 		return
-	position.x += facing * float(data["speed"]) * rush * pace * delta
+	var step := facing * float(data["speed"]) * rush * pace * delta
+	var next_x := position.x + step
+	if battle != null and battle.has_method("wall_blocks") and battle.wall_blocks(self, next_x):
+		moving = false
+		return
+	position.x = next_x
 
 
 func _fight(delta: float) -> void:
@@ -889,6 +902,8 @@ func _swing_step(delta: float) -> void:
 
 
 func _try_strike(foe, gate) -> void:
+	if battle != null and battle.has_method("gagged") and battle.gagged(self):
+		return
 	if super_phase != "" or super_wait > 0.0:
 		return
 	if attack_timer > 0.0 or winding or gust_lock > 0.0 or numb > 0.0 or loading > 0.0:
@@ -1966,6 +1981,8 @@ func _body_shift(sc: float) -> float:
 
 # The body is a shared baked frame. Blood, support lines, and bolts redraw without it.
 func _keep_picture() -> void:
+	if alive and battle != null and battle.has_method("nudge"):
+		battle.nudge(self, get_process_delta_time())
 	_sync_body()
 	_sync_bars()
 	_sync_mount()

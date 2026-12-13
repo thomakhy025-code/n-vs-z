@@ -184,6 +184,10 @@ func webbed() -> bool:
 	return web_left > 0.0 and alive
 
 
+func fall() -> void:
+	_go_down()
+
+
 func take_damage(amount: float, quiet: bool = false, from_id: String = "", _from_reach: float = -1.0, dealer_side: int = -99) -> bool:
 	if not alive or invuln > 0.0:
 		return false
@@ -196,6 +200,8 @@ func take_damage(amount: float, quiet: bool = false, from_id: String = "", _from
 			return guard.take_damage(amount, quiet, "absorb_self", _from_reach, dealer)
 	if battle != null and battle.has_method("invasion_amount"):
 		amount = battle.invasion_amount(amount, dealer, side)
+	if battle != null and battle.has_method("hero_guarding") and battle.hero_guarding(self):
+		amount *= 0.5
 	hp -= amount
 	flash = 0.16
 	hurt = 1.0
@@ -283,6 +289,8 @@ func _process(delta: float) -> void:
 		_sync_picture()
 		return
 	_move(delta)
+	if battle != null and battle.has_method("nudge"):
+		battle.nudge(self, delta)
 	_combat(delta)
 	if act <= 0.0:
 		winding = false
@@ -294,6 +302,9 @@ func _process(delta: float) -> void:
 
 
 func _move(delta: float) -> void:
+	if battle != null and battle.has_method("drive_hero") and battle.drive_hero(self, delta):
+		lane = battle.lane_index(position.y)
+		return
 	if driven:
 		if home_lock <= 0.0:
 			position.x = clampf(net_pos.x, min_x, max_x)
@@ -338,9 +349,16 @@ func _move(delta: float) -> void:
 
 
 func _combat(delta: float) -> void:
-	sword_cd -= delta
-	shoot_cd -= delta
+	var rate := 1.0
+	if battle != null and battle.has_method("strike_rate"):
+		rate = float(battle.strike_rate(self))
+	sword_cd -= delta * rate
+	shoot_cd -= delta * rate
 	_land_hero()
+	if battle != null and battle.has_method("gagged") and battle.gagged(self):
+		winding = false
+		strike_sent = true
+		return
 	var foe = _nearest(maxf(sword_reach(), shoot_reach))
 	if foe != null:
 		facing = -1.0 if foe.position.x < position.x else 1.0
@@ -367,6 +385,10 @@ func _combat(delta: float) -> void:
 
 
 func _land_hero() -> void:
+	if battle != null and battle.has_method("gagged") and battle.gagged(self):
+		strike_sent = true
+		winding = false
+		return
 	if not winding or strike_sent:
 		return
 	var clock := _act_clock()
@@ -381,6 +403,8 @@ func _land_hero() -> void:
 		slash = 0.28
 		Sfx.play(Painter.hit_id("katana"), randf_range(0.97, 1.05), -4.0)
 		var power := sword_damage * damage_multiplier
+		if battle != null and battle.has_method("blade_power"):
+			power *= float(battle.blade_power(self))
 		if horse_on:
 			power *= 1.3
 		if boosted:
@@ -417,7 +441,10 @@ func _land_hero() -> void:
 			burn = 9.0
 			if battle.has_method("ember_damage"):
 				burn = float(battle.ember_damage())
-		battle.fire_arrow(Vector2(position.x, road_y), Vector2(aim_x, road_y), shot, side, Color("fff6c8"), shoot_reach, road, true, _gate_in(shoot_reach), false, "hero", burn_kind, burn, splash, "", self)
+		var tint := Color("fff6c8")
+		if battle != null and battle.has_method("arrow_tint") and int(battle.local_side) == side:
+			tint = battle.arrow_tint()
+		battle.fire_arrow(Vector2(position.x, road_y), Vector2(aim_x, road_y), shot, side, tint, shoot_reach, road, true, _gate_in(shoot_reach), false, "hero", burn_kind, burn, splash, "", self)
 	if battle != null:
 		battle.arm_strike(null, -2)
 
@@ -428,6 +455,8 @@ func _pace() -> float:
 		pace = 0.0
 	elif battle != null and battle.has_method("chill_pace"):
 		pace = float(battle.chill_pace(self))
+	if battle != null and battle.has_method("field_pace") and pace > 0.0:
+		pace *= float(battle.field_pace(self))
 	if horse_on and pace > 0.0:
 		pace *= 2.0
 	return pace
@@ -519,7 +548,20 @@ func shove_back(at_x: float) -> void:
 
 
 func sword_reach() -> float:
-	return attack_reach
+	var reach := attack_reach
+	if battle != null and battle.has_method("blade_reach_mul"):
+		reach *= float(battle.blade_reach_mul(self))
+	return reach
+
+
+func _blade_lane(other: int, mine: int) -> bool:
+	if other == mine:
+		return true
+	if battle == null or not battle.has_method("blade_wide") or not battle.blade_wide(self):
+		return false
+	if mine == 1:
+		return true
+	return other == 1
 
 
 func _nearest(reach: float):
@@ -537,7 +579,7 @@ func _nearest(reach: float):
 			continue
 		if reach <= 120.0 and foe.has_method("is_airborne") and foe.is_airborne():
 			continue
-		if int(foe.lane) != mine and not battle.is_boss(foe):
+		if not battle.is_boss(foe) and not _blade_lane(int(foe.lane), mine):
 			continue
 		var dist: float = absf(float(foe.position.x) - position.x)
 		if dist <= best_d:
@@ -548,7 +590,10 @@ func _nearest(reach: float):
 
 func _gate_in(reach: float) -> bool:
 	var front: float = float(battle.enemy_front) if side == 0 else float(battle.player_front)
-	return abs(front - position.x) <= minf(reach, 150.0)
+	var cap := reach
+	if battle == null or not battle.has_method("blade_wide") or not battle.blade_wide(self):
+		cap = minf(reach, 150.0)
+	return abs(front - position.x) <= cap
 
 
 func _revive() -> void:

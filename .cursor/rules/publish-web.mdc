@@ -1,0 +1,14 @@
+---
+description: Publish player-visible game changes to the GitHub Pages site
+alwaysApply: true
+---
+
+# Publish the web game
+
+After a change the player can see or play, export it and push it to GitHub Pages in the same turn. Do not wait to be asked. Skip this for promo clips, `tools/`, `shots/`, and `firebase.json`.
+
+1. Export the release Web preset to `docs/index.html`.
+2. Copy `docs/index.pck` to `docs/nvs-{byte size}.pck`.
+3. In `docs/index.html`, point `fileSizes` and `mainPack` at that pack name, and set the splash to `index.png?v={size}`.
+4. Commit the game scripts, their `.uid` files, and the docs export (`index.html`, `index.js`, `index.wasm`, `index.pck`, and the new `nvs-*.pck`). Leave `firebase.json`, `promo/`, `shots/`, and `tools/` uncommitted.
+5. Push `origin main`. Pages deploys `docs/`.

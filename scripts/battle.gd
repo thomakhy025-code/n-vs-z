@@ -1,6 +1,8 @@
 extends Node2D
 
 const Catalog = preload("res://scripts/unit_catalog.gd")
+const ArmoryScript = preload("res://scripts/armory.gd")
+const WeaponSkills = preload("res://scripts/weapon_skills.gd")
 const SmokeVeil = preload("res://scripts/smoke_veil.gd")
 const Painter = preload("res://scripts/painter.gd")
 const FrameBake = preload("res://scripts/frame_bake.gd")
@@ -84,7 +86,7 @@ static func skill_name(id: String) -> String:
 		"en":
 			return "Enhancement"
 		_:
-			return id
+			return ArmoryScript.skill_name(id)
 
 
 var mode: String = ""
@@ -209,6 +211,15 @@ var slot_scroll: ScrollContainer = null
 var slot_row: HBoxContainer = null
 var puppet: bool = false
 var local_side: int = 0
+var worn_skills: Array = []
+var weapon_power: Dictionary = {}
+var sword_scale: float = 1.0
+var blade_element: String = ""
+var bow_element: String = ""
+var bright_power: float = 1.0
+var absorber_open: bool = false
+var aim_skill: String = "ex"
+var weapons = null
 var foe_loadout: Array = []
 var foe = null
 var controlled = null
@@ -274,6 +285,8 @@ var fx_rooted: bool = false
 
 
 func start(chosen: Array, run_mode: String, level_index: int = 1) -> void:
+	weapons = WeaponSkills.new()
+	weapons.bind(self)
 	loadout = chosen.duplicate()
 	mode = run_mode
 	rules = Levels.level(level_index)
@@ -309,6 +322,8 @@ func start(chosen: Array, run_mode: String, level_index: int = 1) -> void:
 	elif mode == "promo":
 		Engine.time_scale = 1.0
 		_arm_promo()
+	if not duel:
+		apply_blade()
 
 
 func begin_duel(local_ids: Array, other_ids: Array, side: int, runs_world: bool, skins: Dictionary) -> void:
@@ -355,6 +370,7 @@ func begin_duel(local_ids: Array, other_ids: Array, side: int, runs_world: bool,
 		foe.bot = true
 		foe.bot_sword = true
 		foe.bot_axis = Vector2(-1, 0)
+	apply_blade()
 
 
 func _build_world() -> void:
@@ -780,9 +796,9 @@ func _layout_hud() -> void:
 	if not skill_buttons.is_empty():
 		var skill_count := skill_buttons.size()
 		var skill_gap := 8.0
-		var skill_h := 68.0
+		var skill_h := 80.0
 		var skill_span := maxf(96.0, size.x - 40.0 - skill_gap * float(skill_count - 1))
-		var skill_w := minf(176.0, skill_span / float(skill_count))
+		var skill_w := minf(300.0, skill_span / float(skill_count))
 		var row_w := skill_w * float(skill_count) + skill_gap * float(skill_count - 1)
 		var skill_x := (size.x - row_w) * 0.5
 		var skill_y := slot_y - skill_h - 8.0
@@ -791,7 +807,7 @@ func _layout_hud() -> void:
 			skill_btn.size = Vector2(skill_w, skill_h)
 			skill_btn.custom_minimum_size = skill_btn.size
 			skill_btn.position = Vector2(skill_x + float(skill_i) * (skill_w + skill_gap), skill_y)
-			skill_btn.add_theme_font_size_override("font_size", 15)
+			skill_btn.add_theme_font_size_override("font_size", 14)
 	if stick != null:
 		var stick_size := float(box["stick"])
 		var hold_center := stick.position + stick.size * 0.5
@@ -891,6 +907,8 @@ func _process(delta: float) -> void:
 		if howler_watch > 0.0:
 			howler_watch = maxf(0.0, howler_watch - delta)
 		_tick_hazards(delta)
+		if weapons != null:
+			weapons.tick(delta)
 		_tick_frost(delta)
 		_tick_chill(delta)
 		_tick_slashes(delta)
@@ -1316,7 +1334,7 @@ func summon_player(id: String) -> void:
 		return
 	if not loadout.has(id):
 		return
-	if invasion and id == "absorber":
+	if id == "absorber" and not absorber_open:
 		return
 	var entry := Catalog.find_in(player_roster, id)
 	if entry.is_empty() and invasion:
@@ -1498,6 +1516,8 @@ func summon_foe(id: String) -> void:
 
 
 func rank_factor(unit_id: String, side: int) -> float:
+	if unit_id == "absorber":
+		return 1.0
 	if invasion:
 		return 1.0 + 0.05 * float(RANK_CAP - 1)
 	if unit_id != "hero" and Catalog.find_in(player_roster, unit_id).is_empty():
@@ -1702,6 +1722,9 @@ func _note_howler_hunt(unit) -> void:
 
 func _spawn(entry: Dictionary, side: int, forced_road: int = -1, back: float = 0.0, drop: Vector2 = Vector2(-99999.0, -99999.0)):
 	entry = _ranked(entry, side)
+	if str(entry.get("id", "")) == "absorber" and bright_power > 1.0:
+		entry["hp"] = maxi(1, int(round(float(entry["hp"]) * bright_power)))
+		entry["bright"] = bright_power
 	if bool(entry.get("super", false)):
 		entry = SuperFight.empower(entry)
 	var unit = UnitScript.new()
@@ -1747,10 +1770,56 @@ func _spawn(entry: Dictionary, side: int, forced_road: int = -1, back: float = 0
 	if side == 0:
 		spawned_player += 1
 	var paint := str(entry.get("paint", "sword"))
-	Sfx.play(Painter.call_id(paint), Painter.call_pitch(paint) * randf_range(0.99, 1.01), -2.0 if side == 0 else -9.0)
-	poof(unit.position, Color("f3e6c8") if side == 0 else Color("c6e38a"))
+	if not bool(entry.get("shadow", false)):
+		Sfx.play(Painter.call_id(paint), Painter.call_pitch(paint) * randf_range(0.99, 1.01), -2.0 if side == 0 else -9.0)
+	if bool(entry.get("shadow", false)):
+		paint_shadow(unit)
+	poof(unit.position, Color("6a3a8a") if bool(entry.get("shadow", false)) else (Color("f3e6c8") if side == 0 else Color("c6e38a")))
 	_note_howler_hunt(unit)
 	return unit
+
+
+func spawn_shadow(entry: Dictionary, side: int, road: int, at: Vector2):
+	var copy := entry.duplicate()
+	copy["shadow"] = true
+	var born = _spawn(copy, side, road, 0.0, at)
+	if born != null and is_instance_valid(born):
+		paint_shadow(born)
+	return born
+
+
+func paint_shadow(unit) -> void:
+	if unit == null or not is_instance_valid(unit):
+		return
+	unit.set_meta("shadowed", true)
+	if not ("look" in unit):
+		return
+	unit.look["cloth"] = Color("16121c")
+	unit.look["skin"] = Color("241c2a")
+	unit.look["trim"] = Color("6e4a86")
+	unit.look["eye"] = Color("d6ff6a")
+	unit.look["scarf"] = Color("2a1838")
+	unit.look["mask"] = Color("1a1420")
+
+
+func refresh_sides() -> void:
+	_list_frame = -1
+
+
+func apply_blade() -> void:
+	var who = _hero_for(local_side)
+	if who == null or not is_instance_valid(who):
+		return
+	var factor := rank_factor("hero", int(who.side))
+	who.sword_damage = 44.0 * factor * maxf(sword_scale, 1.0)
+	if blade_element != "":
+		who.look["element"] = blade_element
+
+
+func arrow_tint() -> Color:
+	if bow_element == "":
+		return Color("fff6c8")
+	return ArmoryScript.tint(bow_element)
 
 
 func summon_beside(host, kind: String, count: int) -> void:
@@ -2081,6 +2150,8 @@ func arm_strike(owner, which: int) -> void:
 
 
 func note_harm(amount: float, dealer_side: int, victim_side: int) -> void:
+	if weapons != null:
+		weapons.on_harm(strike_owner, amount)
 	if invasion:
 		_invasion_harm(amount, dealer_side, victim_side)
 	if amount <= 0.0 or super_store >= SUPER_CAP:
@@ -2244,7 +2315,7 @@ func begin_invasion(plan: Dictionary, chosen: Array) -> void:
 	var defend: Array = []
 	for raw_id in chosen:
 		var called := str(raw_id)
-		if called == "absorber":
+		if called == "absorber" and not absorber_open:
 			continue
 		defend.append(called)
 	start(defend, "", 1)
@@ -3528,6 +3599,12 @@ func _worn_look(which: int, kind: String) -> Dictionary:
 	var dress := ""
 	for item in sheets:
 		var name := str(item)
+		var fancy := ArmoryScript.dress_of_key(name)
+		if kind == "hero" and fancy != "":
+			dress = fancy
+			continue
+		if ArmoryScript.is_fancy(dress):
+			continue
 		var night_who := "hero" if name == "hero_nc" else Painter.night_kind(name)
 		if night_who == kind:
 			dress = "night"
@@ -3899,6 +3976,8 @@ func _rank_table(side: int) -> Dictionary:
 
 
 func owns_skill(id: String, side: int) -> bool:
+	if side == local_side:
+		return worn_skills.has(id)
 	return _rank_table(side).has(id)
 
 
@@ -3927,30 +4006,25 @@ func ember_damage() -> float:
 
 func _build_skill_buttons() -> void:
 	var side := _local_side()
-	for skill_id in ["ex", "ls", "fz", "en"]:
-		var id := str(skill_id)
-		if not owns_skill(id, side):
+	for raw_id in worn_skills:
+		var id := str(raw_id)
+		if id == "" or not owns_skill(id, side):
 			continue
 		var btn := Button.new()
 		btn.text = Tr.t(skill_name(id))
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.clip_text = true
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD
 		btn.mouse_filter = Control.MOUSE_FILTER_STOP
 		btn.z_index = 8
-		var cloth := Color("c44536")
-		if id == "ls":
-			cloth = Color("e6c36a")
-		elif id == "fz":
-			cloth = Color("7eb6e0")
-		elif id == "en":
-			cloth = Color("ff7a2a")
+		var cloth := ArmoryScript.tint(ArmoryScript.element_of(id))
 		var ink := _ink(cloth)
-		UiSkin.apply(btn, cloth, 15, ink)
+		UiSkin.apply(btn, cloth, 14, ink)
 		btn.add_theme_color_override("font_disabled_color", ink)
 		btn.set_meta("skill_id", id)
 		btn.disabled = true
-		if id == "ex":
-			btn.button_down.connect(_arm_explosion)
+		if ArmoryScript.needs_aim(id):
+			btn.button_down.connect(_arm_aim.bind(id))
 		else:
 			btn.pressed.connect(_press_skill.bind(id))
 		hud.add_child(btn)
@@ -4022,8 +4096,12 @@ func _press_skill(id: String) -> void:
 	cast_skill(id, _local_side())
 
 
+func _playable_skill(id: String) -> bool:
+	return is_skill(id) or worn_skills.has(id)
+
+
 func cast_skill(id: String, side: int, aim: Vector2 = Vector2(-99999, -99999)) -> bool:
-	if not skills_ready or finished or paused or not is_skill(id):
+	if not skills_ready or finished or paused or not _playable_skill(id):
 		return false
 	if not owns_skill(id, side):
 		return false
@@ -4032,28 +4110,23 @@ func cast_skill(id: String, side: int, aim: Vector2 = Vector2(-99999, -99999)) -
 	var who = _hero_for(side)
 	if who == null:
 		return false
-	var factor := skill_factor(id, side)
-	if id == "ex":
-		if aim.x < -9000.0:
-			return false
-		if not _spend_skill(side, SKILL_COST):
-			return false
-		_arm_skill_lock(side)
-		_begin_wind(id, side, who, 400.0 * factor, aim, factor)
-		return true
+	var rank_f := skill_factor(id, side)
+	var scale := float(weapon_power.get(id, 1.0))
+	var amount := ArmoryScript.power_of(id) * rank_f * scale
+	if ArmoryScript.needs_aim(id) and aim.x < -9000.0:
+		return false
 	if not _spend_skill(side, SKILL_COST):
 		return false
 	_arm_skill_lock(side)
-	var amount := 0.0
-	if id == "ls":
-		amount = 320.0 * factor
-	elif id == "fz":
-		amount = 40.0 * factor
-	_begin_wind(id, side, who, amount, aim, factor)
+	_begin_wind(id, side, who, amount, aim, rank_f)
 	return true
 
 
 func _shout_span(id: String) -> float:
+	if id == "fire_length":
+		return 1.0
+	if id == "dark_ball":
+		return 2.0
 	match id:
 		"ex":
 			return SHOUT_EX
@@ -4088,7 +4161,7 @@ func _begin_wind(id: String, side: int, who, amount: float, aim: Vector2, factor
 		inv_dispel -= 1
 		blocked = true
 		inv_magic_left = span
-	skill_winds.append({
+	var wind := {
 		"id": id,
 		"side": side,
 		"who": who,
@@ -4099,7 +4172,10 @@ func _begin_wind(id: String, side: int, who, amount: float, aim: Vector2, factor
 		"span": span,
 		"age": 0.0,
 		"blocked": blocked,
-	})
+	}
+	skill_winds.append(wind)
+	if not blocked and weapons != null:
+		weapons.on_cast(wind)
 	_redraw_cast()
 
 
@@ -4154,9 +4230,11 @@ func _release_skill(wind: Dictionary) -> void:
 		_cast_smash(who, amount)
 	elif id == "fz":
 		_cast_freeze(who, amount)
-	else:
+	elif id == "en":
 		who.blaze = 8.0
 		who.blaze_factor = float(wind.get("factor", 1.0))
+	elif weapons != null:
+		weapons.release(wind)
 
 
 func _redraw_cast() -> void:
@@ -4254,20 +4332,25 @@ func _root_allies(caster, road: int, x0: float, x1: float, seconds: float) -> vo
 		fx_rooted = true
 
 
-func _arm_explosion() -> void:
+func _arm_aim(id: String) -> void:
 	if not skills_ready or finished or paused or ex_aiming:
 		return
 	if _skill_locked(_local_side()):
 		return
-	if not owns_skill("ex", _local_side()):
+	if not owns_skill(id, _local_side()):
 		return
 	if _hero_for(_local_side()) == null:
 		return
 	if player_value < SKILL_COST:
 		return
+	aim_skill = id
 	ex_aiming = true
 	ex_aim = get_viewport().get_mouse_position()
 	_redraw_fx()
+
+
+func _arm_explosion() -> void:
+	_arm_aim("ex")
 
 
 func _track_explosion(event: InputEvent) -> void:
@@ -4314,10 +4397,10 @@ func _drop_explosion() -> void:
 		if player_value < SKILL_COST:
 			return
 		var norm := _to_norm(point)
-		Net.announce_skill("ex", norm.x, norm.y)
+		Net.announce_skill(aim_skill, norm.x, norm.y)
 		_arm_skill_lock(_local_side())
 		return
-	cast_skill("ex", _local_side(), point)
+	cast_skill(aim_skill, _local_side(), point)
 
 
 func _blast_radius() -> float:
@@ -4530,6 +4613,59 @@ func chill_pace(body) -> float:
 	if _standing_on_cold(body):
 		return 0.5
 	return 1.0
+
+
+func field_pace(body) -> float:
+	if weapons == null:
+		return 1.0
+	return weapons.pace_of(body)
+
+
+func strike_rate(body) -> float:
+	if weapons == null:
+		return 1.0
+	return weapons.strike_of(body)
+
+
+func gagged(body) -> bool:
+	return weapons != null and weapons.is_gagged(body)
+
+
+func hero_guarding(body) -> bool:
+	return weapons != null and weapons.guarding(body)
+
+
+func blade_power(body) -> float:
+	if weapons == null:
+		return 1.0
+	return weapons.blade_power(body)
+
+
+func blade_reach_mul(body) -> float:
+	if weapons == null:
+		return 1.0
+	return weapons.blade_reach(body)
+
+
+func blade_wide(body) -> bool:
+	return blade_reach_mul(body) > 1.0
+
+
+func drive_hero(body, delta: float) -> bool:
+	return weapons != null and weapons.drive(body, delta)
+
+
+func nudge(body, delta: float) -> void:
+	if weapons != null:
+		weapons.nudge(body, delta)
+
+
+func wall_blocks(body, next_x: float) -> bool:
+	return weapons != null and weapons.blocks(body, next_x)
+
+
+func wall_shot(before_x: float, now_x: float, lane: int, side: int, damage: float) -> bool:
+	return weapons != null and weapons.wall_shot(before_x, now_x, lane, side, damage)
 
 
 func _standing_on_cold(body) -> bool:
@@ -5147,9 +5283,10 @@ func _redraw_fx() -> void:
 
 
 func _draw() -> void:
-	if hazards.is_empty():
-		return
-	SkillFx.draw_ground(self, hazards)
+	if not hazards.is_empty():
+		SkillFx.draw_ground(self, hazards)
+	if weapons != null:
+		weapons.draw(self)
 
 
 class AbsorbFlash extends Node2D:

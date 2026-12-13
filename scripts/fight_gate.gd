@@ -347,6 +347,12 @@ func _pack_look(kind: String, pack: Dictionary) -> Dictionary:
 	var dress := ""
 	for item in sheets:
 		var skin_name := str(item)
+		var fancy := Armory.dress_of_key(skin_name)
+		if kind == "hero" and fancy != "":
+			dress = fancy
+			continue
+		if Armory.is_fancy(dress):
+			continue
 		var night_who := Painter.night_kind(skin_name)
 		if skin_name == "hero_nc":
 			night_who = "hero"

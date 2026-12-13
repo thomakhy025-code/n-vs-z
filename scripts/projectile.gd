@@ -128,6 +128,10 @@ func _process(delta: float) -> void:
 				trail.pop_front()
 		_sync_fire()
 	if not cosmetic:
+		if battle.has_method("wall_shot") and battle.wall_shot(before_x, position.x, lane, shooter_side, damage):
+			battle.arm_strike(null, -2)
+			_end()
+			return
 		battle.arm_strike(shot_owner, shooter_side)
 		for foe in battle.hostile_targets(shooter_side):
 			if _perch_miss(foe):

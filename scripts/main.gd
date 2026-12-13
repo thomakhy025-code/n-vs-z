@@ -94,6 +94,18 @@ var _navy_local_paid: bool = false
 var _navy_grant_amount: int = 0
 var sheet_owned: Dictionary = {}
 var sheet_worn: Dictionary = {}
+var weapons: Dictionary = {}
+var worn_slots: Array = [{}, {}]
+var absorber_level: int = 0
+var absorber_bank: int = 0
+var legend_bank: int = 0
+var pity_a: Dictionary = {"weapon": 0, "skin": 0, "character": 0}
+var pity_s: Dictionary = {"weapon": 0, "skin": 0, "character": 0}
+var road_paid: Dictionary = {}
+var last_pull: String = ""
+var draw_kind: String = "weapon"
+var draw_error: String = ""
+var weapon_focus: int = 0
 var diamond_paid: int = 1
 var code_paid: bool = false
 var tester: bool = false
@@ -479,6 +491,7 @@ func _promo_reel() -> void:
 	battle.rank_mode = "own"
 	battle.rank_left = {}
 	battle.rank_right = {}
+	_arm_battle(battle)
 	battle.start(loadout, "promo", 3)
 
 
@@ -742,6 +755,10 @@ func _show_menu() -> void:
 	box.add_child(_home_button("Choose a level", Color("e6c36a"), _show_levels))
 	box.add_child(_home_button("Shop", Color("7ec8b3"), _show_shop))
 	box.add_child(_grouped_pair(
+		"Weapon", Color("e07a3d"), _show_weapon,
+		"Lucky draw", Color("7a4a9a"), _show_draw
+	))
+	box.add_child(_grouped_pair(
 		"Upgrade", Color("e6c36a"), _show_upgrade,
 		"Characters", Color("1e3f8f"), _show_characters
 	))
@@ -947,6 +964,8 @@ func _night_key(id: String) -> String:
 
 
 func _known_skin(id: String) -> bool:
+	if Armory.is_dress_key(id):
+		return true
 	if id in _skin_ids() or id == "hero_school" or id == "hero_nc" or Painter.night_kind(id) != "":
 		return true
 	if id.ends_with("_u") and id.length() > 2:
@@ -1389,7 +1408,8 @@ func _prove_characters() -> void:
 
 func _character_groups() -> Array:
 	return [
-		{"name": "Ninja", "ids": ["hero", "sword", "archer", "shield", "saber", "lancer", "berserker", "horse", "suicide", "assassin", "heal", "level", "absorber"]},
+		{"name": "Ninja", "ids": ["hero", "sword", "archer", "shield", "saber", "lancer", "berserker", "horse", "suicide", "assassin", "heal", "level"]},
+		{"name": "Brightness", "ids": ["absorber"]},
 		{"name": "Human soldiers", "ids": ["knives", "firebow", "fan", "ward", "javelin", "drum", "crow", "cow", "smog", "buck", "scope", "aria", "bomber"]},
 		{"name": "Monsters", "ids": ["walker", "runner", "howler", "viper", "storm", "herald", "shell", "oni", "moth", "elder", "glut", "brood", "ling", "boss"]},
 	]
@@ -1464,6 +1484,8 @@ func _show_character() -> void:
 		return
 	screen = "character"
 	var pack: Dictionary = _stat_pack(character_id)
+	if character_id == "absorber" and absorber_level > 1:
+		pack["hp"] = int(round(float(pack["hp"]) * Armory.level_factor(absorber_level)))
 	var peaks: Dictionary = _group_peaks(_group_of(character_id))
 	var choices: Array = _skin_choices(character_id)
 	character_skin = clampi(character_skin, 0, choices.size() - 1)
@@ -1532,6 +1554,20 @@ func _show_character() -> void:
 	super_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	super_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(super_body)
+	if character_id == "absorber":
+		column.add_child(UiSkin.label("Brightness", 18, Color("1c140e")))
+		column.add_child(UiSkin.label(Tr.t("Weapon level") + "  %d" % maxi(0, absorber_level), 16, Color("2c2118")))
+		column.add_child(UiSkin.label(Tr.t("Collections") + "  %d" % absorber_bank, 16, Color("2c2118")))
+		var bright_line := UiSkin.label("Each level adds 10% blood and 10% to the throw.", 15, Color("2c2118"))
+		bright_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		column.add_child(bright_line)
+		if absorber_level < 10:
+			var bright_cost := Armory.step_cost(absorber_level)
+			var bright_name := "Unlock" if absorber_level < 1 else "Raise"
+			column.add_child(UiSkin.label(Tr.t("Need") + "  %d" % bright_cost, 15, Color("6b3a32")))
+			var bright_btn := _menu_button(bright_name, Color("f6c445"), _raise_absorber, 420, 18)
+			bright_btn.disabled = absorber_bank < bright_cost
+			column.add_child(bright_btn)
 	if choices.size() > 1:
 		var caption := "Wear this"
 		var color := Color("f6c445")
@@ -1816,7 +1852,8 @@ func _is_wearing_choice(id: String, choice: Dictionary) -> bool:
 		return bool(sheet_worn.get(id, false))
 	var school_on := bool(sheet_worn.get(_school_key(id), false))
 	var night_on := night_key != "" and bool(sheet_worn.get(night_key, false))
-	return not bool(sheet_worn.get(id, false)) and not school_on and not night_on
+	var fancy_on := id == "hero" and _fancy_worn() != ""
+	return not bool(sheet_worn.get(id, false)) and not school_on and not night_on and not fancy_on
 
 
 func _commit_wear(id: String, sheet: bool, dress: String) -> bool:
@@ -1839,6 +1876,12 @@ func _commit_wear(id: String, sheet: bool, dress: String) -> bool:
 		sheet_worn[id] = true
 		if id == "saber":
 			saber_worn = "none"
+	elif Armory.is_fancy(dress):
+		var fancy_key := "hero_" + dress
+		if id != "hero" or not bool(sheet_owned.get(fancy_key, false)):
+			return false
+		_clear_worn_for(id)
+		sheet_worn[fancy_key] = true
 	else:
 		_clear_worn_for(id)
 		if id == "saber":
@@ -1900,6 +1943,8 @@ func _wear_column(id: String, sheet: bool, navy: bool, dress: String = "") -> VB
 		wearing = bool(sheet_worn.get(id, false))
 	else:
 		wearing = not bool(sheet_worn.get(id, false)) and not bool(sheet_worn.get(_school_key(id), false)) and not bool(sheet_worn.get(night_key, false))
+		if id == "hero" and _fancy_worn() != "":
+			wearing = false
 	var caption := "Wearing this"
 	var color := Color("f6c445")
 	if not owned:
@@ -2038,6 +2083,10 @@ func _apply_skins() -> void:
 			continue
 		else:
 			Painter.sheet_on[sheet_id] = true
+	var fancy := _fancy_worn()
+	if fancy != "":
+		Painter.hero_dress = fancy
+		Painter.sheet_on.erase("hero")
 
 
 func _show_levels() -> void:
@@ -2609,12 +2658,16 @@ func _squad_ok() -> bool:
 
 func _allowed_ids() -> Array:
 	if not picking_duel:
-		return Story.known_ids(cleared)
+		var known: Array = Story.known_ids(cleared)
+		if absorber_level >= 1 and not known.has("absorber"):
+			known.append("absorber")
+		return known
 	var ids: Array = []
 	for entry in roster:
 		var id := str(entry.get("id", ""))
-		if id != "":
-			ids.append(id)
+		if id == "" or (id == "absorber" and absorber_level < 1):
+			continue
+		ids.append(id)
 	return ids
 
 
@@ -2772,6 +2825,7 @@ func _open_battle(mode: String) -> void:
 	battle.rank_mode = "own"
 	battle.rank_left = _rank_dictionary()
 	battle.rank_right = {}
+	_arm_battle(battle)
 	battle.start(loadout, mode, chosen_level)
 
 
@@ -2928,6 +2982,11 @@ func note_clear(level_index: int, elapsed: float = 0.0) -> void:
 		changed = true
 	_grant_coins(level_index, elapsed)
 	changed = true
+	if first_clear and not bool(road_paid.get(level_index, false)):
+		var gift: Dictionary = Armory.road_gift(level_index)
+		if not gift.is_empty():
+			_add_shards(str(gift.get("id", "")), "low", int(gift.get("count", 0)))
+			road_paid[level_index] = true
 	if first_clear and level_index >= 10 and level_index <= 70 and level_index % 10 == 0:
 		if not skill_marks.has(level_index) and not _skill_choices().is_empty():
 			skill_due = level_index
@@ -3130,6 +3189,8 @@ func coin_line() -> String:
 func _rank_ids() -> Array:
 	var ids: Array = ["hero", "gate", "income"]
 	for id in Story.known_ids(cleared):
+		if str(id) == "absorber":
+			continue
 		ids.append(str(id))
 	return ids
 
@@ -3877,6 +3938,7 @@ func _load_progress() -> void:
 	saber_worn = "none"
 	sheet_owned = {}
 	sheet_worn = {}
+	_blank_armory()
 	diamond_paid = 1
 	code_paid = false
 	tester = false
@@ -3914,6 +3976,15 @@ func _load_progress() -> void:
 		navy_settled = bool(cfg.get_value("progress", "navy_settled", false))
 		sheet_owned = _unpack_keys(str(cfg.get_value("progress", "sheet_owned", "")))
 		sheet_worn = _unpack_keys(str(cfg.get_value("progress", "sheet_worn", "")))
+		_apply_armory_pack(
+			str(cfg.get_value("progress", "weapons", "")),
+			str(cfg.get_value("progress", "worn", "")),
+			str(cfg.get_value("progress", "absorber", "")),
+			int(cfg.get_value("progress", "legend", 0)),
+			str(cfg.get_value("progress", "pity", "")),
+			str(cfg.get_value("progress", "roads", "")),
+			str(cfg.get_value("progress", "last_pull", ""))
+		)
 		rank_cleared = clampi(int(cfg.get_value("progress", "rank_cleared", 0)), 0, Levels.count())
 		rank_time = float(cfg.get_value("progress", "rank_time", 0.0))
 		game_name = _clean_name(str(cfg.get_value("progress", "game_name", "")))
@@ -4057,6 +4128,14 @@ func _save_progress() -> void:
 		if early_token != "":
 			cfg.set_value("progress", "early", early_token)
 	cfg.set_value("progress", "intros", _pack_intros())
+	_ensure_armory()
+	cfg.set_value("progress", "weapons", Armory.pack_weapons(weapons))
+	cfg.set_value("progress", "worn", Armory.pack_worn(worn_slots))
+	cfg.set_value("progress", "absorber", _pack_absorber())
+	cfg.set_value("progress", "legend", legend_bank)
+	cfg.set_value("progress", "pity", Armory.pack_pity(pity_a, pity_s))
+	cfg.set_value("progress", "roads", Armory.pack_roads(road_paid))
+	cfg.set_value("progress", "last_pull", last_pull)
 	cfg.set_value("progress", "duel_celebrated", duel_celebrated)
 	cfg.save(SAVE_PATH)
 	Cloud.push(_snapshot())
@@ -4081,6 +4160,13 @@ func _snapshot() -> Dictionary:
 		"skill_marks": _pack_marks(),
 		"level_pay": _pack_pay(),
 		"intros": _pack_intros(),
+		"weapons": Armory.pack_weapons(weapons),
+		"worn": Armory.pack_worn(worn_slots),
+		"absorber": _pack_absorber(),
+		"legend": legend_bank,
+		"pity": Armory.pack_pity(pity_a, pity_s),
+		"roads": Armory.pack_roads(road_paid),
+		"last_pull": last_pull,
 		"duel_celebrated": duel_celebrated,
 		"invasion_waves": invasion_waves,
 		"invasion_gems": invasion_gems,
@@ -4246,6 +4332,7 @@ func _reset_progress_fields() -> void:
 	saber_worn = "none"
 	sheet_owned = {}
 	sheet_worn = {}
+	_blank_armory()
 	diamond_paid = 1
 	code_paid = false
 	tester = false
@@ -4301,6 +4388,15 @@ func _replace_from_cloud(data: Dictionary) -> void:
 			_read_favourites(str(fav_pack.get("text", "")))
 		sheet_owned = _unpack_keys(str(data.get("sheet_owned", "")))
 		sheet_worn = _unpack_keys(str(data.get("sheet_worn", "")))
+		_apply_armory_pack(
+			str(data.get("weapons", "")),
+			str(data.get("worn", "")),
+			str(data.get("absorber", "")),
+			_whole(data.get("legend", 0), 0),
+			str(data.get("pity", "")),
+			str(data.get("roads", "")),
+			str(data.get("last_pull", ""))
+		)
 		if cloud_version >= Story.VERSION:
 			var cloud_seen: Dictionary = _unpack_seen(str(data.get("story_seen", "")))
 			for key in cloud_seen.keys():
@@ -4392,6 +4488,8 @@ func _merge_from_cloud(data: Dictionary) -> void:
 	var cloud_owned := _unpack_keys(str(data.get("sheet_owned", "")))
 	for key in cloud_owned.keys():
 		sheet_owned[str(key)] = true
+	if data.has("weapons") or data.has("worn") or data.has("absorber") or data.has("pity") or data.has("roads") or data.has("legend"):
+		_merge_armory(data)
 	var cloud_paid := _flag(data.get("saber_skin", false))
 	var own_sheet := bool(sheet_owned.get("saber", false))
 	if not _navy_was_settled and not own_sheet:
@@ -4448,6 +4546,10 @@ func _merge_from_cloud(data: Dictionary) -> void:
 		_show_character()
 	elif screen == "upgrade":
 		_keep_upgrade_place()
+	elif screen == "weapon":
+		_show_weapon()
+	elif screen == "draw":
+		_show_draw()
 
 
 func _needs_name() -> bool:
@@ -4725,7 +4827,7 @@ func _show_profile(row: Dictionary, from_rank: bool) -> void:
 	portraits.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(portraits)
 	var worn_dress: String = str(viewing.get("hero_dress", ""))
-	if worn_dress != "school" and worn_dress != "night":
+	if worn_dress != "school" and worn_dress != "night" and not Armory.is_fancy(worn_dress):
 		worn_dress = ""
 	_add_portrait(portraits, "hero", bool(viewing.get("hero_sheet", false)), false, "Hero", worn_dress)
 	var fav := str(viewing.get("favorite", ""))
@@ -4769,7 +4871,7 @@ func _show_picker() -> void:
 			continue
 		var unit: Dictionary = entry
 		var id := str(unit.get("id", ""))
-		if id == "absorber" or not _roster_known(id):
+		if (id == "absorber" and absorber_level < 1) or not _roster_known(id):
 			continue
 		list.add_child(_menu_button(str(unit.get("short", id)), Color("f6c445"), _pick_favorite.bind(id), 420, 18))
 	var back := _menu_button("Back", Color("f3e6c8"), _back_from_picker)
@@ -4819,6 +4921,9 @@ func _add_portrait(parent: Node, kind: String, sheet: bool, navy: bool, caption:
 
 
 func _hero_portrait_dress() -> String:
+	var fancy := _fancy_worn()
+	if fancy != "":
+		return fancy
 	if bool(sheet_worn.get("hero_nc", false)):
 		return "night"
 	if bool(sheet_worn.get("hero_school", false)):
@@ -5247,6 +5352,7 @@ func _duel_probe() -> void:
 	var battle = BattleScript.new()
 	battle.duel_probe = true
 	add_child(battle)
+	_arm_battle(battle)
 	battle.begin_duel(six, other, 0, true, {})
 
 
@@ -5260,9 +5366,9 @@ func _show_duel() -> void:
 	duel_code = null
 	duel_address = null
 	var box := _open_page("1 vs 1")
-	var lead_text := "Both sides are the clan. Each ninja chooses 6. The absorber is only in this match. Value, calls, roads, wind, and the hero are the same on both sides."
+	var lead_text := "Both sides are the clan. Each ninja chooses 6. The absorber joins after the Brightness collection unlocks it. Value, calls, roads, wind, and the hero are the same on both sides."
 	if OS.has_feature("web"):
-		lead_text = "Press Find opponent. The game looks for one other ninja and connects. Each ninja then chooses 6. The absorber is only in this match."
+		lead_text = "Press Find opponent. The game looks for one other ninja and connects. Each ninja then chooses 6. The absorber joins after the Brightness collection unlocks it."
 	var lead := UiSkin.label(lead_text, 16, Color("3a2a22"))
 	lead.autowrap_mode = TextServer.AUTOWRAP_WORD
 	lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -5423,6 +5529,7 @@ func _open_duel() -> void:
 	_drop_battle()
 	var battle = BattleScript.new()
 	add_child(battle)
+	_arm_battle(battle)
 	battle.begin_duel(local_ids, other, side, side == 0, duel_skins)
 
 
@@ -5514,7 +5621,8 @@ func _show_invasion_attack() -> void:
 
 
 func _show_invasion_defend() -> void:
-	invasion_squad.erase("absorber")
+	if absorber_level < 1:
+		invasion_squad.erase("absorber")
 	screen = "invasion_defend"
 	var box := _open_page("Invasion")
 	var lead := UiSkin.label(_invasion_status(), 16, Color("3a2a22"))
@@ -5698,7 +5806,7 @@ func _on_invasion_saved(waves_text: String, gems_text: String, skills_text: Stri
 
 
 func _toggle_invasion_id(unit_id: String) -> void:
-	if unit_id == "absorber":
+	if unit_id == "absorber" and absorber_level < 1:
 		return
 	if invasion_squad.has(unit_id):
 		invasion_squad.erase(unit_id)
@@ -5709,7 +5817,8 @@ func _toggle_invasion_id(unit_id: String) -> void:
 
 
 func _launch_invasion() -> void:
-	invasion_squad.erase("absorber")
+	if absorber_level < 1:
+		invasion_squad.erase("absorber")
 	if invasion_squad.size() != 6:
 		return
 	if invasion_plan.is_empty():
@@ -5736,6 +5845,7 @@ func _open_invasion() -> void:
 	add_child(battle)
 	battle.rank_mode = "own"
 	battle.rank_left = _rank_dictionary()
+	_arm_battle(battle)
 	battle.begin_invasion(invasion_plan, ids)
 
 
@@ -5750,14 +5860,15 @@ func invasion_again() -> void:
 
 
 func _invasion_roster() -> Array:
-	return Invasion.roster(cleared, _invasion_met())
+	var ids: Array = Invasion.roster(cleared, _invasion_met())
+	if absorber_level >= 1 and not ids.has("absorber"):
+		ids.append("absorber")
+	return ids
 
 
 func _invasion_defend_roster() -> Array:
 	var ids: Array = []
 	for raw in _invasion_roster():
-		if str(raw) == "absorber":
-			continue
 		ids.append(str(raw))
 	return ids
 
@@ -6197,6 +6308,469 @@ func _solid_disabled(button: Button, bg: Color, ink: Color) -> void:
 	button.add_theme_color_override("font_disabled_color", ink)
 
 
+func _blank_armory() -> void:
+	weapons = Armory.empty_state()
+	worn_slots = [{}, {}]
+	absorber_level = 0
+	absorber_bank = 0
+	legend_bank = 0
+	pity_a = {"weapon": 0, "skin": 0, "character": 0}
+	pity_s = {"weapon": 0, "skin": 0, "character": 0}
+	road_paid = {}
+	last_pull = ""
+	draw_error = ""
+
+
+func _ensure_armory() -> void:
+	if weapons.is_empty():
+		weapons = Armory.empty_state()
+	while worn_slots.size() < 2:
+		worn_slots.append({})
+
+
+func _pack_absorber() -> String:
+	return "%d,%d" % [absorber_level, absorber_bank]
+
+
+func _apply_armory_pack(weapons_text: String, worn_text: String, absorber_text: String, legend_value: int, pity_text: String, roads_text: String, pull_text: String) -> void:
+	weapons = Armory.unpack_weapons(weapons_text)
+	worn_slots = Armory.unpack_worn(worn_text, weapons)
+	absorber_level = 0
+	absorber_bank = 0
+	var bits: PackedStringArray = absorber_text.split(",", false)
+	if bits.size() >= 2:
+		absorber_level = clampi(int(bits[0]), 0, 10)
+		absorber_bank = maxi(0, int(bits[1]))
+	legend_bank = maxi(0, legend_value)
+	var pity: Dictionary = Armory.unpack_pity(pity_text)
+	pity_a = pity["a"]
+	pity_s = pity["s"]
+	road_paid = Armory.unpack_roads(roads_text)
+	last_pull = pull_text
+
+
+func _merge_armory(data: Dictionary) -> void:
+	_ensure_armory()
+	if data.has("weapons") or data.has("worn"):
+		weapons = Armory.merge_weapons(weapons, str(data.get("weapons", "")))
+		worn_slots = Armory.merge_worn(worn_slots, str(data.get("worn", "")), weapons)
+	if data.has("absorber"):
+		var bits: PackedStringArray = str(data.get("absorber", "")).split(",", false)
+		if bits.size() >= 2:
+			absorber_level = maxi(absorber_level, clampi(int(bits[0]), 0, 10))
+			absorber_bank = maxi(absorber_bank, maxi(0, int(bits[1])))
+	if data.has("legend"):
+		legend_bank = maxi(legend_bank, maxi(0, _whole(data.get("legend", 0), 0)))
+	if data.has("pity"):
+		var merged: Dictionary = Armory.merge_pity(pity_a, pity_s, str(data.get("pity", "")))
+		pity_a = merged["a"]
+		pity_s = merged["s"]
+	if data.has("roads"):
+		road_paid = Armory.merge_roads(road_paid, str(data.get("roads", "")))
+	if last_pull == "" and str(data.get("last_pull", "")) != "":
+		last_pull = str(data.get("last_pull", ""))
+
+
+func _add_coins(amount: int) -> void:
+	coins = mini(Armory.COIN_CAP, coins + maxi(0, amount))
+
+
+func _add_shards(id: String, bank: String, count: int) -> void:
+	_ensure_armory()
+	if count <= 0 or not weapons.has(id):
+		return
+	if bank != "low" and bank != "mid" and bank != "high":
+		return
+	var row: Dictionary = weapons[id]
+	row[bank] = int(row.get(bank, 0)) + count
+	weapons[id] = row
+
+
+func _fancy_worn() -> String:
+	for dress in Armory.fancy_dresses():
+		if bool(sheet_worn.get("hero_" + str(dress), false)):
+			return str(dress)
+	return ""
+
+
+func _arm_battle(battle) -> void:
+	_ensure_armory()
+	var skills: Array = []
+	var power: Dictionary = {}
+	var sword := 1.0
+	var sword_found := false
+	var blade := ""
+	var bow := ""
+	var i := 0
+	while i < worn_slots.size():
+		var slot: Dictionary = worn_slots[i]
+		var id := str(slot.get("id", ""))
+		var skill := str(slot.get("skill", ""))
+		if id != "" and skill != "":
+			var level := int(weapons.get(id, {}).get("level", 1))
+			skills.append(skill)
+			power[skill] = Armory.level_factor(maxi(1, level))
+			var family := Armory.family_of(id)
+			var factor := Armory.level_factor(maxi(1, level))
+			if family == "sword" and (not sword_found or factor > sword):
+				sword = factor
+				blade = Armory.element_of_weapon(id)
+				sword_found = true
+			elif family == "bow" and bow == "":
+				bow = Armory.element_of_weapon(id)
+		i += 1
+	battle.worn_skills = skills
+	battle.weapon_power = power
+	battle.sword_scale = sword if sword_found else 1.0
+	battle.blade_element = blade
+	battle.bow_element = bow
+	battle.bright_power = Armory.level_factor(maxi(1, absorber_level)) if absorber_level >= 1 else 1.0
+	battle.absorber_open = absorber_level >= 1
+
+
+func _raise_absorber() -> void:
+	if absorber_level >= 10:
+		return
+	var cost := Armory.step_cost(absorber_level)
+	if absorber_bank < cost:
+		return
+	absorber_bank -= cost
+	absorber_level += 1
+	_save_progress()
+	_show_character()
+
+
+func _show_weapon() -> void:
+	_ensure_armory()
+	screen = "weapon"
+	var box := _open_page("Weapon")
+	var lead := UiSkin.label("Choose the hero skin and two weapons. Each weapon gives one skill.", 16, Color("3a2a22"))
+	lead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(lead)
+	box.add_child(_hero_preview())
+	var scroll := _vscroll()
+	box.add_child(scroll)
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 8)
+	scroll.add_child(column)
+	column.add_child(UiSkin.label("Hero skin", 18, Color("1c140e")))
+	for raw_skin in _hero_skin_rows():
+		var skin: Dictionary = raw_skin
+		var key := str(skin.get("key", ""))
+		var wearing := _hero_skin_on(key)
+		var owned := bool(skin.get("owned", false))
+		var skin_btn := _menu_button(str(skin.get("label", "")), Color("2e8b57") if wearing else Color("f6c445"), _wear_hero_skin.bind(key), 420, 16)
+		if wearing:
+			skin_btn.text = Tr.t(str(skin.get("label", ""))) + "  " + Tr.t("Wearing")
+			skin_btn.disabled = true
+		elif not owned:
+			skin_btn.text = Tr.t(str(skin.get("label", ""))) + "  " + Tr.t("In the shop")
+			skin_btn.disabled = true
+		column.add_child(skin_btn)
+	var slots := HBoxContainer.new()
+	slots.alignment = BoxContainer.ALIGNMENT_CENTER
+	slots.add_theme_constant_override("separation", 12)
+	column.add_child(slots)
+	slots.add_child(_slot_button(0))
+	slots.add_child(_slot_button(1))
+	var current: Dictionary = worn_slots[weapon_focus]
+	var current_id := str(current.get("id", ""))
+	if current_id != "":
+		column.add_child(UiSkin.label("Skill", 18, Color("1c140e")))
+		var other: Dictionary = worn_slots[1 - weapon_focus]
+		for raw_skill in Armory.skills_of(current_id):
+			var skill := str(raw_skill)
+			var chosen := str(current.get("skill", "")) == skill
+			var blocked := str(other.get("skill", "")) == skill
+			var skill_btn := _menu_button(Armory.skill_name(skill), Armory.tint(Armory.element_of(skill)), _wear_skill.bind(skill), 420, 16)
+			skill_btn.disabled = chosen or blocked
+			column.add_child(skill_btn)
+		column.add_child(_menu_button("Clear", Color("f3e6c8"), _clear_slot.bind(weapon_focus), 220, 16))
+	column.add_child(UiSkin.label("Weapons", 18, Color("1c140e")))
+	var rule := UiSkin.label("Levels 9 and 10 spend Level 8 collections.", 15, Color("6b3a32"))
+	rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(rule)
+	for raw_id in Armory.weapon_ids():
+		var id := str(raw_id)
+		var row: Dictionary = weapons.get(id, {})
+		var level := int(row.get("level", 0))
+		var weapon_btn := _menu_button(Armory.weapon_name(id), Armory.tint(Armory.element_of_weapon(id)), _wear_weapon.bind(id), 420, 16)
+		weapon_btn.text = Tr.t(Armory.weapon_name(id)) + "   " + Tr.t("Weapon level") + " %d" % level
+		weapon_btn.disabled = level < 1
+		column.add_child(weapon_btn)
+		var banks := Tr.t("Low") + " %d   " % int(row.get("low", 0)) + Tr.t("Mid") + " %d   " % int(row.get("mid", 0)) + Tr.t("Level 8") + " %d" % int(row.get("high", 0))
+		column.add_child(UiSkin.label(banks, 14, Color("6b3a32")))
+		if Armory.can_raise(level):
+			var bank := Armory.step_bank(level)
+			var cost := Armory.step_cost(level)
+			var have := int(row.get(bank, 0))
+			var raise_name := "Unlock" if level < 1 else "Raise"
+			column.add_child(UiSkin.label(Tr.t(Armory.bank_label(bank)) + "  %d / %d" % [have, cost], 14, Color("1c140e")))
+			var raise_btn := _menu_button(raise_name, Color("f6c445"), _raise_weapon.bind(id), 220, 16)
+			raise_btn.disabled = have < cost
+			column.add_child(raise_btn)
+	var back := _menu_button("Back", Color("f3e6c8"), _show_menu)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(back)
+
+
+func _hero_preview() -> Control:
+	var stage := CharacterStage.new()
+	stage.kind = "hero"
+	stage.motion = true
+	var fancy := _fancy_worn()
+	if fancy != "":
+		stage.dress = fancy
+	elif bool(sheet_worn.get("hero_nc", false)):
+		stage.dress = "night"
+	elif bool(sheet_worn.get("hero_school", false)):
+		stage.dress = "school"
+		stage.sheet = false
+	elif bool(sheet_worn.get("hero", false)):
+		stage.sheet = true
+	return _preview_well(stage, 220, 160)
+
+
+func _hero_skin_rows() -> Array:
+	var rows: Array = [{"key": "", "label": "Nothing", "owned": true}]
+	var normals: Array = [
+		{"key": "hero", "label": "New skin", "owned": bool(sheet_owned.get("hero", false))},
+		{"key": "hero_school", "label": "School uniform", "owned": bool(sheet_owned.get("hero_school", false))},
+		{"key": "hero_nc", "label": "Night coat", "owned": bool(sheet_owned.get("hero_nc", false))},
+	]
+	for row in normals:
+		rows.append(row)
+	for key in Armory.BEAUTY_SKINS:
+		if bool(sheet_owned.get(str(key), false)):
+			rows.append({"key": str(key), "label": Armory.skin_label(str(key)), "owned": true})
+	for key in Armory.LEGEND_SKINS:
+		if bool(sheet_owned.get(str(key), false)):
+			rows.append({"key": str(key), "label": Armory.skin_label(str(key)), "owned": true})
+	return rows
+
+
+func _hero_skin_on(key: String) -> bool:
+	if key == "":
+		return not bool(sheet_worn.get("hero", false)) and not bool(sheet_worn.get("hero_school", false)) and not bool(sheet_worn.get("hero_nc", false)) and _fancy_worn() == ""
+	return bool(sheet_worn.get(key, false))
+
+
+func _wear_hero_skin(key: String) -> void:
+	if key == "":
+		_commit_wear("hero", false, "")
+	elif key == "hero":
+		_commit_wear("hero", true, "")
+	elif key == "hero_school":
+		_commit_wear("hero", false, "school")
+	elif key == "hero_nc":
+		_commit_wear("hero", false, "night")
+	else:
+		var dress := Armory.dress_of_key(key)
+		if dress == "":
+			return
+		_commit_wear("hero", false, dress)
+	_show_weapon()
+
+
+func _slot_button(index: int) -> Button:
+	var slot: Dictionary = worn_slots[index]
+	var title := "Slot 1" if index == 0 else "Slot 2"
+	var name := Tr.t("Empty")
+	if str(slot.get("id", "")) != "":
+		name = Tr.t(Armory.weapon_name(str(slot.get("id", "")))) + " / " + Tr.t(Armory.skill_name(str(slot.get("skill", ""))))
+	var btn := _menu_button(title, Color("e07a3d") if weapon_focus == index else Color("f3e6c8"), _focus_slot.bind(index), 300, 15)
+	btn.text = Tr.t(title) + "\n" + name
+	return btn
+
+
+func _focus_slot(index: int) -> void:
+	weapon_focus = index
+	_show_weapon()
+
+
+func _wear_weapon(id: String) -> void:
+	_ensure_armory()
+	if int(weapons.get(id, {}).get("level", 0)) < 1:
+		return
+	var other: Dictionary = worn_slots[1 - weapon_focus]
+	if str(other.get("id", "")) == id:
+		return
+	var taken := str(other.get("skill", ""))
+	var skill := ""
+	for raw in Armory.skills_of(id):
+		if str(raw) != taken:
+			skill = str(raw)
+			break
+	if skill == "":
+		return
+	worn_slots[weapon_focus] = {"id": id, "skill": skill}
+	_save_progress()
+	_show_weapon()
+
+
+func _wear_skill(skill: String) -> void:
+	var slot: Dictionary = worn_slots[weapon_focus]
+	var id := str(slot.get("id", ""))
+	if id == "" or not (skill in Armory.skills_of(id)):
+		return
+	var other: Dictionary = worn_slots[1 - weapon_focus]
+	if str(other.get("skill", "")) == skill:
+		return
+	slot["skill"] = skill
+	worn_slots[weapon_focus] = slot
+	_save_progress()
+	_show_weapon()
+
+
+func _clear_slot(index: int) -> void:
+	if index < 0 or index >= worn_slots.size():
+		return
+	worn_slots[index] = {}
+	_save_progress()
+	_show_weapon()
+
+
+func _raise_weapon(id: String) -> void:
+	_ensure_armory()
+	var row: Dictionary = weapons.get(id, {})
+	var level := int(row.get("level", 0))
+	if not Armory.can_raise(level):
+		return
+	var bank := Armory.step_bank(level)
+	var cost := Armory.step_cost(level)
+	if int(row.get(bank, 0)) < cost:
+		return
+	row[bank] = int(row.get(bank, 0)) - cost
+	row["level"] = level + 1
+	weapons[id] = row
+	_save_progress()
+	_show_weapon()
+
+
+func _show_draw() -> void:
+	_ensure_armory()
+	screen = "draw"
+	var box := _open_page("Lucky draw")
+	var tabs := HBoxContainer.new()
+	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	tabs.add_theme_constant_override("separation", 8)
+	box.add_child(tabs)
+	tabs.add_child(_draw_tab("weapon", "Weapon draw"))
+	tabs.add_child(_draw_tab("skin", "Skin draw"))
+	tabs.add_child(_draw_tab("character", "Character draw"))
+	var price := UiSkin.label("200 diamonds", 22, Color("1c140e"))
+	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(price)
+	var purse := UiSkin.label("◆  %d" % diamonds, 18, Color("1c140e"))
+	purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(purse)
+	var toward_a := int(pity_a.get(draw_kind, 0))
+	var toward_s := int(pity_s.get(draw_kind, 0))
+	box.add_child(UiSkin.label(Tr.t("Pity toward A") + "  %d / 19" % toward_a, 16, Color("3a2a22")))
+	box.add_child(UiSkin.label(Tr.t("Pity toward S") + "  %d / 49" % toward_s, 16, Color("3a2a22")))
+	if draw_kind == "character":
+		var missing := UiSkin.label("The legend soldier is not in the clan yet.", 15, Color("6b3a32"))
+		missing.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(missing)
+		box.add_child(UiSkin.label(Tr.t("Legend collections") + "  %d" % legend_bank, 16, Color("1c140e")))
+	var last := _describe_pull(last_pull)
+	if last != "":
+		var last_label := UiSkin.label(Tr.t("Last pull") + "  " + last, 16, Color("1c140e"))
+		last_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(last_label)
+	if draw_error != "":
+		var err := UiSkin.label(draw_error, 16, Color("c44536"))
+		err.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(err)
+	var pull := _menu_button("Draw", Color("7a4a9a"), _pull, 280, 20)
+	pull.disabled = diamonds < Armory.DRAW_COST
+	box.add_child(pull)
+	var back := _menu_button("Back", Color("f3e6c8"), _show_menu)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(back)
+
+
+func _draw_tab(kind: String, label: String) -> Button:
+	var color := Color("e6c36a") if draw_kind == kind else Color("f3e6c8")
+	return _menu_button(label, color, _pick_draw.bind(kind), 210, 15)
+
+
+func _pick_draw(kind: String) -> void:
+	draw_kind = kind
+	draw_error = ""
+	_show_draw()
+
+
+func _pull() -> void:
+	_ensure_armory()
+	if diamonds < Armory.DRAW_COST:
+		draw_error = "Not enough diamonds."
+		_show_draw()
+		return
+	diamonds -= Armory.DRAW_COST
+	var rolled: Dictionary = Armory.roll(draw_kind, int(pity_a.get(draw_kind, 0)), int(pity_s.get(draw_kind, 0)))
+	pity_a[draw_kind] = int(rolled.get("a", 0))
+	pity_s[draw_kind] = int(rolled.get("s", 0))
+	var prize: Dictionary = rolled.get("prize", {})
+	last_pull = _grant_prize(prize)
+	draw_error = ""
+	_save_progress()
+	_show_draw()
+
+
+func _grant_prize(prize: Dictionary) -> String:
+	var kind := str(prize.get("kind", ""))
+	if kind == "coins":
+		var amount := int(prize.get("amount", 0))
+		_add_coins(amount)
+		return "coins:%d" % amount
+	if kind == "shards":
+		var id := str(prize.get("id", ""))
+		var bank := str(prize.get("bank", "low"))
+		var count := int(prize.get("count", 0))
+		_add_shards(id, bank, count)
+		return "shards:%s:%s:%d" % [id, bank, count]
+	if kind == "skin":
+		var key := str(prize.get("key", ""))
+		if key == "":
+			return ""
+		if bool(sheet_owned.get(key, false)):
+			_add_coins(Armory.DUPLICATE_COINS)
+			return "dup:%s" % key
+		sheet_owned[key] = true
+		_apply_skins()
+		return "skin:%s" % key
+	if kind == "absorber":
+		absorber_bank += int(prize.get("count", 0))
+		return "absorber:%d" % int(prize.get("count", 0))
+	if kind == "legend":
+		legend_bank += int(prize.get("count", 0))
+		return "legend:%d" % int(prize.get("count", 0))
+	return ""
+
+
+func _describe_pull(code: String) -> String:
+	if code == "":
+		return ""
+	var bits: PackedStringArray = code.split(":")
+	var kind := str(bits[0]) if bits.size() > 0 else ""
+	if kind == "coins" and bits.size() > 1:
+		return "%s  %s" % [str(bits[1]), Tr.t("Coins")]
+	if kind == "dup":
+		return Tr.t("You already own that skin. 5000 coins.")
+	if kind == "shards" and bits.size() > 3:
+		return "%s  %s %s" % [Tr.t(Armory.weapon_name(str(bits[1]))), Tr.t(Armory.bank_label(str(bits[2]))), str(bits[3])]
+	if kind == "skin" and bits.size() > 1:
+		return Tr.t(Armory.skin_label(str(bits[1])))
+	if kind == "absorber" and bits.size() > 1:
+		return Tr.t("Absorber collections") + "  " + str(bits[1])
+	if kind == "legend" and bits.size() > 1:
+		return Tr.t("Legend collections") + "  " + str(bits[1])
+	return code
+
+
 func _preview_well(stage: Control, wide: float, tall: float) -> StripeWell:
 	var well := StripeWell.new()
 	well.custom_minimum_size = Vector2(wide, tall)
@@ -6295,7 +6869,7 @@ class CharacterStage:
 			head_y = -56.0
 			foot_y = 32.0
 			span_x = 120.0
-		if kind == "hero" and dress == "" and not sheet:
+		if kind == "hero" and not sheet and (dress == "" or dress == "festival" or dress == "river" or dress == "blossom" or dress == "gold" or dress == "moon" or dress == "eclipse"):
 			head_y = -88.0
 			foot_y = 26.0
 			span_x = 168.0
@@ -6379,7 +6953,7 @@ class Portrait:
 			head_y = -52.0
 			foot_y = 28.0
 			span_x = 104.0
-		if kind == "hero" and dress == "" and not sheet:
+		if kind == "hero" and not sheet and (dress == "" or dress == "festival" or dress == "river" or dress == "blossom" or dress == "gold" or dress == "moon" or dress == "eclipse"):
 			head_y = -88.0
 			foot_y = 26.0
 			span_x = 168.0

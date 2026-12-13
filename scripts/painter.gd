@@ -72,8 +72,8 @@ static func dress_foe(look: Dictionary) -> Dictionary:
 
 static func look(kind: String) -> Dictionary:
 	var dress := ""
-	if kind == "hero" and hero_dress == "night":
-		dress = "night"
+	if kind == "hero" and hero_dress != "":
+		dress = hero_dress
 	elif bool(night_on.get(kind, false)):
 		dress = "night"
 	elif bool(school_on.get(kind, false)):
@@ -94,6 +94,12 @@ static func look_as(kind: String, sheet: bool, navy: bool, dress: String = "") -
 		return row
 	if dress == "school" and wears_own(kind):
 		row["dress"] = "school"
+		return row
+	if _fancy_dress(dress):
+		var ink := _dress_ink(dress)
+		row["dress"] = dress
+		row["cloth"] = ink["cloth"]
+		row["trim"] = ink["trim"]
 		return row
 	if sheet:
 		var pal := _sheet_row(kind)
@@ -1619,7 +1625,8 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	var tip := chest + tip_off
 	_tilt = 0.0
 	var worn := str(look.get("dress", ""))
-	var painted_hero := paint == "hero" and worn == "" and not bool(look.get("sheet", false)) and weapon != "bow"
+	var fancy := _fancy_dress(worn)
+	var painted_hero := paint == "hero" and not bool(look.get("sheet", false)) and weapon != "bow" and (worn == "" or fancy)
 	if not painted_hero:
 		_ellipse(ci, Vector2(lean * 0.2, 22.0), 16.0 + absf(step) * 3.0, 4.2, Color(0, 0, 0, 0.32))
 		if phase == "act" and beat == contact_beat(weapon) and t > 0.4:
@@ -1634,6 +1641,8 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		_paint_night(ci, chest, rear, front, tip, step, ground, phase, beat, t, cycle, flash)
 		if phase == "act" and beat == contact_beat(weapon) and t > 0.35 and not _is_quiet(cycle):
 			_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(0.82, 0.23, 0.2, (1.0 - t) * 0.85), 3.0)
+		_element_slash(ci, look, front, phase, beat, t, weapon)
+		_dress_mark(ci, worn)
 		_tilt = 0.0
 		return
 	if worn == "night":
@@ -1646,12 +1655,16 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		_paint_school(ci, chest, rear, front, tip, step, ground, phase, beat, t, cycle, flash, weapon, mount, trim, paint)
 		if phase == "act" and beat == contact_beat(weapon) and t > 0.35 and not _is_quiet(cycle):
 			_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(0.77, 0.27, 0.21, (1.0 - t) * 0.85), 3.0)
+		_element_slash(ci, look, front, phase, beat, t, weapon)
+		_dress_mark(ci, worn)
 		_tilt = 0.0
 		return
 	if paint == "hero" and bool(look.get("sheet", false)):
 		_paint_hero(ci, chest, rear, front, tip, step, ground, phase, beat, t, cycle, snap, flash)
 		if phase == "act" and beat == contact_beat(weapon) and t > 0.35 and not _is_quiet(cycle):
 			_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(0.82, 0.23, 0.2, (1.0 - t) * 0.85), 3.0)
+		_element_slash(ci, look, front, phase, beat, t, weapon)
+		_dress_mark(ci, worn)
 		_tilt = 0.0
 		return
 	if cycle == "saber_navy":
@@ -1670,6 +1683,8 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		_tilt = 0.0
 		_ellipse(ci, Vector2(0.0, 22.0), 16.0, 4.2, Color(0.12, 0.18, 0.1, 0.28))
 		_paint_hero_art(ci, _sword_slot(pose, phase, beat, clock))
+		_dress_mark(ci, worn)
+		_element_slash(ci, look, front, phase, beat, t, weapon)
 		_tilt = 0.0
 		return
 	_back(ci, chest, faction, weapon, cloth, trim, bool(look.get("pack", true)), snap)
@@ -1698,7 +1713,86 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	if phase == "act" and beat == contact_beat(weapon) and t > 0.35 and not _is_quiet(cycle):
 		var alpha := (1.0 - t) * 0.8
 		_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(trim.r, trim.g, trim.b, alpha), 3.0)
+	_element_slash(ci, look, front, phase, beat, t, weapon)
+	_dress_mark(ci, worn)
 	_tilt = 0.0
+
+
+static func _fancy_dress(dress: String) -> bool:
+	return dress == "festival" or dress == "river" or dress == "blossom" or dress == "gold" or dress == "moon" or dress == "eclipse"
+
+
+static func _dress_ink(dress: String) -> Dictionary:
+	match dress:
+		"festival":
+			return {"cloth": Color("c44536"), "trim": Color("e6c36a")}
+		"river":
+			return {"cloth": Color("2f6f9f"), "trim": Color("9fd4ff")}
+		"blossom":
+			return {"cloth": Color("e7a0b8"), "trim": Color("f6d5e0")}
+		"gold":
+			return {"cloth": Color("e2b034"), "trim": Color("fff1b8")}
+		"moon":
+			return {"cloth": Color("e8e4f2"), "trim": Color("f7f4ea")}
+		"eclipse":
+			return {"cloth": Color("1a1220"), "trim": Color("c9a24a")}
+		_:
+			return {"cloth": Color("f4efe4"), "trim": Color("c44536")}
+
+
+static func _element_color(element: String) -> Color:
+	match element:
+		"fire":
+			return Color(0.95, 0.42, 0.16, 0.9)
+		"ice":
+			return Color(0.62, 0.86, 1.0, 0.9)
+		"lightning":
+			return Color(0.98, 0.9, 0.42, 0.9)
+		"dark":
+			return Color(0.55, 0.32, 0.78, 0.9)
+		_:
+			return Color(0, 0, 0, 0)
+
+
+static func _dress_mark(ci: CanvasItem, worn: String) -> void:
+	if not _fancy_dress(worn):
+		return
+	var ink := _dress_ink(worn)
+	var trim: Color = ink["trim"]
+	var cloth: Color = ink["cloth"]
+	match worn:
+		"festival":
+			_line(ci, Vector2(-14, 2), Vector2(16, 6), trim, 4.0)
+			_dot(ci, Vector2(14, -8), 4.0, cloth)
+			_dot(ci, Vector2(18, -2), 3.0, trim)
+		"river":
+			_arc(ci, Vector2(0, 8), 16.0, 0.2, 2.6, 12, trim, 3.0)
+			_arc(ci, Vector2(0, 14), 18.0, 0.3, 2.5, 12, cloth, 2.0)
+		"blossom":
+			_dot(ci, Vector2(-8, -4), 3.5, cloth)
+			_dot(ci, Vector2(4, -10), 4.0, trim)
+			_dot(ci, Vector2(12, -2), 3.2, cloth)
+		"gold":
+			_line(ci, Vector2(-16, 0), Vector2(16, 2), trim, 4.5)
+			_line(ci, Vector2(-12, 6), Vector2(14, 8), cloth, 2.0)
+		"moon":
+			_arc(ci, Vector2(4, -48), 18.0, 0.0, TAU, 20, trim, 2.5)
+		"eclipse":
+			_arc(ci, Vector2(4, -48), 16.0, 0.0, TAU, 20, cloth, 4.0)
+			_dot(ci, Vector2(12, -54), 5.0, trim)
+
+
+static func _element_slash(ci: CanvasItem, look: Dictionary, front: Vector2, phase: String, beat: int, t: float, weapon: String) -> void:
+	var element := str(look.get("element", ""))
+	if element == "" or phase != "act" or beat != contact_beat(weapon) or t <= 0.35:
+		return
+	var tint := _element_color(element)
+	if tint.a <= 0.0:
+		return
+	var radius := 18.0 + t * 14.0
+	if int(look.get("wide", 0)) > 0:
+		radius *= 2.2
+	_arc(ci, front, radius, -1.2, 1.05, 16, Color(tint.r, tint.g, tint.b, (1.0 - t) * 0.9), 3.4)
 
 
 static func paint_saber_front(ci: CanvasItem, navy_skin: bool = true) -> void:

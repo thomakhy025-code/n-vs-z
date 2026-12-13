@@ -115,7 +115,6 @@ static func roster(cleared: int, met: Array) -> Array:
 		if ident == "boss" or ident == "ling":
 			continue
 		_push_id(ids, seen, ident)
-	_push_id(ids, seen, "absorber")
 	return ids
 
 
