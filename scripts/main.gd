@@ -105,6 +105,7 @@ var road_paid: Dictionary = {}
 var last_pull: String = ""
 var draw_kind: String = "weapon"
 var draw_error: String = ""
+var draw_sheet: String = ""
 var weapon_focus: int = 0
 var diamond_paid: int = 1
 var code_paid: bool = false
@@ -6688,69 +6689,229 @@ func _raise_weapon(id: String) -> void:
 func _show_draw() -> void:
 	_ensure_armory()
 	screen = "draw"
-	var box := _open_page("Lucky draw")
-	var tabs := HBoxContainer.new()
-	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
-	tabs.add_theme_constant_override("separation", 8)
-	box.add_child(tabs)
-	tabs.add_child(_draw_tab("weapon", "Weapon draw"))
-	tabs.add_child(_draw_tab("skin", "Skin draw"))
-	tabs.add_child(_draw_tab("character", "Character draw"))
-	var price := UiSkin.label("200 diamonds", 22, Color("1c140e"))
-	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(price)
-	var purse := UiSkin.label("◆  %d" % diamonds, 18, Color("1c140e"))
-	purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(purse)
+	_clear_screens()
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(root)
+	var night := ColorRect.new()
+	night.set_anchors_preset(Control.PRESET_FULL_RECT)
+	night.color = Color("120c1c")
+	night.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(night)
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	root.add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	margin.add_child(column)
+	column.add_child(_draw_top())
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 10)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(body)
+	body.add_child(_draw_rail())
+	body.add_child(_draw_center())
+	body.add_child(_draw_bands())
+	column.add_child(_draw_bottom())
+
+
+func _draw_top() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	var title := UiSkin.label("Lucky draw", 28, Color("f2c14e"))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(title)
+	var purse := UiSkin.label("◆  %d" % diamonds, 20, Color("f6e2a8"))
+	row.add_child(purse)
+	var coins_line := UiSkin.label(Tr.t("Coins") + "  %d" % coins, 18, Color("e6c36a"))
+	row.add_child(coins_line)
+	return row
+
+
+func _draw_rail() -> Control:
+	var rail := VBoxContainer.new()
+	rail.custom_minimum_size = Vector2(168, 0)
+	rail.add_theme_constant_override("separation", 8)
+	rail.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rail.add_child(_draw_tab("weapon", "Weapon draw"))
+	rail.add_child(_draw_tab("skin", "Skin draw"))
+	rail.add_child(_draw_tab("character", "Character draw"))
+	return rail
+
+
+func _draw_center() -> Control:
+	var frame := Control.new()
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	frame.custom_minimum_size = Vector2(420, 280)
+	if draw_sheet == "":
+		var stage := DrawStage.new()
+		stage.kind = draw_kind
+		stage.set_anchors_preset(Control.PRESET_FULL_RECT)
+		stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_child(stage)
+		var peek := _menu_button("Tap to see the prizes", Color("e6c36a"), _open_prizes.bind("all"), 240, 14)
+		peek.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		peek.offset_left = -252.0
+		peek.offset_top = 10.0
+		peek.offset_right = -12.0
+		peek.offset_bottom = 58.0
+		frame.add_child(peek)
+		return frame
+	var sheet := PanelContainer.new()
+	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sheet.add_theme_stylebox_override("panel", UiSkin.panel(Color("1c1428"), Color("e6c36a"), 16, 3))
+	frame.add_child(sheet)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 6)
+	sheet.add_child(inner)
+	var head := HBoxContainer.new()
+	var heading := UiSkin.label("Prizes", 22, Color("f2c14e"))
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(heading)
+	head.add_child(_menu_button("Back to the picture", Color("f3e6c8"), _open_prizes.bind(""), 220, 14))
+	inner.add_child(head)
+	var scroll := _vscroll()
+	inner.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 6)
+	scroll.add_child(list)
+	var bands: Array = ["s", "a", "b"]
+	if draw_sheet != "all":
+		bands = [draw_sheet]
+	for raw in bands:
+		var band := str(raw)
+		var name := "Band S" if band == "s" else ("Band A" if band == "a" else "Band B")
+		list.add_child(UiSkin.label(name, 20, Color("f2c14e")))
+		for line in Armory.prize_lines(draw_kind, band):
+			var row := UiSkin.label(str(line), 16, Color("f3e6c8"))
+			row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			list.add_child(row)
+	var note := UiSkin.label("A skin you already own pays 5000 coins.", 15, Color("e6c36a"))
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	list.add_child(note)
+	return frame
+
+
+func _draw_bands() -> Control:
+	var rail := VBoxContainer.new()
+	rail.custom_minimum_size = Vector2(188, 0)
+	rail.add_theme_constant_override("separation", 8)
+	rail.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rail.add_child(_band_card("s"))
+	rail.add_child(_band_card("a"))
+	rail.add_child(_band_card("b"))
+	return rail
+
+
+func _band_card(band: String) -> Control:
+	var card := PrizeCard.new()
+	card.band = band
+	card.kind = draw_kind
+	card.custom_minimum_size = Vector2(180, 96)
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var cloth := Color("e6c36a") if band == "s" else (Color("7a4a9a") if band == "a" else Color("2f6f9f"))
+	var ink := Color("1c140e") if band == "s" else Color("f3e6c8")
+	UiSkin.apply(card, cloth, 16, ink)
+	card.ink = ink
+	if draw_sheet == band:
+		card.marked = true
+	card.pressed.connect(_open_prizes.bind(band))
+	return card
+
+
+func _draw_bottom() -> Control:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
 	var toward_a := int(pity_a.get(draw_kind, 0))
 	var toward_s := int(pity_s.get(draw_kind, 0))
-	box.add_child(UiSkin.label(Tr.t("Pity toward A") + "  %d / 19" % toward_a, 16, Color("3a2a22")))
-	box.add_child(UiSkin.label(Tr.t("Pity toward S") + "  %d / 49" % toward_s, 16, Color("3a2a22")))
-	if draw_kind == "character":
-		var missing := UiSkin.label("The legend soldier is not in the clan yet.", 15, Color("6b3a32"))
-		missing.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(missing)
-		box.add_child(UiSkin.label(Tr.t("Legend collections") + "  %d" % legend_bank, 16, Color("1c140e")))
+	var pity := UiSkin.label(Tr.t("Pity toward A") + "  %d / 19    " % toward_a + Tr.t("Pity toward S") + "  %d / 49" % toward_s, 15, Color("f6e2a8"))
+	pity.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(pity)
 	var last := _describe_pull(last_pull)
 	if last != "":
-		var last_label := UiSkin.label(Tr.t("Last pull") + "  " + last, 16, Color("1c140e"))
+		var last_label := UiSkin.label(Tr.t("Last pull") + "  " + last, 15, Color("f3e6c8"))
+		last_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		last_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(last_label)
+		column.add_child(last_label)
+	if draw_kind == "character":
+		var missing := UiSkin.label("The legend soldier is not in the clan yet.", 14, Color("e6c36a"))
+		missing.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(missing)
 	if draw_error != "":
-		var err := UiSkin.label(draw_error, 16, Color("c44536"))
-		err.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(err)
-	var pull := _menu_button("Draw", Color("7a4a9a"), _pull, 280, 20)
-	pull.disabled = diamonds < Armory.DRAW_COST
-	box.add_child(pull)
-	var back := _menu_button("Back", Color("f3e6c8"), _show_menu)
-	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(back)
+		var err := UiSkin.label(draw_error, 15, Color("ffb4a8"))
+		err.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(err)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	var once := _menu_button("Draw", Color("3a6ea5"), _pull_times.bind(1), 240, 20)
+	once.text = Tr.t("Draw") + "    ◆ 200"
+	once.disabled = diamonds < Armory.DRAW_COST
+	row.add_child(once)
+	var five := _menu_button("Draw 5", Color("c47a2a"), _pull_times.bind(5), 240, 20)
+	five.text = Tr.t("Draw 5") + "    ◆ 1000"
+	five.disabled = diamonds < Armory.DRAW_COST * 5
+	row.add_child(five)
+	var back := _menu_button("Back", Color("f3e6c8"), _show_menu, 140, 18)
+	row.add_child(back)
+	column.add_child(row)
+	return column
 
 
 func _draw_tab(kind: String, label: String) -> Button:
-	var color := Color("e6c36a") if draw_kind == kind else Color("f3e6c8")
-	return _menu_button(label, color, _pick_draw.bind(kind), 210, 15)
+	var on := draw_kind == kind
+	var btn := _menu_button(label, Color("e6c36a") if on else Color("241833"), _pick_draw.bind(kind), 160, 16)
+	btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	btn.custom_minimum_size = Vector2(160, 72)
+	if not on:
+		btn.add_theme_color_override("font_color", Color("f3e6c8"))
+		btn.add_theme_color_override("font_hover_color", Color("f3e6c8"))
+		btn.add_theme_color_override("font_pressed_color", Color("f3e6c8"))
+	return btn
 
 
 func _pick_draw(kind: String) -> void:
 	draw_kind = kind
 	draw_error = ""
+	draw_sheet = ""
+	_show_draw()
+
+
+func _open_prizes(band: String) -> void:
+	draw_sheet = band
 	_show_draw()
 
 
 func _pull() -> void:
+	_pull_times(1)
+
+
+func _pull_times(times: int) -> void:
 	_ensure_armory()
-	if diamonds < Armory.DRAW_COST:
+	var cost := Armory.DRAW_COST * times
+	if diamonds < cost:
 		draw_error = "Not enough diamonds."
 		_show_draw()
 		return
-	diamonds -= Armory.DRAW_COST
-	var rolled: Dictionary = Armory.roll(draw_kind, int(pity_a.get(draw_kind, 0)), int(pity_s.get(draw_kind, 0)))
-	pity_a[draw_kind] = int(rolled.get("a", 0))
-	pity_s[draw_kind] = int(rolled.get("s", 0))
-	var prize: Dictionary = rolled.get("prize", {})
-	last_pull = _grant_prize(prize)
+	var n := 0
+	while n < times:
+		diamonds -= Armory.DRAW_COST
+		var rolled: Dictionary = Armory.roll(draw_kind, int(pity_a.get(draw_kind, 0)), int(pity_s.get(draw_kind, 0)))
+		pity_a[draw_kind] = int(rolled.get("a", 0))
+		pity_s[draw_kind] = int(rolled.get("s", 0))
+		var prize: Dictionary = rolled.get("prize", {})
+		last_pull = _grant_prize(prize)
+		n += 1
 	draw_error = ""
 	_save_progress()
 	_show_draw()
@@ -6868,6 +7029,203 @@ class StatBar:
 		var wide: float = size.x * clampf(ratio, 0.0, 1.0)
 		if wide > 0.5:
 			draw_rect(Rect2(0, 2, wide, 10), ink)
+
+
+class DrawStage:
+	extends Control
+
+	const Painter = preload("res://scripts/painter.gd")
+
+	var kind: String = "weapon"
+	var clock: float = 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		resized.connect(queue_redraw)
+
+	func _process(delta: float) -> void:
+		if not is_visible_in_tree():
+			return
+		clock += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		if w < 8.0 or h < 8.0:
+			return
+		draw_rect(Rect2(Vector2.ZERO, size), Color("2a140c"))
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(w * 0.12, 18),
+			Vector2(w * 0.88, 18),
+			Vector2(w * 0.94, h * 0.72),
+			Vector2(w * 0.06, h * 0.72),
+		]), Color("6a3018"))
+		draw_circle(Vector2(w * 0.5, h * 0.42), h * 0.16, Color("e09040"))
+		draw_circle(Vector2(w * 0.5, h * 0.4), h * 0.08, Color("ffd27a"))
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(0, 0), Vector2(w * 0.22, 0), Vector2(w * 0.14, h), Vector2(0, h),
+		]), Color("9a3050"))
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(w, 0), Vector2(w * 0.78, 0), Vector2(w * 0.86, h), Vector2(w, h),
+		]), Color("9a3050"))
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(0, 0), Vector2(w * 0.1, 0), Vector2(w * 0.06, h), Vector2(0, h),
+		]), Color("6a1834"))
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(w, 0), Vector2(w * 0.9, 0), Vector2(w * 0.94, h), Vector2(w, h),
+		]), Color("6a1834"))
+		draw_line(Vector2(w * 0.2, 0), Vector2(w * 0.13, h), Color("e6c36a"), 4.0)
+		draw_line(Vector2(w * 0.8, 0), Vector2(w * 0.87, h), Color("e6c36a"), 4.0)
+		draw_rect(Rect2(0, 0, w, 22), Color("8a3050"))
+		draw_line(Vector2(0, 22), Vector2(w, 22), Color("e6c36a"), 3.0)
+		var plank := 0
+		while plank < 5:
+			var y := h * (0.7 + float(plank) * 0.05)
+			draw_line(Vector2(w * 0.08, y), Vector2(w * 0.92, y + 6.0), Color("6a4a2c"), 2.0)
+			plank += 1
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(w * 0.1, h * 0.68),
+			Vector2(w * 0.9, h * 0.68),
+			Vector2(w * 0.98, h),
+			Vector2(w * 0.02, h),
+		]), Color("8a5a32", 0.55))
+		var i := 0
+		while i < 18:
+			var ang := clock * 0.7 + float(i) * TAU / 18.0
+			var at := Vector2(w * 0.5, h * 0.32) + Vector2(cos(ang) * w * 0.3, sin(ang * 1.3) * h * 0.2)
+			var tint := Color("e6c36a")
+			if i % 3 == 1:
+				tint = Color("f3e6c8")
+			elif i % 3 == 2:
+				tint = Color("ff8a6a")
+			draw_rect(Rect2(at, Vector2(4, 6)), tint)
+			i += 1
+		var along := fposmod(clock, 1.2) / 1.2
+		if kind == "skin":
+			_dresses(w, h)
+		elif kind == "character":
+			_clan(w, h)
+		else:
+			_arms(w, h, along)
+		var font := ThemeDB.fallback_font
+		var title := "Weapon draw"
+		if kind == "skin":
+			title = "Skin draw"
+		elif kind == "character":
+			title = "Character draw"
+		draw_rect(Rect2(w * 0.22, h - 42.0, w * 0.56, 32.0), Color("c44536"))
+		draw_rect(Rect2(w * 0.22, h - 42.0, w * 0.56, 32.0), Color("e6c36a"), false, 2.0)
+		draw_string(font, Vector2(w * 0.22, h - 18.0), Tr.t(title), HORIZONTAL_ALIGNMENT_CENTER, w * 0.56, 18, Color("fff6c8"))
+
+	func _arms(w: float, h: float, along: float) -> void:
+		var spots: Array = [
+			["sword", "fire", 0.28],
+			["bow", "ice", 0.44],
+			["wand", "lightning", 0.58],
+			["sword", "dark", 0.74],
+		]
+		var i := 0
+		while i < spots.size():
+			var spot: Array = spots[i]
+			var at := Vector2(w * float(spot[2]), h * 0.58)
+			draw_set_transform(at, 0.0, Vector2(2.6, 2.6))
+			Painter.paint_weapon_show(self, str(spot[0]), str(spot[1]), fposmod(along + float(i) * 0.18, 1.0))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			i += 1
+
+	func _dresses(w: float, h: float) -> void:
+		var looks: Array = [
+			[Color("c44536"), Color("e6c36a")],
+			[Color("2f6f9f"), Color("9fd4ff")],
+			[Color("e7a0b8"), Color("f6d5e0")],
+			[Color("e8e4f2"), Color("f7f4ea")],
+			[Color("1a1220"), Color("c9a24a")],
+		]
+		var i := 0
+		while i < looks.size():
+			var ink: Array = looks[i]
+			var cloth: Color = ink[0]
+			var trim: Color = ink[1]
+			var at := Vector2(w * (0.22 + float(i) * 0.14), h * 0.66)
+			draw_circle(at + Vector2(0, -78), 16.0, Color("f0c9a0"))
+			draw_colored_polygon(PackedVector2Array([
+				at + Vector2(-22, -58),
+				at + Vector2(22, -58),
+				at + Vector2(30, 36),
+				at + Vector2(-30, 36),
+			]), cloth)
+			draw_line(at + Vector2(-18, -30), at + Vector2(18, -18), trim, 5.0)
+			draw_line(at + Vector2(-26, 28), at + Vector2(26, 28), trim, 4.0)
+			i += 1
+
+	func _clan(w: float, h: float) -> void:
+		var left := Vector2(w * 0.38, h * 0.66)
+		draw_circle(left + Vector2(0, -86), 18.0, Color("fff6c8"))
+		draw_colored_polygon(PackedVector2Array([
+			left + Vector2(-26, -64),
+			left + Vector2(26, -64),
+			left + Vector2(34, 40),
+			left + Vector2(-34, 40),
+		]), Color("f2c14e"))
+		draw_circle(left + Vector2(-6, -88), 2.4, Color("1c140e"))
+		draw_circle(left + Vector2(6, -88), 2.4, Color("1c140e"))
+		draw_line(left + Vector2(-16, -20), left + Vector2(16, -8), Color("fff6c8"), 4.0)
+		var right := Vector2(w * 0.64, h * 0.58)
+		draw_circle(right, 48.0, Color(0.1, 0.06, 0.16, 0.92))
+		draw_arc(right, 48.0, 0.0, TAU, 28, Color("c9a24a"), 3.0)
+		draw_string(ThemeDB.fallback_font, right + Vector2(-14, 12), "?", HORIZONTAL_ALIGNMENT_LEFT, 40, 36, Color("d6ff6a"))
+
+
+class PrizeCard:
+	extends Button
+
+	const Painter = preload("res://scripts/painter.gd")
+
+	var band: String = "b"
+	var kind: String = "weapon"
+	var ink: Color = Color("1c140e")
+	var marked: bool = false
+
+	func _ready() -> void:
+		text = ""
+		focus_mode = Control.FOCUS_NONE
+		resized.connect(queue_redraw)
+
+	func _draw() -> void:
+		var mid := Vector2(size.x * 0.5, size.y * 0.38)
+		if kind == "weapon":
+			var family := "sword"
+			var element := "fire"
+			if band == "a":
+				family = "wand"
+				element = "ice"
+			elif band == "b":
+				family = "bow"
+				element = "lightning"
+			draw_set_transform(mid, 0.0, Vector2(0.72, 0.72))
+			Painter.paint_weapon_show(self, family, element, 0.7 if band != "b" else 0.2)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		elif kind == "skin":
+			var cloth := Color("e8e4f2") if band == "s" else (Color("e7a0b8") if band == "a" else Color("d7ddd8"))
+			draw_circle(mid + Vector2(0, -16), 8.0, Color("f0c9a0"))
+			draw_colored_polygon(PackedVector2Array([
+				mid + Vector2(-12, -6),
+				mid + Vector2(12, -6),
+				mid + Vector2(14, 22),
+				mid + Vector2(-14, 22),
+			]), cloth)
+		else:
+			if band == "s":
+				draw_circle(mid, 16.0, Color("1a1224"))
+				draw_arc(mid, 16.0, 0.0, TAU, 18, Color("e6c36a"), 2.0)
+				draw_string(ThemeDB.fallback_font, mid + Vector2(-8, 8), "?", HORIZONTAL_ALIGNMENT_LEFT, 20, 18, Color("d6ff6a"))
+			else:
+				draw_circle(mid, 14.0, Color("f2c14e") if band == "a" else Color("e6c36a"))
+		var name := "Band S" if band == "s" else ("Band A" if band == "a" else "Band B")
+		draw_string(ThemeDB.fallback_font, Vector2(4.0, size.y - 8.0), Tr.t(name), HORIZONTAL_ALIGNMENT_CENTER, size.x - 8.0, 16, ink)
+		if marked:
+			draw_rect(Rect2(4, 4, size.x - 8, size.y - 8), Color("fff6c8"), false, 3.0)
 
 
 class WeaponShow:

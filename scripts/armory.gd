@@ -507,6 +507,43 @@ static func _shards(bank: String, low: int, high: int) -> Dictionary:
 	}
 
 
+static func prize_lines(table: String, band: String) -> PackedStringArray:
+	var lines := PackedStringArray()
+	if table == "skin":
+		if band == "s":
+			lines.append("A legend skin: Moon or Eclipse.")
+		elif band == "a":
+			lines.append("A beauty skin: Festival, River, Blossom, or Gold trim.")
+			lines.append("1000, 5000, 10000, or 100000 coins.")
+			lines.append("2 to 3 absorber collections.")
+		else:
+			lines.append("1000, 5000, 10000, or 100000 coins.")
+			lines.append("2 to 3 Low collections of any weapon.")
+			lines.append("A normal skin: New skin, School uniform, or Night coat.")
+	elif table == "character":
+		if band == "s":
+			lines.append("2 to 3 legend collections. The legend soldier is not in the clan yet.")
+		elif band == "a":
+			lines.append("2 to 4 absorber collections.")
+			lines.append("1000, 5000, 10000, or 100000 coins.")
+			lines.append("A normal skin: New skin, School uniform, or Night coat.")
+		else:
+			lines.append("1000, 5000, 10000, or 100000 coins.")
+			lines.append("2 to 3 Low collections of any weapon.")
+			lines.append("A normal skin: New skin, School uniform, or Night coat.")
+	else:
+		if band == "s":
+			lines.append("4 to 6 Level 8 collections of any weapon.")
+		elif band == "a":
+			lines.append("3 to 5 Mid collections of any weapon.")
+			lines.append("1000, 5000, 10000, or 100000 coins.")
+			lines.append("A normal skin: New skin, School uniform, or Night coat.")
+		else:
+			lines.append("1000, 5000, 10000, or 100000 coins.")
+			lines.append("2 to 3 Low collections of any weapon.")
+	return lines
+
+
 static func _skin(pool: String) -> Dictionary:
 	var keys: Array = NORMAL_SKINS
 	if pool == "beauty":
