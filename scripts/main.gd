@@ -106,6 +106,7 @@ var last_pull: String = ""
 var draw_kind: String = "weapon"
 var draw_error: String = ""
 var draw_sheet: String = ""
+var reveal_queue: Array = []
 var weapon_focus: int = 0
 var diamond_paid: int = 1
 var code_paid: bool = false
@@ -1409,7 +1410,7 @@ func _prove_characters() -> void:
 
 func _character_groups() -> Array:
 	return [
-		{"name": "Ninja", "ids": ["hero", "sword", "archer", "shield", "saber", "lancer", "berserker", "horse", "suicide", "assassin", "heal", "level"]},
+		{"name": "Ninja", "ids": ["sword", "archer", "shield", "saber", "lancer", "berserker", "horse", "suicide", "assassin", "heal", "level"]},
 		{"name": "Brightness", "ids": ["absorber"]},
 		{"name": "Human soldiers", "ids": ["knives", "firebow", "fan", "ward", "javelin", "drum", "crow", "cow", "smog", "buck", "scope", "aria", "bomber"]},
 		{"name": "Monsters", "ids": ["walker", "runner", "howler", "viper", "storm", "herald", "shell", "oni", "moth", "elder", "glut", "brood", "ling", "boss"]},
@@ -6054,7 +6055,7 @@ func _layout_check() -> void:
 			next_name = true
 		for name_child in name_here.get_children():
 			name_walk.append(name_child)
-	var char_ok := stage_count == 40 and bool(saw_groups["Ninja"]) and bool(saw_groups["Human soldiers"]) and bool(saw_groups["Monsters"]) and bars == 4 and saw_blood and saw_value and saw_damage and saw_speed and left_ok and right_ok and wearing_ok and shop_ok and next_name
+	var char_ok := stage_count == 39 and bool(saw_groups["Ninja"]) and bool(saw_groups["Human soldiers"]) and bool(saw_groups["Monsters"]) and bars == 4 and saw_blood and saw_value and saw_damage and saw_speed and left_ok and right_ok and wearing_ok and shop_ok and next_name
 	print("CHAR page=", stage_count, " bars=", bars, " blood=", saw_blood, " value=", saw_value, " damage=", saw_damage, " speed=", saw_speed, " ninja=", saw_groups["Ninja"], " human=", saw_groups["Human soldiers"], " monsters=", saw_groups["Monsters"], " left=", left_ok, " right=", right_ok, " wearing=", wearing_ok, " shop=", shop_ok, " next=", next_name, " ok=", char_ok)
 	_start_battle(["sword", "archer", "shield", "lancer", "berserker", "heal"], "layout", 1)
 	for _i in 6:
@@ -6854,14 +6855,18 @@ func _draw_bottom() -> Control:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
-	var once := _menu_button("Draw", Color("3a6ea5"), _pull_times.bind(1), 240, 20)
-	once.text = Tr.t("Draw") + "    ◆ 200"
+	var once := _menu_button("Draw", Color("3a6ea5"), _pull_times.bind(1), 200, 18)
+	once.text = Tr.t("Draw") + "  ◆ 200"
 	once.disabled = diamonds < Armory.DRAW_COST
 	row.add_child(once)
-	var five := _menu_button("Draw 5", Color("c47a2a"), _pull_times.bind(5), 240, 20)
-	five.text = Tr.t("Draw 5") + "    ◆ 1000"
+	var five := _menu_button("Draw 5", Color("c47a2a"), _pull_times.bind(5), 200, 18)
+	five.text = Tr.t("Draw 5") + "  ◆ 1000"
 	five.disabled = diamonds < Armory.DRAW_COST * 5
 	row.add_child(five)
+	var ten := _menu_button("Draw 10", Color("b4233a"), _pull_times.bind(10), 210, 18)
+	ten.text = Tr.t("Draw 10") + "  ◆ 2000"
+	ten.disabled = diamonds < Armory.DRAW_COST * 10
+	row.add_child(ten)
 	var back := _menu_button("Back", Color("f3e6c8"), _show_menu, 140, 18)
 	row.add_child(back)
 	column.add_child(row)
@@ -6903,6 +6908,7 @@ func _pull_times(times: int) -> void:
 		draw_error = "Not enough diamonds."
 		_show_draw()
 		return
+	var won: Array = []
 	var n := 0
 	while n < times:
 		diamonds -= Armory.DRAW_COST
@@ -6911,10 +6917,28 @@ func _pull_times(times: int) -> void:
 		pity_s[draw_kind] = int(rolled.get("s", 0))
 		var prize: Dictionary = rolled.get("prize", {})
 		last_pull = _grant_prize(prize)
+		won.append({"band": str(rolled.get("band", "b")), "text": _describe_pull(last_pull)})
 		n += 1
 	draw_error = ""
+	reveal_queue = won
 	_save_progress()
 	_show_draw()
+	_play_reveal()
+
+
+func _play_reveal() -> void:
+	if reveal_queue.is_empty():
+		return
+	var layer := PrizeReveal.new()
+	layer.prizes = reveal_queue.duplicate(true)
+	reveal_queue.clear()
+	layer.finished.connect(_drop_reveal.bind(layer))
+	add_child(layer)
+
+
+func _drop_reveal(layer: Node) -> void:
+	if is_instance_valid(layer):
+		layer.queue_free()
 
 
 func _grant_prize(prize: Dictionary) -> String:
@@ -7029,6 +7053,312 @@ class StatBar:
 		var wide: float = size.x * clampf(ratio, 0.0, 1.0)
 		if wide > 0.5:
 			draw_rect(Rect2(0, 2, wide, 10), ink)
+
+
+class PrizeReveal:
+	extends Control
+
+	signal finished
+
+	var prizes: Array = []
+	var clock: float = 0.0
+	var closed: bool = false
+	var sounded: bool = false
+
+	func _ready() -> void:
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		resized.connect(queue_redraw)
+
+	func _gui_input(event: InputEvent) -> void:
+		var pressed := false
+		if event is InputEventMouseButton:
+			var click := event as InputEventMouseButton
+			pressed = click.pressed and click.button_index == MOUSE_BUTTON_LEFT
+		elif event is InputEventScreenTouch:
+			var touch := event as InputEventScreenTouch
+			pressed = touch.pressed
+		if pressed and clock > 1.05:
+			_finish()
+			accept_event()
+
+	func _process(delta: float) -> void:
+		if closed:
+			return
+		clock += delta
+		if not sounded and clock >= 0.48:
+			sounded = true
+			var best := _best_band()
+			if best == "s":
+				Sfx.play("win", 1.0, -2.0)
+			elif best == "a":
+				Sfx.play("buff", 1.15, -4.0)
+		queue_redraw()
+		var limit := 3.2
+		var best_band := _best_band()
+		if best_band == "s":
+			limit = 5.6
+		elif best_band == "a":
+			limit = 4.3
+		if clock >= limit:
+			_finish()
+
+	func _finish() -> void:
+		if closed:
+			return
+		closed = true
+		set_process(false)
+		finished.emit()
+
+	func _best_index() -> int:
+		var found := 0
+		var rank := -1
+		var i := 0
+		while i < prizes.size():
+			var item: Dictionary = prizes[i]
+			var here := _band_rank(str(item.get("band", "b")))
+			if here >= rank:
+				rank = here
+				found = i
+			i += 1
+		return found
+
+	func _best_band() -> String:
+		if prizes.is_empty():
+			return "b"
+		var item: Dictionary = prizes[_best_index()]
+		return str(item.get("band", "b"))
+
+	func _band_rank(band: String) -> int:
+		if band == "s":
+			return 2
+		if band == "a":
+			return 1
+		return 0
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		if w < 8.0 or h < 8.0 or prizes.is_empty():
+			return
+		var best := _best_index()
+		var best_band := _best_band()
+		var n := prizes.size()
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.02, 0.08, 0.86))
+		var flash := clock - 0.5
+		if flash > 0.0 and flash < 0.42:
+			var fade := 1.0 - flash / 0.42
+			var strength := 0.28
+			var tint := Color(0.75, 0.86, 1.0)
+			if best_band == "s":
+				strength = 0.94
+				tint = Color(1.0, 0.92, 0.55)
+			elif best_band == "a":
+				strength = 0.62
+				tint = Color(0.86, 0.7, 1.0)
+			draw_rect(Rect2(Vector2.ZERO, size), Color(tint.r, tint.g, tint.b, fade * strength))
+		var reveal := clampf((clock - 1.05) / 0.45, 0.0, 1.0)
+		var focus := Vector2(w * 0.5, h * 0.46)
+		if reveal > 0.05 and best_band != "b":
+			var glow := 150.0 + sin(clock * 4.0) * 10.0
+			var glow_ink := Color(1.0, 0.78, 0.28, 0.28) if best_band == "s" else Color(0.72, 0.48, 1.0, 0.22)
+			draw_circle(focus, glow * reveal, glow_ink)
+		if reveal > 0.15:
+			_burst(focus, best_band, reveal)
+		var i := 0
+		while i < n:
+			if i != best:
+				_paint_one(i, n, w, h, best, reveal, focus)
+			i += 1
+		_paint_one(best, n, w, h, best, reveal, focus)
+		if reveal > 0.35:
+			_title(focus, best_band, reveal)
+		if clock > 1.15:
+			var font := ThemeDB.fallback_font
+			if font != null:
+				draw_string(font, Vector2(0.0, h - 28.0), Tr.t("Tap to continue"), HORIZONTAL_ALIGNMENT_CENTER, w, 18, Color(1, 0.95, 0.8, 0.85))
+
+	func _burst(focus: Vector2, band: String, reveal: float) -> void:
+		var rays := 8
+		var reach := 90.0
+		var ink := Color(0.55, 0.78, 1.0, 0.45)
+		var spin := 0.35
+		if band == "s":
+			rays = 22
+			reach = 280.0
+			ink = Color(1.0, 0.84, 0.32, 0.72)
+			spin = 0.7
+		elif band == "a":
+			rays = 14
+			reach = 170.0
+			ink = Color(0.84, 0.62, 1.0, 0.6)
+			spin = 0.5
+		var r := 0
+		while r < rays:
+			var ang := clock * spin + float(r) * TAU / float(rays)
+			var dir := Vector2(cos(ang), sin(ang))
+			var side := Vector2(-dir.y, dir.x)
+			var length := reach * reveal * (0.75 + 0.25 * sin(clock * 3.0 + float(r)))
+			var wide := 10.0 if band == "s" else 6.0
+			draw_colored_polygon(PackedVector2Array([
+				focus,
+				focus + dir * length + side * wide,
+				focus + dir * length - side * wide,
+			]), Color(ink.r, ink.g, ink.b, ink.a * reveal))
+			r += 1
+		var rings := 3 if band == "s" else (2 if band == "a" else 1)
+		var k := 0
+		while k < rings:
+			var age := fposmod(clock * 0.55 + float(k) * 0.33, 1.0)
+			var radius := 50.0 + age * (reach * 0.85)
+			var alpha := (1.0 - age) * (0.85 if band == "s" else 0.45)
+			draw_arc(focus, radius, 0.0, TAU, 40, Color(ink.r, ink.g, ink.b, alpha), 3.0 if band == "s" else 2.0)
+			k += 1
+		var bits := 36 if band == "s" else (16 if band == "a" else 8)
+		var p := 0
+		while p < bits:
+			var ang2 := float(p) / float(bits) * TAU + clock * 0.8
+			var dist := 30.0 + fposmod(clock * 70.0 + float(p) * 17.0, reach)
+			var spark := focus + Vector2(cos(ang2), sin(ang2)) * dist * reveal
+			var hot := Color("fff6c8") if p % 2 == 0 else ink
+			draw_rect(Rect2(spark, Vector2(4, 6) if band == "s" else Vector2(3, 3)), Color(hot.r, hot.g, hot.b, 0.9))
+			p += 1
+
+	func _paint_one(i: int, n: int, w: float, h: float, best: int, reveal: float, focus: Vector2) -> void:
+		var item: Dictionary = prizes[i]
+		var band := str(item.get("band", "b"))
+		var home := _slot(i, n, w, h)
+		var enter := clampf(clock / 0.35, 0.0, 1.0)
+		enter = enter * enter * (3.0 - 2.0 * enter)
+		var at := Vector2(home.x, h + 90.0).lerp(home, enter)
+		var fit := 1.0
+		if n > 5:
+			fit = 0.72
+		elif n > 1:
+			fit = 0.88
+		var scale := fit
+		var alpha := 1.0
+		if i == best:
+			var grown := 1.15
+			if band == "s":
+				grown = 1.82
+			elif band == "a":
+				grown = 1.42
+			at = at.lerp(focus, reveal)
+			scale = lerpf(fit, grown, reveal)
+		else:
+			alpha = lerpf(1.0, 0.38, reveal)
+			scale = lerpf(fit, fit * 0.9, reveal)
+		var shake := 0.0
+		if clock < 1.05:
+			var power := 2.0
+			if i == best:
+				power = 8.0 if band == "s" else (4.5 if band == "a" else 2.0)
+			shake = sin(clock * 48.0 + float(i) * 1.7) * power
+		at.x += shake
+		var flip := clampf((clock - 0.45) / 0.5, 0.0, 1.0)
+		var sx := absf(cos(flip * PI))
+		if sx < 0.04:
+			sx = 0.04
+		draw_set_transform(at, 0.0, Vector2(sx * scale, scale))
+		if flip < 0.5:
+			_card_back()
+		else:
+			_card_face(band, str(item.get("text", "")), alpha)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	func _slot(i: int, n: int, w: float, h: float) -> Vector2:
+		if n <= 1:
+			return Vector2(w * 0.5, h * 0.48)
+		var cols := n if n <= 5 else 5
+		var col := i % cols
+		var row := int(float(i) / float(cols))
+		var rows := 1 if n <= 5 else 2
+		var fit := 0.72 if n > 5 else 0.88
+		var gap_x := 168.0 * fit
+		var gap_y := 210.0 * fit
+		var x := w * 0.5 + (float(col) - float(cols - 1) * 0.5) * gap_x
+		var y := h * 0.46 + (float(row) - float(rows - 1) * 0.5) * gap_y
+		return Vector2(x, y)
+
+	func _card_back() -> void:
+		draw_rect(Rect2(-58, -80, 116, 160), Color("1a1030"))
+		draw_rect(Rect2(-58, -80, 116, 160), Color("e6c36a"), false, 3.0)
+		draw_rect(Rect2(-46, -68, 92, 136), Color("e6c36a"), false, 1.5)
+		draw_circle(Vector2(0, -6), 16.0, Color("e6c36a"))
+		draw_circle(Vector2(0, -6), 7.0, Color("fff6c8"))
+
+	func _card_face(band: String, text: String, alpha: float) -> void:
+		var cloth := Color("2f6f9f")
+		var trim := Color("9fd4ff")
+		var ink := Color("f3e6c8")
+		if band == "s":
+			cloth = Color("f2c14e")
+			trim = Color("fff6c8")
+			ink = Color("1c140e")
+		elif band == "a":
+			cloth = Color("7a4a9a")
+			trim = Color("e4c6ff")
+			ink = Color("f3e6c8")
+		draw_rect(Rect2(-58, -80, 116, 160), Color(cloth.r, cloth.g, cloth.b, alpha))
+		draw_rect(Rect2(-58, -80, 116, 160), Color(trim.r, trim.g, trim.b, alpha), false, 4.0)
+		draw_rect(Rect2(-58, -80, 116, 28), Color(trim.r, trim.g, trim.b, alpha * 0.85))
+		var font := ThemeDB.fallback_font
+		if font == null:
+			return
+		var name := "Band S" if band == "s" else ("Band A" if band == "a" else "Band B")
+		draw_string(font, Vector2(-54, -60), Tr.t(name), HORIZONTAL_ALIGNMENT_CENTER, 108, 16, Color(ink.r, ink.g, ink.b, alpha))
+		var lines := _wrap(text)
+		var y := 8.0
+		var line_i := 0
+		while line_i < lines.size():
+			draw_string(font, Vector2(-52, y), lines[line_i], HORIZONTAL_ALIGNMENT_CENTER, 104, 13, Color(ink.r, ink.g, ink.b, alpha))
+			y += 18.0
+			line_i += 1
+
+	func _wrap(text: String) -> PackedStringArray:
+		var lines := PackedStringArray()
+		var line := ""
+		var count := 0
+		var i := 0
+		while i < text.length():
+			var ch := text.substr(i, 1)
+			if ch == " " and count >= 8 and line != "":
+				lines.append(line)
+				line = ""
+				count = 0
+				if lines.size() >= 4:
+					return lines
+				i += 1
+				continue
+			line += ch
+			count += 1
+			if count >= 14:
+				lines.append(line)
+				line = ""
+				count = 0
+				if lines.size() >= 4:
+					return lines
+			i += 1
+		if line != "" and lines.size() < 4:
+			lines.append(line)
+		return lines
+
+	func _title(focus: Vector2, band: String, reveal: float) -> void:
+		var font := ThemeDB.fallback_font
+		if font == null:
+			return
+		var name := "Band S" if band == "s" else ("Band A" if band == "a" else "Band B")
+		var px := 28
+		var ink := Color("9fd4ff")
+		if band == "s":
+			px = 54
+			ink = Color("ffe38a")
+		elif band == "a":
+			px = 40
+			ink = Color("e4c6ff")
+		var y := focus.y - 168.0
+		draw_string(font, Vector2(focus.x - 220.0, y), Tr.t(name), HORIZONTAL_ALIGNMENT_CENTER, 440, px, Color(ink.r, ink.g, ink.b, reveal))
 
 
 class DrawStage:
