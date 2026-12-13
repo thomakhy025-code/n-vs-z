@@ -7491,7 +7491,7 @@ class DrawStage:
 		while i < spots.size():
 			var spot: Array = spots[i]
 			var at := Vector2(w * float(spot[2]), h * 0.58)
-			draw_set_transform(at, 0.0, Vector2(2.6, 2.6))
+			draw_set_transform(at, 0.0, Vector2(1.85, 1.85))
 			Painter.paint_weapon_show(self, str(spot[0]), str(spot[1]), fposmod(along + float(i) * 0.18, 1.0))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			i += 1
