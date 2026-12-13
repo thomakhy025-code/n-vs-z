@@ -68,9 +68,22 @@ static func make_key(look: Dictionary, bits: int) -> String:
 	parts.append("1" if bool(look.get("bare", false)) else "0")
 	parts.append(str(look.get("dress", "")))
 	parts.append(str(look.get("element", "")))
+	parts.append(_held_key(look))
 	parts.append(str(int(look.get("wide", 0))))
 	parts.append(str(bits))
 	return "|".join(parts)
+
+
+static func _held_key(look: Dictionary) -> String:
+	var raw: Variant = look.get("held", [])
+	if not (raw is Array):
+		return ""
+	var held: Array = raw
+	var bits := PackedStringArray()
+	for item in held:
+		if item is Dictionary:
+			bits.append(str(item.get("family", "")) + ":" + str(item.get("element", "")))
+	return ",".join(bits)
 
 
 static func request(host: Node, key: String, look: Dictionary, bits: int) -> Texture2D:

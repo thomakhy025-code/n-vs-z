@@ -1,6 +1,11 @@
 extends RefCounted
 
 static var _tilt: float = 0.0
+static var hold_gear: bool = false
+static var _gear_on: bool = false
+static var _gear_at: Vector2 = Vector2.ZERO
+static var _gear_ang: float = 0.0
+static var _gear_scale: float = 1.0
 static var saber_navy: bool = false
 static var sheet_on: Dictionary = {}
 static var school_on: Dictionary = {}
@@ -993,10 +998,11 @@ static func _school_hero(ci: CanvasItem, chest: Vector2, rear: Vector2, front: V
 	_hero_leg(ci, chest + Vector2(3.2, 11.0), Vector2(6.0 + step * 12.0, ground), ink.lightened(0.04), red)
 	_hero_hood(ci, chest + Vector2(2.0, -17.2), cream, shade, red, ink, phase)
 	_school_arms(ci, chest, rear, front, navy, button_gold)
-	if cycle == "bow":
-		_hero_bow(ci, beat, t, front, rear, wood, red, steel, ink)
-	else:
-		_hero_katana(ci, rear, tip, steel, ink, red, gold)
+	if not hold_gear:
+		if cycle == "bow":
+			_hero_bow(ci, beat, t, front, rear, wood, red, steel, ink)
+		else:
+			_hero_katana(ci, rear, tip, steel, ink, red, gold)
 
 
 static func _school_sheet(ci: CanvasItem, chest: Vector2, rear: Vector2, front: Vector2, tip: Vector2, step: float, ground: float, phase: String, beat: int, t: float, cycle: String, flash: float, mount: bool, who: String) -> void:
@@ -1150,10 +1156,11 @@ static func _paint_night(ci: CanvasItem, chest: Vector2, rear: Vector2, front: V
 	_night_clasp(ci, chest, gold)
 	_night_wraps(ci, back_foot, wrap)
 	_night_wraps(ci, fore_foot, wrap)
-	if cycle == "bow":
-		_hero_bow(ci, beat, t, front, rear, wood, red, steel, hilt)
-	else:
-		_hero_katana(ci, rear, tip, steel, hilt, red, fit)
+	if not hold_gear:
+		if cycle == "bow":
+			_hero_bow(ci, beat, t, front, rear, wood, red, steel, hilt)
+		else:
+			_hero_katana(ci, rear, tip, steel, hilt, red, fit)
 
 
 static func _paint_night_sheet(ci: CanvasItem, chest: Vector2, rear: Vector2, front: Vector2, tip: Vector2, step: float, ground: float, phase: String, beat: int, t: float, cycle: String, flash: float, mount: bool, who: String, drop: float) -> void:
@@ -1299,10 +1306,11 @@ static func _paint_hero(ci: CanvasItem, chest: Vector2, rear: Vector2, front: Ve
 	_hero_scarf(ci, chest, snap, red, red_dark, true)
 	_hero_arm(ci, chest + Vector2(-3.5, -1.0), rear, ink, red)
 	_hero_arm(ci, chest + Vector2(5.2, -4.2), front, ink.lightened(0.05), red)
-	if cycle == "bow":
-		_hero_bow(ci, beat, t, front, rear, wood, red, steel, ink)
-	else:
-		_hero_katana(ci, rear, tip, steel, ink, red, gold)
+	if not hold_gear:
+		if cycle == "bow":
+			_hero_bow(ci, beat, t, front, rear, wood, red, steel, ink)
+		else:
+			_hero_katana(ci, rear, tip, steel, ink, red, gold)
 
 
 static func _hero_hood(ci: CanvasItem, at: Vector2, cream: Color, shade: Color, red: Color, ink: Color, phase: String) -> void:
@@ -1626,7 +1634,8 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	_tilt = 0.0
 	var worn := str(look.get("dress", ""))
 	var fancy := _fancy_dress(worn)
-	var painted_hero := paint == "hero" and not bool(look.get("sheet", false)) and weapon != "bow" and (worn == "" or fancy)
+	hold_gear = _holding(look)
+	var painted_hero := paint == "hero" and not bool(look.get("sheet", false)) and weapon != "bow" and fancy
 	if not painted_hero:
 		_ellipse(ci, Vector2(lean * 0.2, 22.0), 16.0 + absf(step) * 3.0, 4.2, Color(0, 0, 0, 0.32))
 		if phase == "act" and beat == contact_beat(weapon) and t > 0.4:
@@ -1643,6 +1652,7 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 			_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(0.82, 0.23, 0.2, (1.0 - t) * 0.85), 3.0)
 		_element_slash(ci, look, front, phase, beat, t, weapon)
 		_dress_mark(ci, worn)
+		_show_held(ci, look, rear, front, tip)
 		_tilt = 0.0
 		return
 	if worn == "night":
@@ -1657,6 +1667,7 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 			_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(0.77, 0.27, 0.21, (1.0 - t) * 0.85), 3.0)
 		_element_slash(ci, look, front, phase, beat, t, weapon)
 		_dress_mark(ci, worn)
+		_show_held(ci, look, rear, front, tip)
 		_tilt = 0.0
 		return
 	if paint == "hero" and bool(look.get("sheet", false)):
@@ -1665,6 +1676,7 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 			_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(0.82, 0.23, 0.2, (1.0 - t) * 0.85), 3.0)
 		_element_slash(ci, look, front, phase, beat, t, weapon)
 		_dress_mark(ci, worn)
+		_show_held(ci, look, rear, front, tip)
 		_tilt = 0.0
 		return
 	if cycle == "saber_navy":
@@ -1685,6 +1697,7 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		_paint_hero_art(ci, _sword_slot(pose, phase, beat, clock))
 		_dress_mark(ci, worn)
 		_element_slash(ci, look, front, phase, beat, t, weapon)
+		_show_held(ci, look, rear, front, tip)
 		_tilt = 0.0
 		return
 	_back(ci, chest, faction, weapon, cloth, trim, bool(look.get("pack", true)), snap)
@@ -1709,7 +1722,10 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	_arm(ci, chest + Vector2(-4.0, -1.0), rear, rear_tone, sleeve, 2.6)
 	_arm(ci, chest + Vector2(5.0, -4.0), front, skin, sleeve, 2.9)
 	_dot(ci, front, 2.2, skin)
-	_tool(ci, cycle, phase, beat, t, chest, rear, front, tip, ground, trim, cloth)
+	if hold_gear and paint == "hero":
+		_show_held(ci, look, rear, front, tip)
+	else:
+		_tool(ci, cycle, phase, beat, t, chest, rear, front, tip, ground, trim, cloth)
 	if phase == "act" and beat == contact_beat(weapon) and t > 0.35 and not _is_quiet(cycle):
 		var alpha := (1.0 - t) * 0.8
 		_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(trim.r, trim.g, trim.b, alpha), 3.0)
@@ -1719,7 +1735,7 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 
 
 static func _fancy_dress(dress: String) -> bool:
-	return dress == "festival" or dress == "river" or dress == "blossom" or dress == "gold" or dress == "moon" or dress == "eclipse"
+	return dress == "festival" or dress == "river" or dress == "gold" or dress == "moon" or dress == "eclipse"
 
 
 static func _dress_ink(dress: String) -> Dictionary:
@@ -1728,8 +1744,6 @@ static func _dress_ink(dress: String) -> Dictionary:
 			return {"cloth": Color("c44536"), "trim": Color("e6c36a")}
 		"river":
 			return {"cloth": Color("2f6f9f"), "trim": Color("9fd4ff")}
-		"blossom":
-			return {"cloth": Color("e7a0b8"), "trim": Color("f6d5e0")}
 		"gold":
 			return {"cloth": Color("e2b034"), "trim": Color("fff1b8")}
 		"moon":
@@ -1755,8 +1769,90 @@ static func _turn(point: Vector2, ang: float) -> Vector2:
 	return Vector2(point.x * c - point.y * s, point.x * s + point.y * c)
 
 
+static func _gp(point: Vector2) -> Vector2:
+	if not _gear_on:
+		return point
+	return _around(_gear_at + _turn(point, _gear_ang) * _gear_scale)
+
+
+static func _gcircle(ci: CanvasItem, at: Vector2, radius: float, ink: Color) -> void:
+	var sized := radius
+	if _gear_on:
+		sized = radius * absf(_gear_scale)
+	ci.draw_circle(_gp(at), sized, ink)
+
+
+static func _holding(look: Dictionary) -> bool:
+	var held: Variant = look.get("held", [])
+	return held is Array and not (held as Array).is_empty()
+
+
+static func _show_held(ci: CanvasItem, look: Dictionary, rear: Vector2, front: Vector2, tip: Vector2) -> void:
+	var raw: Variant = look.get("held", [])
+	if not (raw is Array):
+		return
+	var held: Array = raw
+	var swords: Array = []
+	var others: Array = []
+	for item in held:
+		if not (item is Dictionary):
+			continue
+		if str(item.get("family", "")) == "sword":
+			swords.append(item)
+		else:
+			others.append(item)
+	if not swords.is_empty():
+		_plant_weapon(ci, swords[0], rear, tip)
+		if not others.is_empty():
+			_plant_weapon(ci, others[0], front, front + _open_aim(str(others[0].get("family", ""))))
+		elif swords.size() > 1:
+			_plant_weapon(ci, swords[1], front, front + Vector2(14.0, -16.0))
+	elif not others.is_empty():
+		_plant_weapon(ci, others[0], front, front + _open_aim(str(others[0].get("family", ""))))
+		if others.size() > 1:
+			_plant_weapon(ci, others[1], rear, rear + _open_aim(str(others[1].get("family", ""))))
+
+
+static func _open_aim(family: String) -> Vector2:
+	if family == "bow":
+		return Vector2(22.0, 2.0)
+	if family == "wand":
+		return Vector2(2.0, -18.0)
+	return Vector2(14.0, -16.0)
+
+
+static func _plant_weapon(ci: CanvasItem, item: Dictionary, hand: Vector2, tip: Vector2) -> void:
+	var family := str(item.get("family", "sword"))
+	var element := str(item.get("element", "fire"))
+	var aim := tip - hand
+	if family == "bow":
+		aim = Vector2(22.0, 2.0)
+	elif family == "wand":
+		aim = Vector2(2.0, -18.0)
+	elif aim.length() < 8.0:
+		aim = Vector2(16.0, 12.0)
+	var facing := Vector2.RIGHT
+	var grip := Vector2.ZERO
+	if family == "sword":
+		facing = _turn(Vector2(0.0, -1.0), -0.72)
+		grip = _turn(Vector2(0.0, 16.0), -0.72)
+	elif family == "wand":
+		facing = Vector2(0.0, -1.0)
+		grip = Vector2(0.0, 12.0)
+	else:
+		grip = Vector2(-2.0, 0.0)
+	var outer := aim.angle() - facing.angle()
+	var scale := 0.44
+	_gear_on = true
+	_gear_ang = outer
+	_gear_scale = scale
+	_gear_at = hand - _turn(grip, outer) * scale
+	paint_weapon_show(ci, family, element, 0.12)
+	_gear_on = false
+
+
 static func _tri(ci: CanvasItem, a: Vector2, b: Vector2, c: Vector2, ink: Color) -> void:
-	ci.draw_colored_polygon(PackedVector2Array([a, b, c]), ink)
+	ci.draw_colored_polygon(PackedVector2Array([_gp(a), _gp(b), _gp(c)]), ink)
 
 
 static func _band(ci: CanvasItem, a: Vector2, b: Vector2, half: float, ink: Color) -> void:
@@ -1764,17 +1860,19 @@ static func _band(ci: CanvasItem, a: Vector2, b: Vector2, half: float, ink: Colo
 	if span.length() < 0.2:
 		return
 	var side := Vector2(-span.y, span.x).normalized() * half
-	ci.draw_colored_polygon(PackedVector2Array([a + side, a - side, b - side, b + side]), ink)
+	ci.draw_colored_polygon(PackedVector2Array([_gp(a + side), _gp(a - side), _gp(b - side), _gp(b + side)]), ink)
 
 
 static func _gem(ci: CanvasItem, at: Vector2, radius: float, ink: Color) -> void:
-	ci.draw_circle(at, radius, ink.darkened(0.18))
-	ci.draw_circle(at + Vector2(-radius * 0.18, -radius * 0.18), radius * 0.62, ink)
-	ci.draw_circle(at + Vector2(-radius * 0.28, -radius * 0.32), radius * 0.22, ink.lightened(0.45))
+	_gcircle(ci, at, radius, ink.darkened(0.18))
+	_gcircle(ci, at + Vector2(-radius * 0.18, -radius * 0.18), radius * 0.62, ink)
+	_gcircle(ci, at + Vector2(-radius * 0.28, -radius * 0.32), radius * 0.22, ink.lightened(0.45))
 
 
 static func _show_sword(ci: CanvasItem, element: String, along: float) -> void:
-	var ang := -0.72 + sin(along * TAU) * 0.2
+	var ang := -0.72
+	if not _gear_on:
+		ang += sin(along * TAU) * 0.2
 	var tip := _turn(Vector2(0.0, -36.0), ang)
 	var left := _turn(Vector2(-7.2, 5.0), ang)
 	var right := _turn(Vector2(7.2, 5.0), ang)
@@ -1838,8 +1936,8 @@ static func _sword_aura(ci: CanvasItem, element: String, along: float, ang: floa
 	elif element == "lightning":
 		_bolt_mark(ci, tip, _turn(Vector2(0.2, -1.0), ang), ang - 0.4, Color("fff8c8"))
 	elif element == "dark":
-		ci.draw_circle(tip, 5.0, Color("3a2058"))
-		ci.draw_circle(tip + _turn(Vector2(-1.2, 1.0), ang), 1.6, Color("d6ff6a"))
+		_gcircle(ci, tip, 5.0, Color("3a2058"))
+		_gcircle(ci, tip + _turn(Vector2(-1.2, 1.0), ang), 1.6, Color("d6ff6a"))
 
 
 static func _flame_tongue(ci: CanvasItem, root: Vector2, peak: Vector2, outer: Color, inner: Color) -> void:
@@ -1891,8 +1989,8 @@ static func _sword_hilt(ci: CanvasItem, element: String, ang: float) -> void:
 		var y := 10.5 + float(band_i) * 3.2
 		_band(ci, _turn(Vector2(0.0, y), ang), _turn(Vector2(0.0, y + 1.3), ang), 3.5, wrap)
 		band_i += 1
-	ci.draw_circle(_turn(Vector2(0.0, 22.5), ang), 4.4, metal_dark)
-	ci.draw_circle(_turn(Vector2(-0.6, 21.6), ang), 3.2, metal)
+	_gcircle(ci, _turn(Vector2(0.0, 22.5), ang), 4.4, metal_dark)
+	_gcircle(ci, _turn(Vector2(-0.6, 21.6), ang), 3.2, metal)
 	_gem(ci, _turn(Vector2(0.0, 5.4), ang), 3.6, gem)
 	_gem(ci, _turn(Vector2(0.0, 22.6), ang), 1.7, gem)
 
@@ -1925,8 +2023,8 @@ static func _show_bow(ci: CanvasItem, element: String, along: float) -> void:
 		head = Vector2(lerpf(8.0, 40.0, fly), -1.0)
 		tail = head - Vector2(16.0, 0.0)
 	_show_arrow(ci, tail, head, element)
-	ci.draw_circle(top, 2.2, Color("8e98a4"))
-	ci.draw_circle(bot, 2.2, Color("8e98a4"))
+	_gcircle(ci, top, 2.2, Color("8e98a4"))
+	_gcircle(ci, bot, 2.2, Color("8e98a4"))
 
 
 static func _show_ink_flat(element: String) -> Color:
@@ -1965,7 +2063,7 @@ static func _show_arrow(ci: CanvasItem, tail: Vector2, head: Vector2, element: S
 	else:
 		_tri(ci, neck + side * 3.6, neck - side * 3.6, head + n * 5.0, Color("6a4588"))
 		_tri(ci, neck + side * 1.5, neck - side * 1.5, head + n * 1.5, Color("241428"))
-		ci.draw_circle(head - n * 1.0, 1.6, Color("d6ff6a"))
+		_gcircle(ci, head - n * 1.0, 1.6, Color("d6ff6a"))
 
 
 static func _show_wand(ci: CanvasItem, element: String, along: float) -> void:
@@ -1993,17 +2091,17 @@ static func _show_wand(ci: CanvasItem, element: String, along: float) -> void:
 	elif element == "ice":
 		_crystal(ci, tip + Vector2(0.0, -2.0), 11.0 * pulse, 0.15)
 	elif element == "lightning":
-		ci.draw_circle(tip, 8.0 * pulse, Color("e0a82e"))
-		ci.draw_circle(tip + Vector2(-1.0, -1.0), 4.4, Color("fff3a8"))
-		ci.draw_circle(tip + Vector2(-1.6, -1.8), 1.6, Color("fffdf2"))
+		_gcircle(ci, tip, 8.0 * pulse, Color("e0a82e"))
+		_gcircle(ci, tip + Vector2(-1.0, -1.0), 4.4, Color("fff3a8"))
+		_gcircle(ci, tip + Vector2(-1.6, -1.8), 1.6, Color("fffdf2"))
 		_bolt_mark(ci, tip + Vector2(2.0, -2.0), Vector2(0.6, -1.0), along * TAU, Color("fff8c8"))
 	else:
-		ci.draw_circle(tip, 8.4 * pulse, Color("4a2868"))
-		ci.draw_circle(tip, 5.2, Color("1a1024"))
+		_gcircle(ci, tip, 8.4 * pulse, Color("4a2868"))
+		_gcircle(ci, tip, 5.2, Color("1a1024"))
 		_gem(ci, tip + Vector2(-1.4, -1.2), 1.8, Color("d6ff6a"))
 	var mote := fposmod(along * 1.4, 1.0)
 	var at := tip + Vector2(lerpf(6.0, 28.0, mote), sin(mote * TAU) * 4.0)
-	ci.draw_circle(at, lerpf(3.0, 1.2, mote), _show_ink_flat(element))
+	_gcircle(ci, at, lerpf(3.0, 1.2, mote), _show_ink_flat(element))
 
 
 static func _element_color(element: String) -> Color:
@@ -2034,10 +2132,6 @@ static func _dress_mark(ci: CanvasItem, worn: String) -> void:
 		"river":
 			_arc(ci, Vector2(0, 8), 16.0, 0.2, 2.6, 12, trim, 3.0)
 			_arc(ci, Vector2(0, 14), 18.0, 0.3, 2.5, 12, cloth, 2.0)
-		"blossom":
-			_dot(ci, Vector2(-8, -4), 3.5, cloth)
-			_dot(ci, Vector2(4, -10), 4.0, trim)
-			_dot(ci, Vector2(12, -2), 3.2, cloth)
 		"gold":
 			_line(ci, Vector2(-16, 0), Vector2(16, 2), trim, 4.5)
 			_line(ci, Vector2(-12, 6), Vector2(14, 8), cloth, 2.0)

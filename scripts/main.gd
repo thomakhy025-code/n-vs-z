@@ -4831,7 +4831,8 @@ func _show_profile(row: Dictionary, from_rank: bool) -> void:
 	var worn_dress: String = str(viewing.get("hero_dress", ""))
 	if worn_dress != "school" and worn_dress != "night" and not Armory.is_fancy(worn_dress):
 		worn_dress = ""
-	_add_portrait(portraits, "hero", bool(viewing.get("hero_sheet", false)), false, "Hero", worn_dress)
+	var gear: Array = _held_weapons() if own else []
+	_add_portrait(portraits, "hero", bool(viewing.get("hero_sheet", false)), false, "Hero", worn_dress, gear)
 	var fav := str(viewing.get("favorite", ""))
 	if _roster_known(fav):
 		var skin := _draw_skin(fav, str(viewing.get("favorite_skin", "")), own)
@@ -4901,7 +4902,7 @@ func _pick_favorite(id: String) -> void:
 	_show_profile(_self_view(), profile_from_rank)
 
 
-func _add_portrait(parent: Node, kind: String, sheet: bool, navy: bool, caption: String, dress: String = "") -> void:
+func _add_portrait(parent: Node, kind: String, sheet: bool, navy: bool, caption: String, dress: String = "", gear: Array = []) -> void:
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -4915,6 +4916,7 @@ func _add_portrait(parent: Node, kind: String, sheet: bool, navy: bool, caption:
 	pic.sheet = sheet
 	pic.navy = navy
 	pic.dress = dress
+	pic.held = gear
 	var well := _preview_well(pic, 180, 260)
 	well.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	well.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -6403,11 +6405,17 @@ func _arm_battle(battle) -> void:
 	var sword_found := false
 	var blade := ""
 	var bow := ""
+	var held: Array = []
 	var i := 0
 	while i < worn_slots.size():
 		var slot: Dictionary = worn_slots[i]
 		var id := str(slot.get("id", ""))
 		var skill := str(slot.get("skill", ""))
+		if id != "":
+			held.append({
+				"family": Armory.family_of(id),
+				"element": Armory.element_of_weapon(id),
+			})
 		if id != "" and skill != "":
 			var level := int(weapons.get(id, {}).get("level", 1))
 			skills.append(skill)
@@ -6426,8 +6434,22 @@ func _arm_battle(battle) -> void:
 	battle.sword_scale = sword if sword_found else 1.0
 	battle.blade_element = blade
 	battle.bow_element = bow
+	battle.held_arms = held
 	battle.bright_power = Armory.level_factor(maxi(1, absorber_level)) if absorber_level >= 1 else 1.0
 	battle.absorber_open = absorber_level >= 1
+
+
+func _held_weapons() -> Array:
+	var list: Array = []
+	for slot in worn_slots:
+		var id := str(slot.get("id", ""))
+		if id == "":
+			continue
+		list.append({
+			"family": Armory.family_of(id),
+			"element": Armory.element_of_weapon(id),
+		})
+	return list
 
 
 func _raise_absorber() -> void:
@@ -6500,7 +6522,18 @@ func _show_weapon() -> void:
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)
 	column.add_child(grid)
+	var owned_ids: Array[String] = []
+	var locked_ids: Array[String] = []
 	for raw_id in Armory.weapon_ids():
+		var listed := str(raw_id)
+		if int(weapons.get(listed, {}).get("level", 0)) >= 1:
+			owned_ids.append(listed)
+		else:
+			locked_ids.append(listed)
+	var ordered: Array[String] = []
+	ordered.append_array(owned_ids)
+	ordered.append_array(locked_ids)
+	for raw_id in ordered:
 		var id := str(raw_id)
 		var row: Dictionary = weapons.get(id, {})
 		var level := int(row.get("level", 0))
@@ -6515,15 +6548,16 @@ func _show_weapon() -> void:
 		card.caption = Armory.weapon_name(id)
 		card.level = level
 		card.marked = worn_here
+		card.locked = level < 1
 		card.custom_minimum_size = Vector2(240, 158)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var cloth := Armory.tint(card.element)
+		if level < 1:
+			cloth = Color("d9d0c3")
 		var lum := cloth.r * 0.3 + cloth.g * 0.59 + cloth.b * 0.11
 		card.ink = Color("1c140e") if lum > 0.55 else Color("f3e6c8")
 		UiSkin.apply(card, cloth, 14, card.ink)
-		if level < 1:
-			card.disabled = true
-		else:
+		if level >= 1:
 			card.pressed.connect(_wear_weapon.bind(id))
 		cell.add_child(card)
 		var banks := Tr.t("Low") + " %d   " % int(row.get("low", 0)) + Tr.t("Mid") + " %d   " % int(row.get("mid", 0)) + Tr.t("Level 8") + " %d" % int(row.get("high", 0))
@@ -6556,6 +6590,7 @@ func _hero_preview() -> Control:
 		stage.sheet = false
 	elif bool(sheet_worn.get("hero", false)):
 		stage.sheet = true
+	stage.held = _held_weapons()
 	return _preview_well(stage, 220, 160)
 
 
@@ -7601,6 +7636,7 @@ class WeaponShow:
 	var level: int = 0
 	var marked: bool = false
 	var chosen: bool = false
+	var locked: bool = false
 	var ink: Color = Color("1c140e")
 	var clock: float = 0.0
 
@@ -7633,6 +7669,13 @@ class WeaponShow:
 		if marked or chosen:
 			var ring := Color("2e8b57") if marked else Color("e6c36a")
 			draw_rect(Rect2(5.0, 5.0, size.x - 10.0, size.y - 10.0), ring, false, 3.0)
+		if locked:
+			var lock_ink := Color("1c140e")
+			var cx := size.x - 36.0
+			var cy := size.y * 0.5 + 3.0
+			draw_arc(Vector2(cx, cy - 6.0), 7.0, PI, TAU, 14, lock_ink, 3.0, true)
+			draw_rect(Rect2(cx - 9.0, cy - 2.0, 18.0, 14.0), lock_ink, true)
+			draw_circle(Vector2(cx, cy + 4.0), 2.0, Color("d9d0c3"))
 
 
 class CharacterStage:
@@ -7643,6 +7686,7 @@ class CharacterStage:
 	var kind: String = "sword"
 	var sheet: bool = false
 	var dress: String = ""
+	var held: Array = []
 	var motion: bool = false
 	var cheer: float = 0.0
 	var clock: float = 0.0
@@ -7670,7 +7714,7 @@ class CharacterStage:
 			head_y = -56.0
 			foot_y = 32.0
 			span_x = 120.0
-		if kind == "hero" and not sheet and (dress == "" or dress == "festival" or dress == "river" or dress == "blossom" or dress == "gold" or dress == "moon" or dress == "eclipse"):
+		if kind == "hero" and not sheet and (dress == "festival" or dress == "river" or dress == "gold" or dress == "moon" or dress == "eclipse"):
 			head_y = -88.0
 			foot_y = 26.0
 			span_x = 168.0
@@ -7687,6 +7731,8 @@ class CharacterStage:
 		var origin := Vector2(size.x * 0.5, origin_y)
 		draw_set_transform(origin, 0.0, Vector2(zoom, zoom))
 		var look: Dictionary = Painter.look_as(kind, sheet, false, dress)
+		if not held.is_empty():
+			look["held"] = held
 		if not Painter.wears_own(kind) and str(look.get("faction", "")) != "ninja":
 			look = Painter.dress_foe(look)
 		var phase := "model"
@@ -7730,6 +7776,7 @@ class Portrait:
 	var sheet: bool = false
 	var navy: bool = false
 	var dress: String = ""
+	var held: Array = []
 	var fit: bool = false
 
 	func _ready() -> void:
@@ -7754,7 +7801,7 @@ class Portrait:
 			head_y = -52.0
 			foot_y = 28.0
 			span_x = 104.0
-		if kind == "hero" and not sheet and (dress == "" or dress == "festival" or dress == "river" or dress == "blossom" or dress == "gold" or dress == "moon" or dress == "eclipse"):
+		if kind == "hero" and not sheet and (dress == "festival" or dress == "river" or dress == "gold" or dress == "moon" or dress == "eclipse"):
 			head_y = -88.0
 			foot_y = 26.0
 			span_x = 168.0
@@ -7769,6 +7816,8 @@ class Portrait:
 			origin_y = size.y - 4.0 - foot_y * zoom
 		var origin := Vector2(size.x * 0.46, origin_y)
 		var look: Dictionary = Painter.look_as(kind, sheet, false, dress)
+		if not held.is_empty():
+			look["held"] = held
 		if not Painter.wears_own(kind):
 			look = Painter.dress_foe(look)
 		draw_set_transform(origin, 0.0, Vector2(zoom, zoom))

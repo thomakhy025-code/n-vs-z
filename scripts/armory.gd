@@ -50,9 +50,9 @@ const WEAPONS := [
 ]
 
 const NORMAL_SKINS := ["hero", "hero_school", "hero_nc"]
-const BEAUTY_SKINS := ["hero_festival", "hero_river", "hero_blossom", "hero_gold"]
+const BEAUTY_SKINS := ["hero_festival", "hero_river", "hero_gold"]
 const LEGEND_SKINS := ["hero_moon", "hero_eclipse"]
-const FANCY := ["festival", "river", "blossom", "gold", "moon", "eclipse"]
+const FANCY := ["festival", "river", "gold", "moon", "eclipse"]
 const DRAW_TABLES := ["weapon", "skin", "character"]
 const COIN_AMOUNTS := [1000, 5000, 10000, 100000]
 
@@ -513,7 +513,7 @@ static func prize_lines(table: String, band: String) -> PackedStringArray:
 		if band == "s":
 			lines.append("A legend skin: Moon or Eclipse.")
 		elif band == "a":
-			lines.append("A beauty skin: Festival, River, Blossom, or Gold trim.")
+			lines.append("A beauty skin: Festival, River, or Gold trim.")
 			lines.append("1000, 5000, 10000, or 100000 coins.")
 			lines.append("2 to 3 absorber collections.")
 		else:

@@ -216,6 +216,7 @@ var weapon_power: Dictionary = {}
 var sword_scale: float = 1.0
 var blade_element: String = ""
 var bow_element: String = ""
+var held_arms: Array = []
 var bright_power: float = 1.0
 var absorber_open: bool = false
 var aim_skill: String = "ex"
@@ -1814,6 +1815,7 @@ func apply_blade() -> void:
 	who.sword_damage = 44.0 * factor * maxf(sword_scale, 1.0)
 	if blade_element != "":
 		who.look["element"] = blade_element
+	who.look["held"] = held_arms.duplicate(true)
 
 
 func arrow_tint() -> Color:
