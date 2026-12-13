@@ -6929,16 +6929,29 @@ func _pull_times(times: int) -> void:
 func _play_reveal() -> void:
 	if reveal_queue.is_empty():
 		return
+	var old := get_node_or_null("PrizeRevealHost")
+	if old != null:
+		old.free()
+	var host := CanvasLayer.new()
+	host.name = "PrizeRevealHost"
+	host.layer = 40
 	var layer := PrizeReveal.new()
 	layer.prizes = reveal_queue.duplicate(true)
 	reveal_queue.clear()
-	layer.finished.connect(_drop_reveal.bind(layer))
-	add_child(layer)
+	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.offset_left = 0.0
+	layer.offset_top = 0.0
+	layer.offset_right = 0.0
+	layer.offset_bottom = 0.0
+	layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	host.add_child(layer)
+	add_child(host)
+	layer.finished.connect(_drop_reveal.bind(host))
 
 
-func _drop_reveal(layer: Node) -> void:
-	if is_instance_valid(layer):
-		layer.queue_free()
+func _drop_reveal(host: Node) -> void:
+	if is_instance_valid(host):
+		host.queue_free()
 
 
 func _grant_prize(prize: Dictionary) -> String:
@@ -7067,8 +7080,26 @@ class PrizeReveal:
 
 	func _ready() -> void:
 		set_anchors_preset(Control.PRESET_FULL_RECT)
+		offset_left = 0.0
+		offset_top = 0.0
+		offset_right = 0.0
+		offset_bottom = 0.0
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		resized.connect(queue_redraw)
+		_fit()
+
+	func _fit() -> void:
+		var view := get_viewport_rect().size
+		if view.x < 8.0 or view.y < 8.0:
+			return
+		if size.x < view.x * 0.9 or size.y < view.y * 0.9:
+			set_anchors_preset(Control.PRESET_FULL_RECT)
+			offset_left = 0.0
+			offset_top = 0.0
+			offset_right = 0.0
+			offset_bottom = 0.0
+			position = Vector2.ZERO
+			size = view
 
 	func _gui_input(event: InputEvent) -> void:
 		var pressed := false
@@ -7085,6 +7116,7 @@ class PrizeReveal:
 	func _process(delta: float) -> void:
 		if closed:
 			return
+		_fit()
 		clock += delta
 		if not sounded and clock >= 0.48:
 			sounded = true
