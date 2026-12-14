@@ -6467,113 +6467,33 @@ func _raise_absorber() -> void:
 func _show_weapon() -> void:
 	_ensure_armory()
 	screen = "weapon"
-	var box := _open_page("Weapon")
-	var lead := UiSkin.label("Choose the hero skin and two weapons. Each weapon gives one skill.", 16, Color("3a2a22"))
+	var box := _open_page("Weapon & loadout")
+	var lead := UiSkin.label("Choose your hero skin and equip two weapons. Each weapon gives one unique skill.", 16, Color("5c4636"))
 	lead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(lead)
-	box.add_child(_hero_preview())
-	var scroll := _vscroll()
-	box.add_child(scroll)
-	var column := VBoxContainer.new()
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_theme_constant_override("separation", 8)
-	scroll.add_child(column)
-	column.add_child(UiSkin.label("Hero skin", 18, Color("1c140e")))
-	for raw_skin in _hero_skin_rows():
-		var skin: Dictionary = raw_skin
-		var key := str(skin.get("key", ""))
-		var wearing := _hero_skin_on(key)
-		var owned := bool(skin.get("owned", false))
-		var skin_btn := _menu_button(str(skin.get("label", "")), Color("2e8b57") if wearing else Color("f6c445"), _wear_hero_skin.bind(key), 420, 16)
-		if wearing:
-			skin_btn.text = Tr.t(str(skin.get("label", ""))) + "  " + Tr.t("Wearing")
-			skin_btn.disabled = true
-		elif not owned:
-			skin_btn.text = Tr.t(str(skin.get("label", ""))) + "  " + Tr.t("In the shop")
-			skin_btn.disabled = true
-		column.add_child(skin_btn)
-	var slots := HBoxContainer.new()
-	slots.alignment = BoxContainer.ALIGNMENT_CENTER
-	slots.add_theme_constant_override("separation", 12)
-	column.add_child(slots)
-	slots.add_child(_slot_button(0))
-	slots.add_child(_slot_button(1))
-	var current: Dictionary = worn_slots[weapon_focus]
-	var current_id := str(current.get("id", ""))
-	if current_id != "":
-		column.add_child(UiSkin.label("Skill", 18, Color("1c140e")))
-		var other: Dictionary = worn_slots[1 - weapon_focus]
-		for raw_skill in Armory.skills_of(current_id):
-			var skill := str(raw_skill)
-			var chosen := str(current.get("skill", "")) == skill
-			var blocked := str(other.get("skill", "")) == skill
-			var skill_btn := _menu_button(Armory.skill_name(skill), Armory.tint(Armory.element_of(skill)), _wear_skill.bind(skill), 420, 16)
-			skill_btn.disabled = chosen or blocked
-			column.add_child(skill_btn)
-		column.add_child(_menu_button("Clear", Color("f3e6c8"), _clear_slot.bind(weapon_focus), 220, 16))
-	column.add_child(UiSkin.label("Weapons", 18, Color("1c140e")))
-	var rule := UiSkin.label("Levels 9 and 10 spend Level 8 collections.", 15, Color("6b3a32"))
-	rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(rule)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
-	column.add_child(grid)
-	var owned_ids: Array[String] = []
-	var locked_ids: Array[String] = []
-	for raw_id in Armory.weapon_ids():
-		var listed := str(raw_id)
-		if int(weapons.get(listed, {}).get("level", 0)) >= 1:
-			owned_ids.append(listed)
-		else:
-			locked_ids.append(listed)
-	var ordered: Array[String] = []
-	ordered.append_array(owned_ids)
-	ordered.append_array(locked_ids)
-	for raw_id in ordered:
-		var id := str(raw_id)
-		var row: Dictionary = weapons.get(id, {})
-		var level := int(row.get("level", 0))
-		var cell := VBoxContainer.new()
-		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cell.add_theme_constant_override("separation", 4)
-		grid.add_child(cell)
-		var worn_here := str(worn_slots[0].get("id", "")) == id or str(worn_slots[1].get("id", "")) == id
-		var card := WeaponShow.new()
-		card.family = Armory.family_of(id)
-		card.element = Armory.element_of_weapon(id)
-		card.caption = Armory.weapon_name(id)
-		card.level = level
-		card.marked = worn_here
-		card.locked = level < 1
-		card.custom_minimum_size = Vector2(240, 158)
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var cloth := Armory.tint(card.element)
-		if level < 1:
-			cloth = Color("d9d0c3")
-		var lum := cloth.r * 0.3 + cloth.g * 0.59 + cloth.b * 0.11
-		card.ink = Color("1c140e") if lum > 0.55 else Color("f3e6c8")
-		UiSkin.apply(card, cloth, 14, card.ink)
-		if level >= 1:
-			card.pressed.connect(_wear_weapon.bind(id))
-		cell.add_child(card)
-		var banks := Tr.t("Low") + " %d   " % int(row.get("low", 0)) + Tr.t("Mid") + " %d   " % int(row.get("mid", 0)) + Tr.t("Level 8") + " %d" % int(row.get("high", 0))
-		cell.add_child(UiSkin.label(banks, 14, Color("6b3a32")))
-		if Armory.can_raise(level):
-			var bank := Armory.step_bank(level)
-			var cost := Armory.step_cost(level)
-			var have := int(row.get(bank, 0))
-			var raise_name := "Unlock" if level < 1 else "Raise"
-			cell.add_child(UiSkin.label(Tr.t(Armory.bank_label(bank)) + "  %d / %d" % [have, cost], 14, Color("1c140e")))
-			var raise_btn := _menu_button(raise_name, Color("f6c445"), _raise_weapon.bind(id), 220, 16)
-			raise_btn.disabled = have < cost
-			cell.add_child(raise_btn)
-	var back := _menu_button("Back", Color("f3e6c8"), _show_menu)
-	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(back)
+	var split := HBoxContainer.new()
+	split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	split.add_theme_constant_override("separation", 14)
+	box.add_child(split)
+	split.add_child(_weapon_side())
+	split.add_child(_weapon_rack())
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 8)
+	box.add_child(foot)
+	var left_pad := Control.new()
+	left_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(left_pad)
+	foot.add_child(_menu_button("Back", Color("f6c445"), _show_menu, 220, 20))
+	var purse_box := HBoxContainer.new()
+	purse_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	purse_box.alignment = BoxContainer.ALIGNMENT_END
+	var purse := UiSkin.label("", 16, Color("6b5344"))
+	purse.text = "◆  %d     %s  %d" % [diamonds, Tr.t("Coins"), coins]
+	purse.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	purse_box.add_child(purse)
+	foot.add_child(purse_box)
 
 
 func _hero_preview() -> Control:
@@ -6635,27 +6555,258 @@ func _wear_hero_skin(key: String) -> void:
 	_show_weapon()
 
 
-func _slot_button(index: int) -> Control:
+func _weapon_side() -> Control:
+	var scroll := _vscroll()
+	scroll.custom_minimum_size = Vector2(448, 0)
+	scroll.size_flags_horizontal = Control.SIZE_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.custom_minimum_size = Vector2(380, 0)
+	column.add_theme_constant_override("separation", 10)
+	scroll.add_child(column)
+	column.add_child(_section_label("Hero preview"))
+	var well := _hero_preview()
+	well.custom_minimum_size = Vector2(428, 196)
+	well.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_child(well)
+	column.add_child(_skin_panel())
+	column.add_child(_slots_panel())
+	return scroll
+
+
+func _section_label(text: String) -> Label:
+	var lab := UiSkin.label(text, 15, Color("6b5344"))
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return lab
+
+
+func _loadout_panel(bg: Color, border: Color, width: int = 2) -> PanelContainer:
+	var panel := PanelContainer.new()
+	var box := UiSkin.panel(bg, border, 14, width)
+	box.content_margin_left = 10
+	box.content_margin_right = 10
+	box.content_margin_top = 8
+	box.content_margin_bottom = 8
+	panel.add_theme_stylebox_override("panel", box)
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return panel
+
+
+func _pill(text: String, bg: Color, ink: Color) -> PanelContainer:
+	var pill := PanelContainer.new()
+	var box := UiSkin.panel(bg, bg, 8, 0)
+	box.content_margin_left = 8
+	box.content_margin_right = 8
+	box.content_margin_top = 2
+	box.content_margin_bottom = 2
+	pill.add_theme_stylebox_override("panel", box)
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var lab := UiSkin.label(text, 13, ink)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_child(lab)
+	return pill
+
+
+func _skin_panel() -> PanelContainer:
+	var panel := _loadout_panel(Color("fbf6ea"), Color("e6d3a8"))
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	panel.add_child(column)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	column.add_child(head)
+	head.add_child(_section_label("Hero skin"))
+	var wearing_name := "Nothing"
+	for raw_skin in _hero_skin_rows():
+		var skin: Dictionary = raw_skin
+		if _hero_skin_on(str(skin.get("key", ""))):
+			wearing_name = str(skin.get("label", ""))
+			break
+	var name := UiSkin.label(wearing_name, 16, Color("1c140e"))
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(name)
+	head.add_child(_pill("Equipped", Color("3e9a4a"), Color("fff8ea")))
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 12)
+	flow.add_theme_constant_override("v_separation", 4)
+	column.add_child(flow)
+	for raw_skin in _hero_skin_rows():
+		var skin: Dictionary = raw_skin
+		var key := str(skin.get("key", ""))
+		var chip := SkinChip.new()
+		chip.title = str(skin.get("label", ""))
+		chip.on = _hero_skin_on(key)
+		var owned := bool(skin.get("owned", false))
+		chip.disabled = not owned
+		if owned:
+			chip.pressed.connect(_wear_hero_skin.bind(key))
+		flow.add_child(chip)
+	return panel
+
+
+func _slots_panel() -> PanelContainer:
+	var panel := _loadout_panel(Color("fbf6ea"), Color("e6d3a8"))
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	panel.add_child(column)
+	column.add_child(_section_label("Equipped weapons"))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	column.add_child(row)
+	row.add_child(_slot_card(0))
+	row.add_child(_slot_card(1))
+	return panel
+
+
+func _slot_card(index: int) -> PanelContainer:
+	var focused := weapon_focus == index
+	var border := Color("e2b034") if focused else Color("e6d3a8")
+	var panel := _loadout_panel(Color("fffdf8"), border, 3 if focused else 2)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	panel.add_child(column)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	column.add_child(head)
+	var title := "Primary" if index == 0 else "Secondary"
+	var lab := UiSkin.label(title, 14, Color("6b5344"))
+	lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(lab)
 	var slot: Dictionary = worn_slots[index]
 	var id := str(slot.get("id", ""))
-	var card := WeaponShow.new()
-	card.custom_minimum_size = Vector2(220, 132)
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.chosen = weapon_focus == index
+	var action := "Equip" if id == "" else "Change"
+	var act := _menu_button(action, Color("f0b429") if focused else Color("f3e6c8"), _focus_slot.bind(index), 96, 14)
+	act.custom_minimum_size = Vector2(96, 32)
+	head.add_child(act)
 	if id == "":
-		card.caption = "Empty"
+		var empty := UiSkin.label("Empty slot", 16, Color("8a8175"))
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(empty)
 	else:
-		card.family = Armory.family_of(id)
-		card.element = Armory.element_of_weapon(id)
-		card.caption = Armory.skill_name(str(slot.get("skill", "")))
-		card.level = int(weapons.get(id, {}).get("level", 1))
-		card.marked = true
-	var cloth := Armory.tint(card.element) if id != "" else (Color("e07a3d") if weapon_focus == index else Color("f3e6c8"))
-	var lum := cloth.r * 0.3 + cloth.g * 0.59 + cloth.b * 0.11
-	card.ink = Color("1c140e") if lum > 0.55 else Color("f3e6c8")
+		var weapon := UiSkin.label(Armory.weapon_name(id), 16, Color("1c140e"))
+		weapon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(weapon)
+		var skill := UiSkin.label("", 14, Color("5c4636"))
+		skill.text = Tr.t("Skill") + "  " + Tr.t(Armory.skill_name(str(slot.get("skill", ""))))
+		skill.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(skill)
+	if focused and id != "":
+		var other: Dictionary = worn_slots[1 - index]
+		for raw_skill in Armory.skills_of(id):
+			var skill_id := str(raw_skill)
+			var chosen := str(slot.get("skill", "")) == skill_id
+			var blocked := str(other.get("skill", "")) == skill_id
+			var skill_btn := _menu_button(Armory.skill_name(skill_id), Armory.tint(Armory.element_of(skill_id)), _wear_skill.bind(skill_id), 140, 14)
+			skill_btn.custom_minimum_size = Vector2(0, 34)
+			skill_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			skill_btn.disabled = chosen or blocked
+			column.add_child(skill_btn)
+		var clear := _menu_button("Clear", Color("f3e6c8"), _clear_slot.bind(index), 120, 14)
+		clear.custom_minimum_size = Vector2(0, 32)
+		clear.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.add_child(clear)
+	return panel
+
+
+func _weapon_rack() -> Control:
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 6)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	column.add_child(head)
+	head.add_child(UiSkin.label("Weapons", 18, Color("1c140e")))
+	var rule := UiSkin.label("Levels 9 and 10 spend Level 8 collections.", 13, Color("8a5a32"))
+	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rule.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	head.add_child(rule)
+	var scroll := _vscroll()
+	column.add_child(scroll)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	scroll.add_child(grid)
+	var owned_ids: Array[String] = []
+	var locked_ids: Array[String] = []
+	for raw_id in Armory.weapon_ids():
+		var listed := str(raw_id)
+		if int(weapons.get(listed, {}).get("level", 0)) >= 1:
+			owned_ids.append(listed)
+		else:
+			locked_ids.append(listed)
+	var ordered: Array[String] = []
+	ordered.append_array(owned_ids)
+	ordered.append_array(locked_ids)
+	for raw_id in ordered:
+		grid.add_child(_weapon_cell(str(raw_id)))
+	return column
+
+
+func _weapon_cell(id: String) -> Control:
+	var row: Dictionary = weapons.get(id, {})
+	var level := int(row.get("level", 0))
+	var shell := _loadout_panel(Color("fffaf1"), Color("e6d3a8"))
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	shell.add_child(column)
+	var worn_here := str(worn_slots[0].get("id", "")) == id or str(worn_slots[1].get("id", "")) == id
+	var card := WeaponShow.new()
+	card.family = Armory.family_of(id)
+	card.element = Armory.element_of_weapon(id)
+	card.caption = Armory.weapon_name(id)
+	card.level = level
+	card.marked = worn_here
+	card.locked = level < 1
+	var shown := ""
+	if str(worn_slots[0].get("id", "")) == id:
+		shown = str(worn_slots[0].get("skill", ""))
+	elif str(worn_slots[1].get("id", "")) == id:
+		shown = str(worn_slots[1].get("skill", ""))
+	if shown == "":
+		var skills: Array = Armory.skills_of(id)
+		if not skills.is_empty():
+			shown = str(skills[0])
+	if shown != "":
+		card.skill_line = Tr.t("Skill") + "  " + Tr.t(Armory.skill_name(shown))
+	card.custom_minimum_size = Vector2(0, 148)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var cloth := Color("d7ebf6") if level >= 1 else Color("e4ddd2")
+	card.ink = Color("1c140e")
 	UiSkin.apply(card, cloth, 14, card.ink)
-	card.pressed.connect(_focus_slot.bind(index))
-	return card
+	if level >= 1:
+		card.pressed.connect(_wear_weapon.bind(id))
+	column.add_child(card)
+	var banks := HBoxContainer.new()
+	banks.alignment = BoxContainer.ALIGNMENT_CENTER
+	banks.add_theme_constant_override("separation", 8)
+	column.add_child(banks)
+	var bank_order: Array[String] = ["low", "mid", "high"]
+	for bank in bank_order:
+		var chip := UiSkin.label("", 12, Color("5c4636"))
+		var have := int(row.get(bank, 0))
+		var paying := Armory.can_raise(level) and Armory.step_bank(level) == bank
+		if paying:
+			chip.text = "%s %d/%d" % [Tr.t(Armory.bank_label(bank)), have, Armory.step_cost(level)]
+		else:
+			chip.text = "%s %d" % [Tr.t(Armory.bank_label(bank)), have]
+		banks.add_child(chip)
+	if Armory.can_raise(level):
+		var raise_name := "Unlock" if level < 1 else "Raise"
+		var cost := Armory.step_cost(level)
+		var held := int(row.get(Armory.step_bank(level), 0))
+		var raise_btn := _menu_button(raise_name, Color("f0b429"), _raise_weapon.bind(id), 160, 15)
+		raise_btn.custom_minimum_size = Vector2(0, 36)
+		raise_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		raise_btn.disabled = held < cost
+		column.add_child(raise_btn)
+	return shell
 
 
 func _focus_slot(index: int) -> void:
@@ -7633,6 +7784,7 @@ class WeaponShow:
 	var family: String = ""
 	var element: String = ""
 	var caption: String = ""
+	var skill_line: String = ""
 	var level: int = 0
 	var marked: bool = false
 	var chosen: bool = false
@@ -7652,30 +7804,34 @@ class WeaponShow:
 		queue_redraw()
 
 	func _draw() -> void:
-		var art_h := size.y - 28.0
+		var foot := 44.0 if skill_line != "" else 26.0
+		var art_h := size.y - foot
 		if art_h < 20.0:
 			return
 		if family != "":
 			var zoom := minf((size.x - 28.0) / 92.0, (art_h - 8.0) / 58.0)
-			zoom = clampf(zoom, 0.6, 2.4)
+			zoom = clampf(zoom, 0.45, 2.2)
 			draw_set_transform(Vector2(size.x * 0.5, art_h * 0.56), 0.0, Vector2(zoom, zoom))
 			Painter.paint_weapon_show(self, family, element, fposmod(clock, 1.15) / 1.15)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var font := ThemeDB.fallback_font
-		var line := Tr.t(caption)
 		if level > 0:
-			line += "  %d" % level
-		draw_string(font, Vector2(6.0, size.y - 8.0), line, HORIZONTAL_ALIGNMENT_CENTER, size.x - 12.0, 15, ink)
+			draw_rect(Rect2(8.0, 8.0, 52.0, 20.0), Color("1c140e"))
+			draw_string(font, Vector2(12.0, 23.0), Tr.t("Lv.") + " %d" % level, HORIZONTAL_ALIGNMENT_LEFT, 46.0, 13, Color("fff6c8"))
+		var name_y := size.y - 22.0 if skill_line != "" else size.y - 8.0
+		draw_string(font, Vector2(6.0, name_y), Tr.t(caption), HORIZONTAL_ALIGNMENT_CENTER, size.x - 12.0, 15, ink)
+		if skill_line != "":
+			draw_string(font, Vector2(6.0, size.y - 6.0), skill_line, HORIZONTAL_ALIGNMENT_CENTER, size.x - 12.0, 12, Color("5c4636"))
 		if marked or chosen:
 			var ring := Color("2e8b57") if marked else Color("e6c36a")
-			draw_rect(Rect2(5.0, 5.0, size.x - 10.0, size.y - 10.0), ring, false, 3.0)
+			draw_rect(Rect2(4.0, 4.0, size.x - 8.0, size.y - 8.0), ring, false, 3.0)
 		if locked:
 			var lock_ink := Color("1c140e")
-			var cx := size.x - 36.0
-			var cy := size.y * 0.5 + 3.0
-			draw_arc(Vector2(cx, cy - 6.0), 7.0, PI, TAU, 14, lock_ink, 3.0, true)
-			draw_rect(Rect2(cx - 9.0, cy - 2.0, 18.0, 14.0), lock_ink, true)
-			draw_circle(Vector2(cx, cy + 4.0), 2.0, Color("d9d0c3"))
+			var cx := size.x - 22.0
+			var cy := 24.0
+			draw_arc(Vector2(cx, cy - 5.0), 6.0, PI, TAU, 12, lock_ink, 2.4, true)
+			draw_rect(Rect2(cx - 7.0, cy - 1.0, 14.0, 11.0), lock_ink, true)
+			draw_circle(Vector2(cx, cy + 3.0), 1.6, Color("e4ddd2"))
 
 
 class CharacterStage:
@@ -7857,6 +8013,57 @@ class GearButton:
 			tooth += 1
 		draw_circle(center, radius * 0.46, Color("f6e6c4"))
 		draw_circle(center, radius * 0.18, Color("6b4124"))
+
+
+class SkinDot:
+	extends Control
+
+	var on: bool = false
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var center := Vector2(8.0, size.y * 0.5)
+		var ink := Color("3e9a4a") if on else Color("b7a894")
+		draw_arc(center, 6.0, 0.0, TAU, 16, ink, 2.0, true)
+		if on:
+			draw_circle(center, 3.4, ink)
+
+
+class SkinChip:
+	extends Button
+
+	var on: bool = false
+	var title: String = ""
+
+	func _ready() -> void:
+		text = ""
+		focus_mode = Control.FOCUS_NONE
+		var empty := StyleBoxEmpty.new()
+		add_theme_stylebox_override("normal", empty)
+		add_theme_stylebox_override("hover", empty)
+		add_theme_stylebox_override("pressed", empty)
+		add_theme_stylebox_override("disabled", empty)
+		add_theme_stylebox_override("focus", empty)
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 6)
+		add_child(row)
+		var dot := SkinDot.new()
+		dot.on = on and not disabled
+		dot.custom_minimum_size = Vector2(16, 22)
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(dot)
+		var ink := Color("8a8175") if disabled else Color("1c140e")
+		var name := UiSkin.label(title, 15, ink)
+		name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(name)
+		var shown := Tr.t(title)
+		var font := name.get_theme_font("font")
+		var fsize := name.get_theme_font_size("font_size")
+		var wide := font.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
+		custom_minimum_size = Vector2(ceili(wide) + 30, 30)
 
 
 class StripeWell:
