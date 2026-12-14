@@ -217,6 +217,9 @@ var sword_scale: float = 1.0
 var blade_element: String = ""
 var bow_element: String = ""
 var held_arms: Array = []
+var gear: Array = []
+var hand_slot: int = 0
+var swap_btn: Button = null
 var bright_power: float = 1.0
 var absorber_open: bool = false
 var aim_skill: String = "ex"
@@ -707,6 +710,8 @@ func _stick_blocked(point: Vector2) -> bool:
 		var skill_btn: Button = raw_skill
 		if is_instance_valid(skill_btn) and skill_btn.get_global_rect().has_point(point):
 			return true
+	if swap_btn != null and is_instance_valid(swap_btn) and swap_btn.get_global_rect().has_point(point):
+		return true
 	return false
 
 
@@ -772,6 +777,12 @@ func _layout_hud() -> void:
 		shoot_btn.position = box["shoot_pos"]
 		sword_btn.add_theme_font_size_override("font_size", 24)
 		shoot_btn.add_theme_font_size_override("font_size", 24)
+	if swap_btn != null and sword_btn != null:
+		var swap_w := action.x * 2.0 + 14.0
+		swap_btn.size = Vector2(swap_w, 50.0)
+		swap_btn.custom_minimum_size = swap_btn.size
+		swap_btn.position = Vector2(float(box["shoot_pos"].x), float(box["sword_pos"].y) - 58.0)
+		swap_btn.add_theme_font_size_override("font_size", 18)
 	var slot_w := float(box["slot_w"])
 	var slot_h := float(box["slot_h"])
 	var slot_gap := float(box["slot_gap"])
@@ -798,10 +809,14 @@ func _layout_hud() -> void:
 		var skill_count := skill_buttons.size()
 		var skill_gap := 8.0
 		var skill_h := 80.0
-		var skill_span := maxf(96.0, size.x - 40.0 - skill_gap * float(skill_count - 1))
-		var skill_w := minf(300.0, skill_span / float(skill_count))
+		var skill_right := size.x - 20.0
+		if swap_btn != null:
+			skill_right = float(box["shoot_pos"].x) - 12.0
+		var skill_left := 20.0
+		var skill_span := maxf(96.0, skill_right - skill_left - skill_gap * float(skill_count - 1))
+		var skill_w := minf(220.0, skill_span / float(skill_count))
 		var row_w := skill_w * float(skill_count) + skill_gap * float(skill_count - 1)
-		var skill_x := (size.x - row_w) * 0.5
+		var skill_x := skill_left + maxf(0.0, (skill_right - skill_left - row_w) * 0.5)
 		var skill_y := slot_y - skill_h - 8.0
 		for skill_i in skill_count:
 			var skill_btn: Button = skill_buttons[skill_i]
@@ -4031,6 +4046,79 @@ func _build_skill_buttons() -> void:
 			btn.pressed.connect(_press_skill.bind(id))
 		hud.add_child(btn)
 		skill_buttons.append(btn)
+	_build_swap_button()
+
+
+func _gear_at(index: int) -> Dictionary:
+	if index < 0 or index >= gear.size():
+		return {}
+	var raw: Variant = gear[index]
+	if raw is Dictionary:
+		return raw
+	return {}
+
+
+func _gear_ready(index: int) -> bool:
+	return str(_gear_at(index).get("id", "")) != ""
+
+
+func sync_hand() -> void:
+	var hand := _gear_at(hand_slot)
+	var other := _gear_at(1 - hand_slot)
+	if not _gear_ready(hand_slot) and _gear_ready(1 - hand_slot):
+		hand_slot = 1 - hand_slot
+		var kept := hand
+		hand = other
+		other = kept
+	var held: Array = []
+	if str(hand.get("id", "")) != "":
+		held.append({
+			"family": str(hand.get("family", "")),
+			"element": str(hand.get("element", "")),
+			"seat": "hand",
+		})
+	if str(other.get("id", "")) != "":
+		held.append({
+			"family": str(other.get("family", "")),
+			"element": str(other.get("element", "")),
+			"seat": "back",
+		})
+	held_arms = held
+	var family := str(hand.get("family", ""))
+	if family == "sword":
+		sword_scale = float(hand.get("factor", 1.0))
+		blade_element = str(hand.get("element", ""))
+	else:
+		sword_scale = 1.0
+		blade_element = ""
+	if family == "bow":
+		bow_element = str(hand.get("element", ""))
+	else:
+		bow_element = ""
+
+
+func _build_swap_button() -> void:
+	if not _gear_ready(0) or not _gear_ready(1):
+		return
+	swap_btn = Button.new()
+	swap_btn.text = Tr.t("Switch")
+	swap_btn.focus_mode = Control.FOCUS_NONE
+	swap_btn.clip_text = true
+	swap_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	swap_btn.z_index = 8
+	UiSkin.apply(swap_btn, Color("f0b429"), 18, Color("1c140e"))
+	swap_btn.pressed.connect(_swap_weapon)
+	hud.add_child(swap_btn)
+
+
+func _swap_weapon() -> void:
+	if finished or paused:
+		return
+	if not _gear_ready(0) or not _gear_ready(1):
+		return
+	hand_slot = 1 - hand_slot
+	sync_hand()
+	apply_blade()
 
 
 func _skill_wait(side: int) -> float:

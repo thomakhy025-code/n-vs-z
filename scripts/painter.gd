@@ -1641,6 +1641,8 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		if phase == "act" and beat == contact_beat(weapon) and t > 0.4:
 			_ellipse(ci, Vector2(10.0 + t * 12.0, 21.0), 8.0, 2.4, Color(1, 0.94, 0.82, 0.32 * (1.0 - t)))
 	_tilt = float(motion["tilt"])
+	if hold_gear and not painted_hero:
+		_show_stowed(ci, look, chest)
 	if mount and not bool(look.get("sheet", false)) and worn != "night":
 		_horse(ci, cloth, trim, step, drop)
 	var snap := 0.0
@@ -1693,6 +1695,8 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		return
 	if painted_hero:
 		_tilt = 0.0
+		if hold_gear:
+			_show_stowed(ci, look, chest)
 		_ellipse(ci, Vector2(0.0, 22.0), 16.0, 4.2, Color(0.12, 0.18, 0.1, 0.28))
 		_paint_hero_art(ci, _sword_slot(pose, phase, beat, clock))
 		_dress_mark(ci, worn)
@@ -1787,30 +1791,55 @@ static func _holding(look: Dictionary) -> bool:
 	return held is Array and not (held as Array).is_empty()
 
 
-static func _show_held(ci: CanvasItem, look: Dictionary, rear: Vector2, front: Vector2, tip: Vector2) -> void:
+static func _seat_item(look: Dictionary, seat: String) -> Dictionary:
 	var raw: Variant = look.get("held", [])
 	if not (raw is Array):
-		return
+		return {}
 	var held: Array = raw
-	var swords: Array = []
-	var others: Array = []
+	var first: Dictionary = {}
+	var second: Dictionary = {}
+	var tagged := false
+	var seen := 0
 	for item in held:
 		if not (item is Dictionary):
 			continue
-		if str(item.get("family", "")) == "sword":
-			swords.append(item)
-		else:
-			others.append(item)
-	if not swords.is_empty():
-		_plant_weapon(ci, swords[0], rear, tip)
-		if not others.is_empty():
-			_plant_weapon(ci, others[0], front, front + _open_aim(str(others[0].get("family", ""))))
-		elif swords.size() > 1:
-			_plant_weapon(ci, swords[1], front, front + Vector2(14.0, -16.0))
-	elif not others.is_empty():
-		_plant_weapon(ci, others[0], front, front + _open_aim(str(others[0].get("family", ""))))
-		if others.size() > 1:
-			_plant_weapon(ci, others[1], rear, rear + _open_aim(str(others[1].get("family", ""))))
+		var row: Dictionary = item
+		if str(row.get("seat", "")) == seat:
+			tagged = true
+			return row
+		if str(row.get("seat", "")) != "":
+			tagged = true
+		if seen == 0:
+			first = row
+		elif seen == 1:
+			second = row
+		seen += 1
+	if tagged:
+		return {}
+	if seat == "hand":
+		return first
+	if seat == "back":
+		return second
+	return {}
+
+
+static func _show_stowed(ci: CanvasItem, look: Dictionary, chest: Vector2) -> void:
+	var item := _seat_item(look, "back")
+	if item.is_empty():
+		return
+	var shoulder := chest + Vector2(-18.0, 0.0)
+	_plant_weapon(ci, item, shoulder, shoulder + Vector2(-4.0, -28.0), true)
+
+
+static func _show_held(ci: CanvasItem, look: Dictionary, rear: Vector2, front: Vector2, tip: Vector2) -> void:
+	var item := _seat_item(look, "hand")
+	if item.is_empty():
+		return
+	var family := str(item.get("family", ""))
+	if family == "sword":
+		_plant_weapon(ci, item, rear, tip)
+	else:
+		_plant_weapon(ci, item, front, front + _open_aim(family))
 
 
 static func _open_aim(family: String) -> Vector2:
@@ -1821,11 +1850,18 @@ static func _open_aim(family: String) -> Vector2:
 	return Vector2(14.0, -16.0)
 
 
-static func _plant_weapon(ci: CanvasItem, item: Dictionary, hand: Vector2, tip: Vector2) -> void:
+static func _plant_weapon(ci: CanvasItem, item: Dictionary, hand: Vector2, tip: Vector2, stowed: bool = false) -> void:
 	var family := str(item.get("family", "sword"))
 	var element := str(item.get("element", "fire"))
 	var aim := tip - hand
-	if family == "bow":
+	if stowed:
+		if family == "sword":
+			aim = Vector2(-3.0, -30.0)
+		elif family == "bow":
+			aim = Vector2(-2.0, -28.0)
+		else:
+			aim = Vector2(-1.0, -30.0)
+	elif family == "bow":
 		aim = Vector2(22.0, 2.0)
 	elif family == "wand":
 		aim = Vector2(2.0, -18.0)
@@ -1843,7 +1879,7 @@ static func _plant_weapon(ci: CanvasItem, item: Dictionary, hand: Vector2, tip: 
 		facing = (_bow_curve(1.0) - _bow_curve(0.0)).normalized()
 		grip = _bow_curve(0.5)
 	var outer := aim.angle() - facing.angle()
-	var scale := 0.44
+	var scale := 0.4 if stowed else 0.44
 	_gear_on = true
 	_gear_ang = outer
 	_gear_scale = scale

@@ -82,7 +82,7 @@ static func _held_key(look: Dictionary) -> String:
 	var bits := PackedStringArray()
 	for item in held:
 		if item is Dictionary:
-			bits.append(str(item.get("family", "")) + ":" + str(item.get("element", "")))
+			bits.append(str(item.get("family", "")) + ":" + str(item.get("element", "")) + ":" + str(item.get("seat", "")))
 	return ",".join(bits)
 
 

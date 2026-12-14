@@ -6401,46 +6401,37 @@ func _arm_battle(battle) -> void:
 	_ensure_armory()
 	var skills: Array = []
 	var power: Dictionary = {}
-	var sword := 1.0
-	var sword_found := false
-	var blade := ""
-	var bow := ""
-	var held: Array = []
+	var gear_slots: Array = [{}, {}]
 	var i := 0
-	while i < worn_slots.size():
+	while i < worn_slots.size() and i < 2:
 		var slot: Dictionary = worn_slots[i]
 		var id := str(slot.get("id", ""))
 		var skill := str(slot.get("skill", ""))
 		if id != "":
-			held.append({
+			var level := int(weapons.get(id, {}).get("level", 1))
+			var factor := Armory.level_factor(maxi(1, level))
+			gear_slots[i] = {
+				"id": id,
 				"family": Armory.family_of(id),
 				"element": Armory.element_of_weapon(id),
-			})
-		if id != "" and skill != "":
-			var level := int(weapons.get(id, {}).get("level", 1))
-			skills.append(skill)
-			power[skill] = Armory.level_factor(maxi(1, level))
-			var family := Armory.family_of(id)
-			var factor := Armory.level_factor(maxi(1, level))
-			if family == "sword" and (not sword_found or factor > sword):
-				sword = factor
-				blade = Armory.element_of_weapon(id)
-				sword_found = true
-			elif family == "bow" and bow == "":
-				bow = Armory.element_of_weapon(id)
+				"factor": factor,
+			}
+			if skill != "":
+				skills.append(skill)
+				power[skill] = factor
 		i += 1
 	battle.worn_skills = skills
 	battle.weapon_power = power
-	battle.sword_scale = sword if sword_found else 1.0
-	battle.blade_element = blade
-	battle.bow_element = bow
-	battle.held_arms = held
+	battle.gear = gear_slots
+	battle.hand_slot = 0
+	battle.sync_hand()
 	battle.bright_power = Armory.level_factor(maxi(1, absorber_level)) if absorber_level >= 1 else 1.0
 	battle.absorber_open = absorber_level >= 1
 
 
 func _held_weapons() -> Array:
 	var list: Array = []
+	var seat := "hand"
 	for slot in worn_slots:
 		var id := str(slot.get("id", ""))
 		if id == "":
@@ -6448,7 +6439,9 @@ func _held_weapons() -> Array:
 		list.append({
 			"family": Armory.family_of(id),
 			"element": Armory.element_of_weapon(id),
+			"seat": seat,
 		})
+		seat = "back"
 	return list
 
 
