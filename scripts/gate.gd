@@ -134,11 +134,6 @@ func _refresh() -> void:
 			_body.queue_redraw()
 	_sync_flame(span)
 	_sync_cracks(span)
-	if battle != null and int(battle.level_no) >= 1:
-		if _body != null:
-			_body.visible = false
-		if _flame != null:
-			_flame.visible = false
 	var meter_key := "%s|%d" % [look, int(round(hp))]
 	if meter_key != _meter_key:
 		_meter_key = meter_key

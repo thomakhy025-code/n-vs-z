@@ -20,6 +20,24 @@ const SLASH_FIRE: Texture2D = preload("res://art/weapons/slash_fire.png")
 const SLASH_ICE: Texture2D = preload("res://art/weapons/slash_ice.png")
 const SLASH_LIGHTNING: Texture2D = preload("res://art/weapons/slash_lightning.png")
 const SLASH_DARK: Texture2D = preload("res://art/weapons/slash_dark.png")
+const PEOPLE := {
+	"shield": preload("res://art/people/shield.png"),
+	"saber": preload("res://art/people/saber.png"),
+	"archer": preload("res://art/people/archer.png"),
+	"knives": preload("res://art/people/knives.png"),
+	"firebow": preload("res://art/people/firebow.png"),
+	"fan": preload("res://art/people/fan.png"),
+	"ward": preload("res://art/people/ward.png"),
+	"javelin": preload("res://art/people/javelin.png"),
+	"drum": preload("res://art/people/drum.png"),
+	"smog": preload("res://art/people/smog.png"),
+	"buck": preload("res://art/people/buck.png"),
+	"scope": preload("res://art/people/scope.png"),
+	"bomber": preload("res://art/people/bomber.png"),
+	"aria": preload("res://art/people/aria.png"),
+	"cow": preload("res://art/people/cow.png"),
+	"crow": preload("res://art/people/crow.png"),
+}
 
 
 static func as_monster(look: Dictionary) -> Dictionary:
@@ -1612,6 +1630,13 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		cloth = cloth.lerp(Color.WHITE, wash)
 		trim = trim.lerp(Color.WHITE, wash)
 	var beast := str(look.get("paint", ""))
+	var person := _people_tex(beast)
+	if person != null and str(look.get("dress", "")) == "" and not bool(look.get("sheet", false)):
+		_tilt = 0.0
+		_ellipse(ci, Vector2(0.0, 22.0), 16.0, 4.0, Color(0, 0, 0, 0.28))
+		_paint_people(ci, person, 36.0 if beast == "crow" else 0.0)
+		_tilt = 0.0
+		return
 	if _is_beast(beast):
 		_paint_beast(ci, beast, phase, beat, t, clock, pose)
 		return
@@ -3396,6 +3421,21 @@ const RONIN_ART = [
 	preload("res://art/ronin/b1.png"),
 	preload("res://art/ronin/c2.png"),
 ]
+
+
+static func _people_tex(paint: String) -> Texture2D:
+	var found: Variant = PEOPLE.get(paint, null)
+	if found is Texture2D:
+		return found
+	return null
+
+
+static func _paint_people(ci: CanvasItem, tex: Texture2D, lift: float) -> void:
+	var dest_h := 168.0
+	var dest_w := dest_h * float(tex.get_width()) / float(tex.get_height())
+	var feet := Vector2(190.0, 345.0) * (dest_h / 380.0)
+	var origin := Vector2(0.0, 18.0 - lift) - feet
+	ci.draw_texture_rect(tex, Rect2(origin, Vector2(dest_w, dest_h)), false)
 
 
 static func _paint_ronin_art(ci: CanvasItem, slot: int) -> void:
