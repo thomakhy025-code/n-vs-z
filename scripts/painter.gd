@@ -1669,6 +1669,12 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		_show_held(ci, look, rear, front, tip)
 		_tilt = 0.0
 		return
+	if paint == "hero" and worn == "":
+		_tilt = 0.0
+		_ellipse(ci, Vector2(0.0, 22.0), 14.0, 3.6, Color(0, 0, 0, 0.28))
+		_paint_hero_art(ci, _sword_slot(pose, phase, beat, clock))
+		_tilt = 0.0
+		return
 	if paint == "hero" and bool(look.get("sheet", false)):
 		_paint_hero(ci, chest, rear, front, tip, step, ground, phase, beat, t, cycle, snap, flash)
 		_dress_mark(ci, worn)
