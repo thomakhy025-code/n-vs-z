@@ -99,6 +99,7 @@ var _muzzle_glow: Sprite2D = null
 var _muzzle_core: Sprite2D = null
 var _bone: Sprite2D = null
 var _numb: Sprite2D = null
+var _slash_fx: OutwardSlash = null
 const RESPAWN: float = 6.0
 const HERO_SCALE: float = 1.42
 
@@ -253,12 +254,18 @@ func _process(delta: float) -> void:
 	if act_hold > 0.0:
 		act_hold = maxf(0.0, act_hold - delta)
 	else:
-		var swing := 0.84 if pending_kind == "sword" and winding else 0.92
+		var swing := 1.0 if pending_kind == "sword" and winding else 0.92
 		act = maxf(0.0, act - delta / swing)
 	hurt = maxf(0.0, hurt - delta / 0.48)
 	slash = maxf(0.0, slash - delta)
 	if slash > 0.0 or flash > 0.02:
 		queue_redraw()
+	if _slash_fx != null:
+		if slash > 0.0:
+			_slash_fx.visible = true
+			_slash_fx.queue_redraw()
+		elif _slash_fx.visible:
+			_slash_fx.visible = false
 	muzzle = maxf(0.0, muzzle - delta)
 	invuln = maxf(0.0, invuln - delta)
 	home_lock = maxf(0.0, home_lock - delta)
@@ -493,11 +500,11 @@ func _sword_mark() -> int:
 	var beat := int(clock.x)
 	var along := clock.y
 	if beat <= 0:
-		if along >= 0.52:
+		if along >= 0.62:
 			return 0
 		return -1
 	if beat == 1:
-		if along >= 0.6:
+		if along >= 0.68:
 			return 1
 		return 0
 	if beat == 2:
@@ -531,19 +538,19 @@ func _sword_connect(step: int, full: float) -> void:
 		pitch = 0.98
 		volume = -5.0
 		shake = 0.55
-		act_hold = 0.034
-		slash = 0.24
+		act_hold = 0.13
+		slash = 0.2
 		if root_left <= 0.0:
 			position.x = clampf(position.x + facing * 28.0, min_x, max_x)
 	elif step >= 2:
 		pitch = 0.82
 		volume = -2.0
 		shake = 1.25
-		act_hold = 0.07
-		slash = 0.36
+		act_hold = 0.18
+		slash = 0.26
 	else:
-		act_hold = 0.02
-		slash = 0.16
+		act_hold = 0.11
+		slash = 0.18
 	slash_full = slash
 	Sfx.play(Painter.hit_id("katana"), pitch, volume)
 	queue_redraw()
@@ -872,6 +879,12 @@ func _build_picture() -> void:
 	_flash_mat = FrameBake.flash_material()
 	_body.material = _flash_mat
 	add_child(_body)
+	_slash_fx = OutwardSlash.new()
+	_slash_fx.host = self
+	_slash_fx.z_as_relative = false
+	_slash_fx.z_index = 520
+	_slash_fx.visible = false
+	add_child(_slash_fx)
 	_fire = EnhanceFire.new()
 	_fire.z_index = 2
 	add_child(_fire)
@@ -1034,8 +1047,11 @@ func _sync_body() -> void:
 	if alive and hurt > 0.0:
 		pos.x -= facing * hurt * 18.0
 		pos.y -= hurt * 6.0
+	var surge := 0.0
 	if alive and slash > 0.0:
-		pos.x += facing * (slash / 0.26) * 7.0
+		surge = clampf(slash / maxf(slash_full, 0.01), 0.0, 1.0)
+		pos.x += facing * surge * 8.0
+		pos.y += surge * (5.0 if slash_side >= 2 else 3.0)
 	if zap_t > 0.02 and alive:
 		pos.x += sin(bob_time * 74.0) * 2.6
 		pos.y += cos(bob_time * 57.0) * 1.8
@@ -1047,7 +1063,8 @@ func _sync_body() -> void:
 	var punch := 0.0
 	if alive and hurt > 0.0:
 		punch = hurt
-	var scl := Vector2(face * (1.0 + punch * 0.12), HERO_SCALE * (1.0 - punch * 0.1))
+	var pop := surge * 0.07
+	var scl := Vector2(face * (1.0 + punch * 0.12 + pop), HERO_SCALE * (1.0 - punch * 0.1 + pop))
 	if _body.scale != scl:
 		_body.scale = scl
 	var tint := Color(1.0, 1.0, 1.0, 1.0)
@@ -1128,7 +1145,6 @@ func _sync_muzzle() -> void:
 
 
 func _draw() -> void:
-	_draw_slash()
 	if flash > 0.08 and alive:
 		var ring := clampf(flash / 0.26, 0.0, 1.0)
 		draw_arc(Vector2(0, -24), 18.0 + (1.0 - ring) * 12.0, 0.0, TAU, 16, Color(1, 1, 1, ring * 0.9), 2.4)
@@ -1142,57 +1158,14 @@ func _draw() -> void:
 	Stamp.paint_shock(self, zap_t, bob_time)
 
 
-func _draw_slash() -> void:
+func _paint_slash(ci: CanvasItem) -> void:
 	if slash <= 0.0 or not alive:
 		return
-	var life := clampf(slash / maxf(slash_full, 0.01), 0.0, 1.0)
-	var impact := Vector2(facing * 30.0, -18.0)
+	var life: float = clampf(slash / maxf(slash_full, 0.01), 0.0, 1.0)
+	var impact := Vector2(facing * 34.0, -18.0)
 	if slash_on_target:
-		impact = to_local(slash_at) + Vector2(0, -18)
-	var origin := Vector2(26, -6)
-	var dest := Vector2(-30, -6)
-	var width := 5.0
-	if slash_side == 1:
-		origin = Vector2(-26, -36)
-		dest = Vector2(32, 18)
-		width = 7.0
-	elif slash_side >= 2:
-		origin = Vector2(0, -50)
-		dest = Vector2(3, 20)
-		width = 11.0
-	origin.x *= facing
-	dest.x *= facing
-	var start := impact + origin
-	var stop := impact + dest
-	var travel := stop - start
-	var side := Vector2.ZERO
-	if travel.length() > 1.0:
-		side = Vector2(-travel.y, travel.x).normalized()
-	var ink := slash_ink
-	draw_line(start + side * 5.0, stop + side * 5.0, Color(ink.r, ink.g, ink.b, life * 0.35), width * 0.7)
-	draw_line(start, stop, Color(ink.r, ink.g, ink.b, life * 0.9), width)
-	draw_line(start, stop, Color(1, 1, 1, life * 0.85), 1.8)
-	var burst := 0
-	while burst < 6:
-		var at := start.lerp(stop, float(burst) / 5.0)
-		var spark := Vector2.ZERO
-		if travel.length() > 1.0:
-			spark = travel.normalized() * (6.0 + float(burst % 3) * 5.0) * life
-		var hot := Color(1, 1, 1, life) if burst % 2 == 0 else Color(ink.r, ink.g, ink.b, life)
-		draw_line(at, at + spark, hot, 2.0)
-		draw_circle(at + spark, 1.6, hot)
-		burst += 1
-	if slash_side >= 2:
-		var ground := Vector2(impact.x, 14.0)
-		if slash_on_target:
-			ground = to_local(slash_at) + Vector2(0, 10)
-		draw_line(ground + Vector2(-34, 2), ground + Vector2(34, 2), Color(1, 1, 1, life * 0.75), 3.0)
-		draw_line(ground + Vector2(-22, 2), ground + Vector2(-30, -8), Color(ink.r, ink.g, ink.b, life * 0.8), 2.2)
-		draw_line(ground + Vector2(0, 2), ground + Vector2(2, -12), Color(1, 1, 1, life), 2.4)
-		draw_line(ground + Vector2(18, 2), ground + Vector2(28, -7), Color(ink.r, ink.g, ink.b, life * 0.8), 2.2)
-		draw_arc(ground + Vector2(0, 2), 16.0 + (1.0 - life) * 18.0, PI, TAU, 10, Color(1, 1, 1, life * 0.55), 2.0)
-	elif life > 0.55:
-		draw_circle(stop, 4.0, Color(1, 1, 1, (life - 0.55) * 1.2))
+		impact = to_local(slash_at) + Vector2(0.0, -18.0)
+	Painter.paint_outward_slash(ci, impact, facing, slash_side, life, slash_ink)
 
 
 func _sync_ailment() -> void:
@@ -1264,3 +1237,11 @@ func _slot_clock(slot: int) -> float:
 	elif idx == 3:
 		theta = 4.34
 	return theta / 8.0
+
+
+class OutwardSlash extends Node2D:
+	var host: Node = null
+
+	func _draw() -> void:
+		if host != null:
+			host.call("_paint_slash", self)

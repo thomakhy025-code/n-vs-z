@@ -1873,6 +1873,99 @@ static func _blade_streak(ci: CanvasItem, hand: Vector2, tip: Vector2, ink: Colo
 	]), ink)
 
 
+static func paint_outward_slash(ci: CanvasItem, impact: Vector2, facing: float, step: int, life: float, ink: Color) -> void:
+	if life <= 0.02:
+		return
+	var head: float = clampf((1.0 - life) * 4.6 + 0.08, 0.0, 1.0)
+	var fade: float = clampf((life - 0.02) * 1.35, 0.0, 1.0)
+	var flip: float = 1.0 if facing >= 0.0 else -1.0
+	var far_pt := Vector2(58.0, -16.0)
+	var bend := Vector2(0.0, 26.0)
+	var near_pt := Vector2(-58.0, 10.0)
+	var far_w := 7.0
+	var near_w := 18.0
+	if step == 1:
+		far_pt = Vector2(-48.0, -70.0)
+		bend = Vector2(10.0, 10.0)
+		near_pt = Vector2(62.0, 22.0)
+		far_w = 7.0
+		near_w = 20.0
+	elif step >= 2:
+		far_pt = Vector2(4.0, -80.0)
+		bend = Vector2(28.0, -34.0)
+		near_pt = Vector2(12.0, 2.0)
+		far_w = 5.0
+		near_w = 15.0
+	var aim := Vector2(impact.x * flip, impact.y) - Vector2(0.0, -16.0)
+	if aim.length() > 20.0:
+		near_pt = near_pt.lerp(aim, 0.35)
+	_paint_depth_band(ci, far_pt, bend, near_pt, flip, far_w, near_w, head, fade, ink)
+	if step < 2 or head < 0.8:
+		return
+	var tip := _depth_at(far_pt, bend, near_pt, flip, 1.0)
+	var dust := Color(ink.r, ink.g, ink.b, fade * 0.8)
+	ci.draw_line(tip + Vector2(-16, 3), tip + Vector2(16, 3), Color(1, 1, 1, fade * 0.7), 2.2)
+	ci.draw_line(tip + Vector2(-10, 3), tip + Vector2(-16, -7), dust, 1.8)
+	ci.draw_line(tip + Vector2(8, 3), tip + Vector2(15, -7), dust, 1.8)
+
+
+static func _depth_at(a: Vector2, b: Vector2, c: Vector2, flip: float, t: float) -> Vector2:
+	var u: float = 1.0 - t
+	var p := a * u * u + b * 2.0 * u * t + c * t * t
+	p.x *= flip
+	return p
+
+
+static func _paint_depth_band(ci: CanvasItem, a: Vector2, b: Vector2, c: Vector2, flip: float, far_w: float, near_w: float, head: float, fade: float, ink: Color) -> void:
+	var steps := 16
+	var prev := Vector2.ZERO
+	var prev2 := Vector2.ZERO
+	var prev_n := Vector2(0.0, 1.0)
+	var prev_w := far_w
+	var ctrl := Vector2(b.x * flip, b.y)
+	var bowed := _depth_at(a, b, c, flip, 0.5)
+	var outward := bowed - ctrl
+	if outward.length() < 1.0:
+		outward = Vector2(0.0, 1.0)
+	else:
+		outward = outward.normalized()
+	var i := 0
+	while i <= steps:
+		var t: float = head * float(i) / float(steps)
+		var p: Vector2 = _depth_at(a, b, c, flip, t)
+		var ahead: Vector2 = _depth_at(a, b, c, flip, minf(t + 0.04, 1.0))
+		var tangent := ahead - p
+		if tangent.length() < 0.4:
+			tangent = Vector2(flip, 0.35)
+		var n := Vector2(-tangent.y, tangent.x).normalized()
+		if n.dot(outward) < 0.0:
+			n = -n
+		var wide: float = lerpf(far_w, near_w, t)
+		if i > 0:
+			var alpha: float = fade * (0.14 + 0.86 * t)
+			ci.draw_line(prev, p, Color(ink.r, ink.g, ink.b, alpha * 0.42), maxf(wide, 1.0))
+			var core := Color(1.0, 1.0, 1.0, alpha * 0.95)
+			var streak := Color(ink.r, ink.g, ink.b, alpha).lightened(0.45)
+			var shade := ink.darkened(0.18)
+			shade.a = alpha
+			ci.draw_line(prev + prev_n * prev_w * 0.18, p + n * wide * 0.18, core, 2.1)
+			ci.draw_line(prev - prev_n * prev_w * 0.02, p - n * wide * 0.02, streak, 3.1)
+			ci.draw_line(prev - prev_n * prev_w * 0.28, p - n * wide * 0.28, shade, 2.2)
+		prev2 = prev
+		prev = p
+		prev_n = n
+		prev_w = wide
+		i += 1
+	if head < 0.12:
+		return
+	var fly := prev - prev2
+	if fly.length() < 1.0:
+		fly = Vector2(flip, 1.0)
+	var dir := fly.normalized()
+	ci.draw_line(prev - prev_n * 2.0, prev + prev_n * prev_w * 0.45, Color(1.0, 1.0, 1.0, fade), 2.2)
+	ci.draw_line(prev, prev + dir * 16.0, Color(ink.r, ink.g, ink.b, fade * 0.85), 2.0)
+
+
 static func _show_held(ci: CanvasItem, look: Dictionary, rear: Vector2, front: Vector2, tip: Vector2) -> void:
 	var item := _seat_item(look, "hand")
 	if item.is_empty():
