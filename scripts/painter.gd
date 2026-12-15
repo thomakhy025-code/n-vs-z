@@ -12,7 +12,14 @@ static var school_on: Dictionary = {}
 static var night_on: Dictionary = {}
 static var hero_dress: String = ""
 static var paints: int = 0
-const FIRE_SWORD: Texture2D = preload("res://art/weapons/fire_sword.png")
+const SWORD_FIRE: Texture2D = preload("res://art/weapons/sword_fire.png")
+const SWORD_ICE: Texture2D = preload("res://art/weapons/sword_ice.png")
+const SWORD_LIGHTNING: Texture2D = preload("res://art/weapons/sword_lightning.png")
+const SWORD_DARK: Texture2D = preload("res://art/weapons/sword_dark.png")
+const SLASH_FIRE: Texture2D = preload("res://art/weapons/slash_fire.png")
+const SLASH_ICE: Texture2D = preload("res://art/weapons/slash_ice.png")
+const SLASH_LIGHTNING: Texture2D = preload("res://art/weapons/slash_lightning.png")
+const SLASH_DARK: Texture2D = preload("res://art/weapons/slash_dark.png")
 
 
 static func as_monster(look: Dictionary) -> Dictionary:
@@ -2048,12 +2055,102 @@ static func _gem(ci: CanvasItem, at: Vector2, radius: float, ink: Color) -> void
 	_gcircle(ci, at + Vector2(-radius * 0.28, -radius * 0.32), radius * 0.22, ink.lightened(0.45))
 
 
+static func _blade_art(element: String) -> Texture2D:
+	match element:
+		"fire":
+			return SWORD_FIRE
+		"ice":
+			return SWORD_ICE
+		"lightning":
+			return SWORD_LIGHTNING
+		"dark":
+			return SWORD_DARK
+		_:
+			return null
+
+
+static func _blade_grip(element: String) -> float:
+	match element:
+		"ice":
+			return 732.0
+		"lightning":
+			return 756.0
+		_:
+			return 738.0
+
+
+static func _slash_art(element: String) -> Texture2D:
+	match element:
+		"fire":
+			return SLASH_FIRE
+		"ice":
+			return SLASH_ICE
+		"lightning":
+			return SLASH_LIGHTNING
+		"dark":
+			return SLASH_DARK
+		_:
+			return null
+
+
+static func _show_painted_sword(ci: CanvasItem, tex: Texture2D, grip_y: float, ang: float) -> void:
+	var unit := 72.8 / maxf(grip_y, 1.0)
+	var top := 16.0 - grip_y * unit
+	var half := float(tex.get_width()) * unit * 0.5
+	var bottom := top + float(tex.get_height()) * unit
+	var pts := PackedVector2Array([
+		_gp(_turn(Vector2(-half, top), ang)),
+		_gp(_turn(Vector2(half, top), ang)),
+		_gp(_turn(Vector2(half, bottom), ang)),
+		_gp(_turn(Vector2(-half, bottom), ang)),
+	])
+	var white := Color(1, 1, 1, 1)
+	ci.draw_polygon(pts, PackedColorArray([white, white, white, white]), PackedVector2Array([
+		Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)
+	]), tex)
+
+
+static func paint_sword_trait(ci: CanvasItem, impact: Vector2, facing: float, step: int, life: float, element: String) -> bool:
+	var tex := _slash_art(element)
+	if tex == null or life <= 0.02:
+		return false
+	var flip := 1.0 if facing >= 0.0 else -1.0
+	var ang := -0.35
+	if step == 1:
+		ang = 0.62
+	elif step >= 2:
+		ang = 1.25
+	var grow := 0.64 + 0.36 * clampf(life, 0.0, 1.0)
+	var wide := 124.0 * grow
+	if element == "lightning":
+		wide *= 1.45
+	var tall := wide * float(tex.get_height()) / float(tex.get_width())
+	var center := impact + Vector2(16.0 * flip, -8.0)
+	var right := Vector2(cos(ang) * flip, sin(ang))
+	var up := Vector2(-right.y, right.x)
+	var hx := right * wide * 0.5
+	var hy := up * tall * 0.5
+	var u0 := 0.0 if flip >= 0.0 else 1.0
+	var u1 := 1.0 if flip >= 0.0 else 0.0
+	var ink := Color(1, 1, 1, clampf(life, 0.0, 1.0))
+	ci.draw_polygon(PackedVector2Array([
+		center - hx - hy,
+		center + hx - hy,
+		center + hx + hy,
+		center - hx + hy,
+	]), PackedColorArray([ink, ink, ink, ink]), PackedVector2Array([
+		Vector2(u0, 0.0), Vector2(u1, 0.0), Vector2(u1, 1.0), Vector2(u0, 1.0)
+	]), tex)
+	return true
+
+
 static func _show_sword(ci: CanvasItem, element: String, along: float) -> void:
 	var ang := -0.72
 	if not _gear_on:
 		ang += sin(along * TAU) * 0.2
-	if element == "fire":
-		_show_fire_paint(ci, ang)
+	var art := _blade_art(element)
+	if art != null:
+		_show_painted_sword(ci, art, _blade_grip(element), ang)
 		return
 	var tip := _turn(Vector2(0.0, -36.0), ang)
 	var left := _turn(Vector2(-7.2, 5.0), ang)
@@ -2077,28 +2174,10 @@ static func _show_sword(ci: CanvasItem, element: String, along: float) -> void:
 		body = Color("2a1834")
 		edge = Color("6a4588")
 		core = Color("d6ff6a")
-	_sword_aura(ci, element, along, ang, tip, left, right)
 	_tri(ci, tip, left, right, edge)
 	_tri(ci, tip, left.lerp(right, 0.18), left.lerp(right, 0.82), body)
 	_tri(ci, _turn(Vector2(0.0, -28.0), ang), _turn(Vector2(-2.1, 4.0), ang), _turn(Vector2(2.1, 4.0), ang), core)
 	_sword_hilt(ci, element, ang)
-
-
-static func _show_fire_paint(ci: CanvasItem, ang: float) -> void:
-	var unit := 52.0 / 907.0 * 1.4
-	var top := 16.0 - 907.0 * unit
-	var half := 160.0 * unit
-	var bottom := top + 1091.0 * unit
-	var pts := PackedVector2Array([
-		_gp(_turn(Vector2(-half, top), ang)),
-		_gp(_turn(Vector2(half, top), ang)),
-		_gp(_turn(Vector2(half, bottom), ang)),
-		_gp(_turn(Vector2(-half, bottom), ang)),
-	])
-	var white := Color(1, 1, 1, 1)
-	ci.draw_polygon(pts, PackedColorArray([white, white, white, white]), PackedVector2Array([
-		Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)
-	]), FIRE_SWORD)
 
 
 static func _sword_aura(ci: CanvasItem, element: String, along: float, ang: float, tip: Vector2, left: Vector2, right: Vector2) -> void:
@@ -2436,6 +2515,8 @@ static func _dress_mark(ci: CanvasItem, worn: String) -> void:
 static func _element_slash(ci: CanvasItem, look: Dictionary, front: Vector2, phase: String, beat: int, t: float, weapon: String) -> void:
 	var element := str(look.get("element", ""))
 	if element == "" or phase != "act" or beat != contact_beat(weapon) or t <= 0.35:
+		return
+	if paint_sword_trait(ci, front, 1.0, 0, (1.0 - t), element):
 		return
 	var tint := _element_color(element)
 	if tint.a <= 0.0:

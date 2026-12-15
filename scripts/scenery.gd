@@ -1,6 +1,17 @@
 extends Node2D
 
 const PainterScript = preload("res://scripts/painter.gd")
+const FIELD_ART: Array[Texture2D] = [
+	preload("res://art/fields/band0.jpg"),
+	preload("res://art/fields/band1.jpg"),
+	preload("res://art/fields/band2.jpg"),
+	preload("res://art/fields/band3.jpg"),
+	preload("res://art/fields/band4.jpg"),
+	preload("res://art/fields/band5.jpg"),
+	preload("res://art/fields/band6.jpg"),
+]
+# Painted road centers, as a fraction of the picture height.
+const FIELD_ROADS: Array[float] = [0.379, 0.571, 0.777]
 
 var stars: PackedVector2Array = PackedVector2Array()
 var ash: Array = []
@@ -118,7 +129,62 @@ func _band(level: int) -> int:
 	return 6
 
 
+func _field_art(level: int) -> Texture2D:
+	if FIELD_ART.is_empty():
+		return null
+	var index := clampi(int((level - 1) / 10), 0, FIELD_ART.size() - 1)
+	return FIELD_ART[index]
+
+
+func _field_src(t: float, dst: Array[float], src: Array[float]) -> float:
+	var i := 0
+	while i < dst.size() - 1:
+		var a: float = dst[i]
+		var b: float = dst[i + 1]
+		if t <= b or i == dst.size() - 2:
+			var span := maxf(b - a, 0.0001)
+			var u := clampf((t - a) / span, 0.0, 1.0)
+			return lerpf(src[i], src[i + 1], u)
+		i += 1
+	return 1.0
+
+
+func _paint_field_art(ci: CanvasItem, info: Dictionary, art: Texture2D) -> void:
+	var size: Vector2 = info["size"]
+	var lanes: Array = info["lane_ys"]
+	var dst: Array[float] = [0.0]
+	for road_y in lanes:
+		dst.append(clampf(float(road_y) / size.y, 0.02, 0.98))
+	dst.append(1.0)
+	var src: Array[float] = [0.0]
+	for road in FIELD_ROADS:
+		src.append(road)
+	src.append(1.0)
+	if dst.size() != src.size():
+		ci.draw_texture_rect(art, Rect2(Vector2.ZERO, size), false)
+		return
+	var strips := 72
+	var tw := float(art.get_width())
+	var th := float(art.get_height())
+	var i := 0
+	while i < strips:
+		var t0 := float(i) / float(strips)
+		var t1 := float(i + 1) / float(strips)
+		var s0 := _field_src(t0, dst, src)
+		var s1 := _field_src(t1, dst, src)
+		ci.draw_texture_rect_region(
+			art,
+			Rect2(0.0, t0 * size.y, size.x, (t1 - t0) * size.y + 1.0),
+			Rect2(0.0, s0 * th, tw, maxf((s1 - s0) * th, 1.0))
+		)
+		i += 1
+
+
 func _paint_field(ci: CanvasItem, info: Dictionary, level: int) -> void:
+	var art := _field_art(level)
+	if art != null:
+		_paint_field_art(ci, info, art)
+		return
 	var size: Vector2 = info["size"]
 	var lanes: Array = info["lane_ys"]
 	var horizon: float = float(lanes[0]) - 28.0

@@ -279,7 +279,8 @@ func _process(delta: float) -> void:
 	if slash > 0.0 or flash > 0.02:
 		queue_redraw()
 	if _slash_fx != null:
-		if slash > 0.0:
+		var sword_moving := alive and pending_kind == "sword" and act < 0.98
+		if slash > 0.0 or sword_moving:
 			_slash_fx.visible = true
 			_slash_fx.queue_redraw()
 		elif _slash_fx.visible:
@@ -888,6 +889,7 @@ func _build_picture() -> void:
 	_slash_fx.host = self
 	_slash_fx.z_as_relative = false
 	_slash_fx.z_index = 520
+	_slash_fx.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_slash_fx.visible = false
 	add_child(_slash_fx)
 	_fire = EnhanceFire.new()
@@ -1201,13 +1203,26 @@ func _draw() -> void:
 
 
 func _paint_slash(ci: CanvasItem) -> void:
-	if slash <= 0.0 or not alive:
+	if not alive:
 		return
-	var life: float = clampf(slash / maxf(slash_full, 0.01), 0.0, 1.0)
+	var moving := pending_kind == "sword" and act < 0.98
+	var fading := slash > 0.0
+	if not moving and not fading:
+		return
+	var life := 0.0
+	var step := swing_hit
+	if fading:
+		life = clampf(slash / maxf(slash_full, 0.01), 0.0, 1.0)
+		step = slash_side
+	else:
+		life = clampf((1.0 - act) * 1.15, 0.18, 0.82)
 	var impact := Vector2(facing * 34.0, -18.0)
-	if slash_on_target:
+	if fading and slash_on_target:
 		impact = to_local(slash_at) + Vector2(0.0, -18.0)
-	Painter.paint_outward_slash(ci, impact, facing, slash_side, life, slash_ink)
+	var element := str(look.get("element", ""))
+	if Painter.paint_sword_trait(ci, impact, facing, step, life, element):
+		return
+	Painter.paint_outward_slash(ci, impact, facing, step, life, _slash_color())
 
 
 func _sync_ailment() -> void:
