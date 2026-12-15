@@ -277,6 +277,7 @@ var skills_ready: bool = false
 var skill_winds: Array = []
 var cold_roads: Array = []
 var slash_fx: Array = []
+var shake: float = 0.0
 var bursts: Array = []
 var frost_casts: Array = []
 var frost_audio: Array = []
@@ -893,9 +894,24 @@ func _layout_hud() -> void:
 		home_btn.add_theme_font_size_override("font_size", 20)
 
 
+func bump_hit(power: float) -> void:
+	shake = maxf(shake, clampf(power, 0.0, 1.2))
+
+
+func _tick_shake(delta: float) -> void:
+	if shake <= 0.0:
+		if position != Vector2.ZERO:
+			position = Vector2.ZERO
+		return
+	shake = maxf(0.0, shake - delta * 7.0)
+	var mag := shake * 8.0
+	position = Vector2(sin(battle_time * 68.0) * mag, cos(battle_time * 53.0) * mag * 0.45)
+
+
 func _process(delta: float) -> void:
 	texts_this_frame = 0
 	battle_time += delta
+	_tick_shake(delta)
 	if ex_aiming and (finished or paused):
 		ex_aiming = false
 	if ex_aiming:
@@ -1828,8 +1844,7 @@ func apply_blade() -> void:
 		return
 	var factor := rank_factor("hero", int(who.side))
 	who.sword_damage = 44.0 * factor * maxf(sword_scale, 1.0)
-	if blade_element != "":
-		who.look["element"] = blade_element
+	who.look["element"] = blade_element
 	who.look["held"] = held_arms.duplicate(true)
 
 

@@ -1655,6 +1655,7 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 			_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(0.82, 0.23, 0.2, (1.0 - t) * 0.85), 3.0)
 		_element_slash(ci, look, front, phase, beat, t, weapon)
 		_dress_mark(ci, worn)
+		_swing_ghost(ci, rear, tip, look, phase, beat)
 		_show_held(ci, look, rear, front, tip)
 		_tilt = 0.0
 		return
@@ -1670,6 +1671,7 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 			_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(0.77, 0.27, 0.21, (1.0 - t) * 0.85), 3.0)
 		_element_slash(ci, look, front, phase, beat, t, weapon)
 		_dress_mark(ci, worn)
+		_swing_ghost(ci, rear, tip, look, phase, beat)
 		_show_held(ci, look, rear, front, tip)
 		_tilt = 0.0
 		return
@@ -1679,6 +1681,7 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 			_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(0.82, 0.23, 0.2, (1.0 - t) * 0.85), 3.0)
 		_element_slash(ci, look, front, phase, beat, t, weapon)
 		_dress_mark(ci, worn)
+		_swing_ghost(ci, rear, tip, look, phase, beat)
 		_show_held(ci, look, rear, front, tip)
 		_tilt = 0.0
 		return
@@ -1702,6 +1705,7 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		_paint_hero_art(ci, _sword_slot(pose, phase, beat, clock))
 		_dress_mark(ci, worn)
 		_element_slash(ci, look, front, phase, beat, t, weapon)
+		_swing_ghost(ci, rear, tip, look, phase, beat)
 		_show_held(ci, look, rear, front, tip)
 		_tilt = 0.0
 		return
@@ -1728,8 +1732,11 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	_arm(ci, chest + Vector2(5.0, -4.0), front, skin, sleeve, 2.9)
 	_dot(ci, front, 2.2, skin)
 	if hold_gear and paint == "hero":
+		_swing_ghost(ci, rear, tip, look, phase, beat)
 		_show_held(ci, look, rear, front, tip)
 	else:
+		if paint == "hero":
+			_swing_ghost(ci, rear, tip, look, phase, beat)
 		_tool(ci, cycle, phase, beat, t, chest, rear, front, tip, ground, trim, cloth)
 	if phase == "act" and beat == contact_beat(weapon) and t > 0.35 and not _is_quiet(cycle):
 		var alpha := (1.0 - t) * 0.8
@@ -1830,6 +1837,49 @@ static func _show_stowed(ci: CanvasItem, look: Dictionary, chest: Vector2) -> vo
 		return
 	var shoulder := chest + Vector2(-18.0, 0.0)
 	_plant_weapon(ci, item, shoulder, shoulder + Vector2(-4.0, -28.0), true)
+
+
+static func _after_ink(element: String) -> Color:
+	match element:
+		"fire":
+			return Color("ff2d22")
+		"ice":
+			return Color("8fd4ff")
+		"lightning":
+			return Color("ffe14a")
+		"dark":
+			return Color("c084fc")
+		_:
+			return Color("fff3c4")
+
+
+static func _swing_ghost(ci: CanvasItem, hand: Vector2, tip: Vector2, look: Dictionary, phase: String, beat: int) -> void:
+	if phase != "act":
+		return
+	var aim := tip - hand
+	if aim.length() < 6.0:
+		return
+	var ink := _after_ink(str(look.get("element", "")))
+	var n := aim.normalized()
+	var sign := -1.0 if beat % 2 == 0 else 1.0
+	var side := Vector2(-n.y, n.x) * sign
+	var back := tip - n * aim.length() * 0.62 + side * 7.0
+	var mid := tip - n * aim.length() * 0.32 + side * 3.5
+	_blade_streak(ci, tip - n * 3.0, back, Color(ink.r, ink.g, ink.b, 0.32))
+	_blade_streak(ci, tip - n * 1.5, mid, Color(ink.r, ink.g, ink.b, 0.5))
+
+
+static func _blade_streak(ci: CanvasItem, hand: Vector2, tip: Vector2, ink: Color) -> void:
+	var span := tip - hand
+	if span.length() < 1.0 or ink.a <= 0.01:
+		return
+	var side := Vector2(-span.y, span.x).normalized()
+	ci.draw_colored_polygon(PackedVector2Array([
+		hand + side * 1.5,
+		hand - side * 1.5,
+		tip - side * 0.4,
+		tip + side * 0.4,
+	]), ink)
 
 
 static func _show_held(ci: CanvasItem, look: Dictionary, rear: Vector2, front: Vector2, tip: Vector2) -> void:
@@ -2491,6 +2541,8 @@ static func _is_quiet(cycle: String) -> bool:
 static func _cycle_id(paint: String, weapon: String) -> String:
 	if weapon == "bow" or weapon == "crossbow":
 		return weapon
+	if paint == "hero":
+		return "hero_blade"
 	match paint:
 		"horse":
 			return "horse"
@@ -2567,14 +2619,14 @@ static func _motion(phase: String, t: float, clock: float, cycle: String, beat: 
 			elif cycle == "horse":
 				step = sin(clock * 8.0)
 		"hurt":
-			lean = lerpf(-2.0, lean, t)
-			squat = lerpf(5.0, squat, t)
-			step = lerpf(-0.7, 0.0, t)
-			tilt = lerpf(-0.62, tilt, t)
+			lean = lerpf(-10.0, lean, t)
+			squat = lerpf(10.0, squat, t)
+			step = lerpf(-1.6, 0.0, t)
+			tilt = lerpf(-1.05, tilt, t)
 			breath = 0.0
-			rear = Vector2(-8.0, 8.0).lerp(rear, t)
-			front = Vector2(2.0, 8.0).lerp(front, t)
-			tip = Vector2(4.0, 12.0).lerp(tip, t)
+			rear = Vector2(-14.0, 12.0).lerp(rear, t)
+			front = Vector2(-2.0, 12.0).lerp(front, t)
+			tip = Vector2(-4.0, 16.0).lerp(tip, t)
 		"tale":
 			return _tale(tale, t, clock)
 		"fall":
@@ -3057,6 +3109,14 @@ static func _frames(cycle: String) -> Array:
 				_f(-6, 0, 16, -2, 5, -1, -1, 0.2, 0.05, -0.1, -1),
 				_f(-5, 2, 15, 1, 5, 1, 0, 0, 0.05, -0.06, -1.5),
 				_f(2, 12, 6, 12, 4, 12, 0, 0.2, 0.05, 0.02),
+			]
+		"hero_blade":
+			return [
+				_f(-8, -4, 0, -8, -16, -40, -3, 1.1, -0.55, -0.36),
+				_f(10, 6, 16, 8, 46, 14, 7, 0.1, 1.05, 0.34),
+				_f(2, -14, 6, -10, 20, -38, -4, 1.0, -0.6, -0.4),
+				_f(14, 4, 18, 8, 42, 18, 8, 0.05, 1.15, 0.36),
+				_f(3, 11, 9, 5, 14, 20, 1, 0, 0.12, 0.05),
 			]
 		"katana", "dagger":
 			return [

@@ -310,7 +310,7 @@ func take_damage(amount: float, quiet: bool = false, from_id: String = "", from_
 		if absorb_left < 0.0:
 			absorb_left = 5.0
 		absorb_pool += amount
-		flash = 0.16
+		flash = 0.26
 		hurt = 1.0
 		battle.register_damage()
 		if battle.has_method("note_harm"):
@@ -321,7 +321,7 @@ func take_damage(amount: float, quiet: bool = false, from_id: String = "", from_
 			Sfx.play("hit", randf_range(0.92, 1.08), -10.0)
 		return true
 	hp -= amount
-	flash = 0.16
+	flash = 0.26
 	hurt = 1.0
 	lunge = maxf(lunge, 0.2)
 	battle.register_damage()
@@ -343,6 +343,28 @@ func take_damage(amount: float, quiet: bool = false, from_id: String = "", from_
 	return true
 
 
+func flinch() -> void:
+	if not alive:
+		return
+	flash = maxf(flash, 0.22)
+	hurt = maxf(hurt, 0.9)
+	queue_redraw()
+
+
+func _draw() -> void:
+	if flash <= 0.05 or not alive:
+		return
+	var ring := clampf(flash / 0.26, 0.0, 1.0)
+	draw_arc(Vector2(0, -22), 16.0 + (1.0 - ring) * 14.0, 0.0, TAU, 14, Color(1, 1, 1, ring * 0.9), 2.4)
+	draw_circle(Vector2(0, -18), 5.0 * ring, Color(1, 1, 1, ring * 0.55))
+	var i := 0
+	while i < 5:
+		var ang := -0.8 + float(i) * 0.55
+		var tip := Vector2(cos(ang), sin(ang)) * (12.0 + float(i) * 3.0) * ring
+		draw_line(Vector2(0, -18), Vector2(0, -18) + tip, Color(1, 1, 1, ring * 0.8), 1.6)
+		i += 1
+
+
 func _share_magic(amount: float, from_id: String) -> void:
 	if web_left <= 0.0 or amount <= 0.0:
 		return
@@ -362,13 +384,15 @@ func _report_down() -> void:
 
 func _process(delta: float) -> void:
 	flash = maxf(0.0, flash - delta)
+	if flash > 0.02:
+		queue_redraw()
 	heal_flash = maxf(0.0, heal_flash - delta)
 	cast_t = maxf(0.0, cast_t - delta)
 	lunge = maxf(0.0, lunge - delta * 3.2)
 	var cycle := Painter.cycle_time(str(data.get("paint", "")))
 	act = maxf(0.0, act - delta / cycle)
 	debut = maxf(0.0, debut - delta)
-	hurt = maxf(0.0, hurt - delta / 0.34)
+	hurt = maxf(0.0, hurt - delta / 0.48)
 	if battle != null and battle.puppet:
 		if not alive:
 			fall_t += delta
@@ -2026,6 +2050,9 @@ func _place_sprite() -> void:
 		lift -= 46.0
 	var shift := _body_shift(sc)
 	var pos := Vector2(0.0, bob + shift + lift)
+	if alive and hurt > 0.0:
+		pos.x -= facing * hurt * 16.0
+		pos.y -= hurt * 5.0
 	if zap_t > 0.02 and alive:
 		pos.x += sin(bob_time * 74.0) * 2.6
 		pos.y += cos(bob_time * 57.0) * 1.8
@@ -2034,14 +2061,17 @@ func _place_sprite() -> void:
 	var face := sc
 	if facing < 0.0:
 		face = -sc
-	var scl := Vector2(face, sc)
+	var punch := hurt if alive else 0.0
+	var scl := Vector2(face * (1.0 + punch * 0.14), sc * (1.0 - punch * 0.1))
 	if _body_sprite.scale != scl:
 		_body_sprite.scale = scl
 
 
 func _tint_sprite() -> void:
 	var tint := Color(1.0, 1.0, 1.0, 1.0)
-	if hurt > 0.0 or numb > 0.0:
+	if flash > 0.12:
+		tint = Color(1.0, 1.0, 1.0, 1.0)
+	elif hurt > 0.0 or numb > 0.0:
 		tint = Color(1.0, 0.58, 0.54, 1.0)
 	if zap_t > 0.02:
 		tint = tint.lerp(Color(0.72, 0.9, 1.0, 1.0), clampf(zap_t / 0.48, 0.0, 1.0))
@@ -2049,7 +2079,7 @@ func _tint_sprite() -> void:
 		_body_sprite.modulate = tint
 	var wash := 0.0
 	if flash > 0.04:
-		wash = clampf(flash * 4.0, 0.0, 0.72)
+		wash = clampf((flash - 0.02) / 0.1, 0.0, 1.0)
 	if _flash_mat != null and absf(wash - _shown_wash) > 0.03:
 		_shown_wash = wash
 		_flash_mat.set_shader_parameter("wash", wash)
