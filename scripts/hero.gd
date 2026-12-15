@@ -61,6 +61,11 @@ var net_step: bool = false
 var winding: bool = false
 var strike_sent: bool = false
 var combo_step: int = -1
+var combo_next: int = 0
+var combo_window: float = 0.0
+var swing_hit: int = 0
+var sword_queued: bool = false
+var sword_was: bool = false
 var combo_paid: float = 0.0
 var combo_locked: bool = false
 var combo_gate: bool = false
@@ -241,6 +246,11 @@ func _go_down() -> void:
 	hp = 0.0
 	blaze = 0.0
 	blaze_clock = 0.0
+	combo_next = 0
+	combo_window = 0.0
+	combo_paid = 0.0
+	combo_step = -1
+	sword_queued = false
 	down_timer = RESPAWN
 	dragging = false
 	home_lock = 0.0
@@ -254,9 +264,17 @@ func _process(delta: float) -> void:
 	if act_hold > 0.0:
 		act_hold = maxf(0.0, act_hold - delta)
 	else:
-		var swing := 1.0 if pending_kind == "sword" and winding else 0.92
+		var swing := 0.36 if pending_kind == "sword" and winding else 0.92
 		act = maxf(0.0, act - delta / swing)
 	hurt = maxf(0.0, hurt - delta / 0.48)
+	if alive and combo_window > 0.0 and (battle == null or (not battle.paused and not battle.finished)):
+		combo_window = maxf(0.0, combo_window - delta)
+		if combo_window <= 0.0 and not winding:
+			combo_next = 0
+			combo_paid = 0.0
+			combo_locked = false
+			combo_gate = false
+			combo_foe = null
 	slash = maxf(0.0, slash - delta)
 	if slash > 0.0 or flash > 0.02:
 		queue_redraw()
@@ -381,7 +399,6 @@ func _combat(delta: float) -> void:
 	sword_cd -= delta * rate
 	shoot_cd -= delta * rate
 	_land_hero()
-	_chain_combo()
 	if battle != null and battle.has_method("gagged") and battle.gagged(self):
 		winding = false
 		strike_sent = true
@@ -391,22 +408,22 @@ func _combat(delta: float) -> void:
 		facing = -1.0 if foe.position.x < position.x else 1.0
 	else:
 		facing = 1.0 if side == 0 else -1.0
-	var want_sword := pointer_sword or bot_sword or (not bot and Input.is_action_pressed("sword"))
 	var want_shoot := pointer_shoot or bot_shoot or (not bot and Input.is_action_pressed("shoot"))
+	var sword_held := bot_sword if bot else (pointer_sword or Input.is_action_pressed("sword"))
+	if not bot:
+		if sword_held and not sword_was:
+			sword_queued = true
+		sword_was = sword_held
+	elif bot_sword:
+		sword_queued = true
+	else:
+		sword_queued = false
 	if winding:
 		return
-	if want_sword and sword_cd <= 0.0:
-		sword_cd = sword_interval
-		act = 1.0
-		winding = true
-		strike_sent = false
-		combo_step = -1
-		combo_paid = 0.0
-		combo_locked = false
-		combo_gate = false
-		combo_foe = null
-		act_tool = "katana"
-		pending_kind = "sword"
+	if sword_queued and sword_cd <= 0.0:
+		if not bot:
+			sword_queued = false
+		_begin_sword()
 	elif want_shoot and shoot_cd <= 0.0:
 		shoot_cd = shoot_interval
 		act = 1.0
@@ -466,52 +483,40 @@ func _land_hero() -> void:
 		battle.arm_strike(null, -2)
 
 
-func _land_combo() -> void:
-	var mark := _sword_mark()
-	if mark < 0 or mark <= combo_step:
-		return
-	var full := _sword_power(false)
-	while combo_step < mark:
-		combo_step += 1
-		_sword_connect(combo_step, full)
-	if combo_step >= 2:
-		strike_sent = true
-
-
-func _chain_combo() -> void:
-	if not winding or pending_kind != "sword" or combo_step < 2 or act > 0.1:
-		return
-	var want_sword := pointer_sword or bot_sword or (not bot and Input.is_action_pressed("sword"))
-	if not want_sword or sword_cd > 0.0:
-		return
-	sword_cd = sword_interval
+func _begin_sword() -> void:
+	sword_cd = 0.30
 	act = 1.0
 	act_hold = 0.0
+	winding = true
 	strike_sent = false
+	swing_hit = combo_next
+	if swing_hit == 0:
+		combo_paid = 0.0
+		combo_locked = false
+		combo_gate = false
+		combo_foe = null
 	combo_step = -1
-	combo_paid = 0.0
-	combo_locked = false
-	combo_gate = false
-	combo_foe = null
+	act_tool = "katana"
+	pending_kind = "sword"
 
 
-func _sword_mark() -> int:
-	var clock := _act_clock()
-	var beat := int(clock.x)
-	var along := clock.y
-	if beat <= 0:
-		if along >= 0.62:
-			return 0
-		return -1
-	if beat == 1:
-		if along >= 0.68:
-			return 1
-		return 0
-	if beat == 2:
-		if along >= 0.74:
-			return 2
-		return 1
-	return 2
+func _land_combo() -> void:
+	if strike_sent:
+		return
+	var u := 1.0 - clampf(act, 0.0, 1.0)
+	if u < 0.5:
+		return
+	strike_sent = true
+	var full := _sword_power(false)
+	combo_step = swing_hit
+	_sword_connect(swing_hit, full)
+	combo_next = (swing_hit + 1) % 3
+	combo_window = 2.0
+	if combo_next == 0:
+		combo_paid = 0.0
+		combo_locked = false
+		combo_gate = false
+		combo_foe = null
 
 
 func _sword_power(boosted: bool) -> float:
@@ -538,7 +543,7 @@ func _sword_connect(step: int, full: float) -> void:
 		pitch = 0.98
 		volume = -5.0
 		shake = 0.55
-		act_hold = 0.13
+		act_hold = 0.06
 		slash = 0.2
 		if root_left <= 0.0:
 			position.x = clampf(position.x + facing * 28.0, min_x, max_x)
@@ -546,10 +551,10 @@ func _sword_connect(step: int, full: float) -> void:
 		pitch = 0.82
 		volume = -2.0
 		shake = 1.25
-		act_hold = 0.18
+		act_hold = 0.08
 		slash = 0.26
 	else:
-		act_hold = 0.11
+		act_hold = 0.05
 		slash = 0.18
 	slash_full = slash
 	Sfx.play(Painter.hit_id("katana"), pitch, volume)
@@ -1010,6 +1015,13 @@ func _sheet_look() -> Dictionary:
 
 
 func _hero_slot() -> int:
+	if act > 0.0 and alive and pending_kind == "sword":
+		var u := 1.0 - clampf(act, 0.0, 1.0)
+		if swing_hit <= 0:
+			return 4
+		if swing_hit == 1:
+			return 5
+		return 6 if u < 0.55 else 7
 	if act > 0.0 and alive:
 		var wind := 1.0 - clampf(act, 0.0, 1.0)
 		var beat := mini(3, int(wind * 4.0))
@@ -1020,26 +1032,55 @@ func _hero_slot() -> int:
 	return 0
 
 
+func _painted_hero() -> bool:
+	return str(look.get("paint", "")) == "hero" and str(look.get("dress", "")) == ""
+
+
+func _paint_tex() -> Texture2D:
+	if act > 0.0 and alive and pending_kind == "sword":
+		var u := 1.0 - clampf(act, 0.0, 1.0)
+		var frame := mini(3, int(u * 4.0))
+		return Painter.hero_swing(swing_hit, frame)
+	if stepping and alive:
+		var stride := fposmod(bob_time * 8.0, TAU) / TAU
+		return Painter.hero_walk(clampi(int(stride * 4.0), 0, 3))
+	return Painter.hero_walk(0)
+
+
 func _sync_body() -> void:
 	if _body == null:
 		return
-	var sheet_look: Dictionary = _sheet_look()
-	var key := FrameBake.make_key(sheet_look, 0)
-	if key != _sheet_key:
+	if _painted_hero():
+		_body.region_enabled = false
+		_body.offset = Vector2(-190.0, -304.286)
+		var frame_tex := _paint_tex()
+		if _body.texture != frame_tex:
+			_body.texture = frame_tex
 		_sheet = null
-		_body.texture = null
-		_sheet_key = key
 		_slot = -1
-	if _sheet == null:
-		var tex := FrameBake.request(self, key, sheet_look, 0)
-		if tex != null:
-			_sheet = tex
-			_body.texture = tex
+	else:
+		if not _body.region_enabled:
+			_body.region_enabled = true
+			_body.offset = FrameBake.offset()
+			_sheet = null
 			_slot = -1
-	var slot := _hero_slot()
-	if _sheet != null and slot != _slot:
-		_slot = slot
-		_body.region_rect = FrameBake.region(slot)
+		var sheet_look: Dictionary = _sheet_look()
+		var key := FrameBake.make_key(sheet_look, 0)
+		if key != _sheet_key:
+			_sheet = null
+			_body.texture = null
+			_sheet_key = key
+			_slot = -1
+		if _sheet == null:
+			var tex := FrameBake.request(self, key, sheet_look, 0)
+			if tex != null:
+				_sheet = tex
+				_body.texture = tex
+				_slot = -1
+		var slot := _hero_slot()
+		if _sheet != null and slot != _slot:
+			_slot = slot
+			_body.region_rect = FrameBake.region(slot)
 	var bob := 0.0
 	if stepping and alive:
 		bob = sin(bob_time * 8.0) * 1.5
@@ -1057,14 +1098,15 @@ func _sync_body() -> void:
 		pos.y += cos(bob_time * 57.0) * 1.8
 	if _body.position != pos:
 		_body.position = pos
-	var face := HERO_SCALE
+	var fit := 168.0 / 380.0 if _painted_hero() else 1.0
+	var face := HERO_SCALE * fit
 	if facing < 0.0:
-		face = -HERO_SCALE
+		face = -face
 	var punch := 0.0
 	if alive and hurt > 0.0:
 		punch = hurt
 	var pop := surge * 0.07
-	var scl := Vector2(face * (1.0 + punch * 0.12 + pop), HERO_SCALE * (1.0 - punch * 0.1 + pop))
+	var scl := Vector2(face * (1.0 + punch * 0.12 + pop), HERO_SCALE * fit * (1.0 - punch * 0.1 + pop))
 	if _body.scale != scl:
 		_body.scale = scl
 	var tint := Color(1.0, 1.0, 1.0, 1.0)
