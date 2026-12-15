@@ -1675,6 +1675,11 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		_paint_hero_art(ci, _sword_slot(pose, phase, beat, clock))
 		_tilt = 0.0
 		return
+	if paint == "sword" and worn == "" and not bool(look.get("sheet", false)):
+		_tilt = 0.0
+		_paint_ronin_art(ci, _sword_slot(pose, phase, beat, clock))
+		_tilt = 0.0
+		return
 	if paint == "hero" and bool(look.get("sheet", false)):
 		_paint_hero(ci, chest, rear, front, tip, step, ground, phase, beat, t, cycle, snap, flash)
 		_dress_mark(ci, worn)
@@ -3298,6 +3303,27 @@ static func hero_walk(slot: int) -> Texture2D:
 static func hero_swing(hit: int, frame: int) -> Texture2D:
 	var index := clampi(hit, 0, 2) * 4 + clampi(frame, 0, 3)
 	return HERO_SWING[index]
+
+
+const RONIN_ART = [
+	preload("res://art/ronin/f0.png"),
+	preload("res://art/ronin/f1.png"),
+	preload("res://art/ronin/f2.png"),
+	preload("res://art/ronin/f1.png"),
+	preload("res://art/ronin/a0.png"),
+	preload("res://art/ronin/a1.png"),
+	preload("res://art/ronin/b1.png"),
+	preload("res://art/ronin/c2.png"),
+]
+
+
+static func _paint_ronin_art(ci: CanvasItem, slot: int) -> void:
+	var tex: Texture2D = RONIN_ART[clampi(slot, 0, 7)]
+	var dest_h := 168.0
+	var dest_w := dest_h * float(tex.get_width()) / float(tex.get_height())
+	var feet := Vector2(190.0, 345.0) * (dest_h / 380.0)
+	var origin := Vector2(0.0, 18.0) - feet
+	ci.draw_texture_rect(tex, Rect2(origin, Vector2(dest_w, dest_h)), false)
 
 
 static func _sword_slot(pose: Dictionary, phase: String, beat: int, clock: float) -> int:
