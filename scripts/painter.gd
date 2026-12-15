@@ -12,6 +12,7 @@ static var school_on: Dictionary = {}
 static var night_on: Dictionary = {}
 static var hero_dress: String = ""
 static var paints: int = 0
+const FIRE_SWORD: Texture2D = preload("res://art/weapons/fire_sword.png")
 
 
 static func as_monster(look: Dictionary) -> Dictionary:
@@ -1910,6 +1911,9 @@ static func _show_sword(ci: CanvasItem, element: String, along: float) -> void:
 	var ang := -0.72
 	if not _gear_on:
 		ang += sin(along * TAU) * 0.2
+	if element == "fire":
+		_show_fire_paint(ci, ang)
+		return
 	var tip := _turn(Vector2(0.0, -36.0), ang)
 	var left := _turn(Vector2(-7.2, 5.0), ang)
 	var right := _turn(Vector2(7.2, 5.0), ang)
@@ -1937,6 +1941,23 @@ static func _show_sword(ci: CanvasItem, element: String, along: float) -> void:
 	_tri(ci, tip, left.lerp(right, 0.18), left.lerp(right, 0.82), body)
 	_tri(ci, _turn(Vector2(0.0, -28.0), ang), _turn(Vector2(-2.1, 4.0), ang), _turn(Vector2(2.1, 4.0), ang), core)
 	_sword_hilt(ci, element, ang)
+
+
+static func _show_fire_paint(ci: CanvasItem, ang: float) -> void:
+	var unit := 52.0 / 907.0 * 1.4
+	var top := 16.0 - 907.0 * unit
+	var half := 160.0 * unit
+	var bottom := top + 1091.0 * unit
+	var pts := PackedVector2Array([
+		_gp(_turn(Vector2(-half, top), ang)),
+		_gp(_turn(Vector2(half, top), ang)),
+		_gp(_turn(Vector2(half, bottom), ang)),
+		_gp(_turn(Vector2(-half, bottom), ang)),
+	])
+	var white := Color(1, 1, 1, 1)
+	ci.draw_polygon(pts, PackedColorArray([white, white, white, white]), PackedVector2Array([
+		Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)
+	]), FIRE_SWORD)
 
 
 static func _sword_aura(ci: CanvasItem, element: String, along: float, ang: float, tip: Vector2, left: Vector2, right: Vector2) -> void:
