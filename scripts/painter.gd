@@ -1651,9 +1651,6 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		snap = tip.x - chest.x
 	if worn == "night" and paint == "hero":
 		_paint_night(ci, chest, rear, front, tip, step, ground, phase, beat, t, cycle, flash)
-		if phase == "act" and beat == contact_beat(weapon) and t > 0.35 and not _is_quiet(cycle):
-			_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(0.82, 0.23, 0.2, (1.0 - t) * 0.85), 3.0)
-		_element_slash(ci, look, front, phase, beat, t, weapon)
 		_dress_mark(ci, worn)
 		_swing_ghost(ci, rear, tip, look, phase, beat)
 		_show_held(ci, look, rear, front, tip)
@@ -1667,9 +1664,6 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		return
 	if worn == "school":
 		_paint_school(ci, chest, rear, front, tip, step, ground, phase, beat, t, cycle, flash, weapon, mount, trim, paint)
-		if phase == "act" and beat == contact_beat(weapon) and t > 0.35 and not _is_quiet(cycle):
-			_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(0.77, 0.27, 0.21, (1.0 - t) * 0.85), 3.0)
-		_element_slash(ci, look, front, phase, beat, t, weapon)
 		_dress_mark(ci, worn)
 		_swing_ghost(ci, rear, tip, look, phase, beat)
 		_show_held(ci, look, rear, front, tip)
@@ -1677,9 +1671,6 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		return
 	if paint == "hero" and bool(look.get("sheet", false)):
 		_paint_hero(ci, chest, rear, front, tip, step, ground, phase, beat, t, cycle, snap, flash)
-		if phase == "act" and beat == contact_beat(weapon) and t > 0.35 and not _is_quiet(cycle):
-			_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(0.82, 0.23, 0.2, (1.0 - t) * 0.85), 3.0)
-		_element_slash(ci, look, front, phase, beat, t, weapon)
 		_dress_mark(ci, worn)
 		_swing_ghost(ci, rear, tip, look, phase, beat)
 		_show_held(ci, look, rear, front, tip)
@@ -1704,7 +1695,6 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		_ellipse(ci, Vector2(0.0, 22.0), 16.0, 4.2, Color(0.12, 0.18, 0.1, 0.28))
 		_paint_hero_art(ci, _sword_slot(pose, phase, beat, clock))
 		_dress_mark(ci, worn)
-		_element_slash(ci, look, front, phase, beat, t, weapon)
 		_swing_ghost(ci, rear, tip, look, phase, beat)
 		_show_held(ci, look, rear, front, tip)
 		_tilt = 0.0
@@ -1738,10 +1728,11 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		if paint == "hero":
 			_swing_ghost(ci, rear, tip, look, phase, beat)
 		_tool(ci, cycle, phase, beat, t, chest, rear, front, tip, ground, trim, cloth)
-	if phase == "act" and beat == contact_beat(weapon) and t > 0.35 and not _is_quiet(cycle):
+	if paint != "hero" and phase == "act" and beat == contact_beat(weapon) and t > 0.35 and not _is_quiet(cycle):
 		var alpha := (1.0 - t) * 0.8
 		_arc(ci, front, 16.0 + t * 12.0, -1.15, 0.95, 14, Color(trim.r, trim.g, trim.b, alpha), 3.0)
-	_element_slash(ci, look, front, phase, beat, t, weapon)
+	if paint != "hero":
+		_element_slash(ci, look, front, phase, beat, t, weapon)
 	_dress_mark(ci, worn)
 	_tilt = 0.0
 
@@ -1861,7 +1852,7 @@ static func _swing_ghost(ci: CanvasItem, hand: Vector2, tip: Vector2, look: Dict
 		return
 	var ink := _after_ink(str(look.get("element", "")))
 	var n := aim.normalized()
-	var sign := -1.0 if beat % 2 == 0 else 1.0
+	var sign := -1.0 if beat == 0 or beat == 2 else 1.0
 	var side := Vector2(-n.y, n.x) * sign
 	var back := tip - n * aim.length() * 0.62 + side * 7.0
 	var mid := tip - n * aim.length() * 0.32 + side * 3.5
@@ -3112,11 +3103,11 @@ static func _frames(cycle: String) -> Array:
 			]
 		"hero_blade":
 			return [
-				_f(-8, -4, 0, -8, -16, -40, -3, 1.1, -0.55, -0.36),
-				_f(10, 6, 16, 8, 46, 14, 7, 0.1, 1.05, 0.34),
-				_f(2, -14, 6, -10, 20, -38, -4, 1.0, -0.6, -0.4),
-				_f(14, 4, 18, 8, 42, 18, 8, 0.05, 1.15, 0.36),
-				_f(3, 11, 9, 5, 14, 20, 1, 0, 0.12, 0.05),
+				_f(-6, 4, 12, 1, 40, 2, -2, 0.4, -0.2, -0.08),
+				_f(-10, 2, -2, 0, -16, 1, 0, 0.3, 0.05, -0.04),
+				_f(10, 8, 18, 12, 48, 30, 10, 0.2, 1.55, 0.46),
+				_f(-2, -14, 2, -18, 2, -50, -4, 0.5, 0.25, -0.5),
+				_f(2, 12, 4, 16, 3, 74, 3, 8.0, 0.2, 0.08),
 			]
 		"katana", "dagger":
 			return [

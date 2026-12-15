@@ -66,6 +66,7 @@ var combo_locked: bool = false
 var combo_gate: bool = false
 var combo_foe = null
 var slash_side: int = 0
+var slash_full: float = 0.26
 var slash_ink: Color = Color("fff3c4")
 var slash_at: Vector2 = Vector2.ZERO
 var slash_on_target: bool = false
@@ -252,7 +253,8 @@ func _process(delta: float) -> void:
 	if act_hold > 0.0:
 		act_hold = maxf(0.0, act_hold - delta)
 	else:
-		act = maxf(0.0, act - delta / 0.92)
+		var swing := 0.84 if pending_kind == "sword" and winding else 0.92
+		act = maxf(0.0, act - delta / swing)
 	hurt = maxf(0.0, hurt - delta / 0.48)
 	slash = maxf(0.0, slash - delta)
 	if slash > 0.0 or flash > 0.02:
@@ -372,6 +374,7 @@ func _combat(delta: float) -> void:
 	sword_cd -= delta * rate
 	shoot_cd -= delta * rate
 	_land_hero()
+	_chain_combo()
 	if battle != null and battle.has_method("gagged") and battle.gagged(self):
 		winding = false
 		strike_sent = true
@@ -468,21 +471,40 @@ func _land_combo() -> void:
 		strike_sent = true
 
 
+func _chain_combo() -> void:
+	if not winding or pending_kind != "sword" or combo_step < 2 or act > 0.1:
+		return
+	var want_sword := pointer_sword or bot_sword or (not bot and Input.is_action_pressed("sword"))
+	if not want_sword or sword_cd > 0.0:
+		return
+	sword_cd = sword_interval
+	act = 1.0
+	act_hold = 0.0
+	strike_sent = false
+	combo_step = -1
+	combo_paid = 0.0
+	combo_locked = false
+	combo_gate = false
+	combo_foe = null
+
+
 func _sword_mark() -> int:
 	var clock := _act_clock()
 	var beat := int(clock.x)
 	var along := clock.y
 	if beat <= 0:
-		if along >= 0.72:
+		if along >= 0.52:
 			return 0
 		return -1
 	if beat == 1:
-		if along >= 0.72:
+		if along >= 0.6:
 			return 1
 		return 0
-	if along >= 0.42:
-		return 2
-	return 1
+	if beat == 2:
+		if along >= 0.74:
+			return 2
+		return 1
+	return 2
 
 
 func _sword_power(boosted: bool) -> float:
@@ -498,14 +520,32 @@ func _sword_power(boosted: bool) -> float:
 
 func _sword_connect(step: int, full: float) -> void:
 	lunge = 1.0
-	act_hold = 0.04
-	slash = 0.26
 	slash_side = step
 	slash_ink = _slash_color()
 	slash_on_target = false
 	slash_at = position + Vector2(facing * 34.0, -8.0)
-	var pitch := 0.96 + float(step) * 0.08
-	Sfx.play(Painter.hit_id("katana"), pitch, -6.0 if step < 2 else -4.0)
+	var pitch := 1.08
+	var volume := -7.0
+	var shake := 0.28
+	if step == 1:
+		pitch = 0.98
+		volume = -5.0
+		shake = 0.55
+		act_hold = 0.034
+		slash = 0.24
+		if root_left <= 0.0:
+			position.x = clampf(position.x + facing * 28.0, min_x, max_x)
+	elif step >= 2:
+		pitch = 0.82
+		volume = -2.0
+		shake = 1.25
+		act_hold = 0.07
+		slash = 0.36
+	else:
+		act_hold = 0.02
+		slash = 0.16
+	slash_full = slash
+	Sfx.play(Painter.hit_id("katana"), pitch, volume)
 	queue_redraw()
 	if battle != null:
 		battle.arm_strike(self, side)
@@ -516,16 +556,22 @@ func _sword_connect(step: int, full: float) -> void:
 			slash_on_target = true
 			slash_at = blaze_at.position
 		_blaze_melee(blaze_at, _sword_power(true))
+		_apply_stun(blaze_at, step)
 	elif boosted:
-		_touch_flinch()
+		_touch_flinch(step)
 	else:
-		var chunk := full / 3.0
-		if step == 2:
+		var share := 0.2
+		if step == 1:
+			share = 0.32
+		elif step >= 2:
+			share = 0.48
+		var chunk := full * share
+		if step >= 2:
 			chunk = maxf(0.0, full - combo_paid)
 		combo_paid += chunk
-		_pay_chunk(chunk)
+		_pay_chunk(chunk, step)
 	if battle != null and int(battle.local_side) == side and battle.has_method("bump_hit"):
-		battle.bump_hit(0.78 if step == 2 else 0.42)
+		battle.bump_hit(shake)
 	if battle != null:
 		battle.arm_strike(null, -2)
 
@@ -546,7 +592,7 @@ func _combo_target():
 	return found
 
 
-func _pay_chunk(chunk: float) -> void:
+func _pay_chunk(chunk: float, step: int) -> void:
 	if chunk <= 0.0:
 		return
 	if combo_gate:
@@ -561,6 +607,7 @@ func _pay_chunk(chunk: float) -> void:
 		slash_on_target = true
 		slash_at = melee.position
 		melee.take_damage(chunk, true, "hero", sword_reach())
+		_apply_stun(melee, step)
 	elif not combo_locked and _gate_in(sword_reach()):
 		combo_gate = true
 		var front_x: float = float(battle.enemy_front) if side == 0 else float(battle.player_front)
@@ -569,14 +616,32 @@ func _pay_chunk(chunk: float) -> void:
 		battle.damage_gate(1 - side, chunk)
 
 
-func _touch_flinch() -> void:
+func _apply_stun(who, step: int) -> void:
+	if who == null or not is_instance_valid(who):
+		return
+	var hurt_amt := 0.38
+	var flash_amt := 0.14
+	if step == 1:
+		hurt_amt = 0.8
+		flash_amt = 0.22
+	elif step >= 2:
+		hurt_amt = 1.45
+		flash_amt = 0.4
+	if "hurt" in who:
+		who.hurt = hurt_amt
+	if "flash" in who:
+		who.flash = flash_amt
+	if who.has_method("queue_redraw"):
+		who.queue_redraw()
+
+
+func _touch_flinch(step: int) -> void:
 	var melee = _combo_target()
 	if melee == null:
 		return
 	slash_on_target = true
 	slash_at = melee.position
-	if melee.has_method("flinch"):
-		melee.flinch()
+	_apply_stun(melee, step)
 
 
 func flinch() -> void:
@@ -1080,44 +1145,54 @@ func _draw() -> void:
 func _draw_slash() -> void:
 	if slash <= 0.0 or not alive:
 		return
-	var life := clampf(slash / 0.26, 0.0, 1.0)
-	var impact := Vector2(facing * 32.0, -20.0)
+	var life := clampf(slash / maxf(slash_full, 0.01), 0.0, 1.0)
+	var impact := Vector2(facing * 30.0, -18.0)
 	if slash_on_target:
-		impact = to_local(slash_at) + Vector2(0, -16)
-	var sweep := -1.15
-	var sweep_to := 0.35
+		impact = to_local(slash_at) + Vector2(0, -18)
+	var origin := Vector2(26, -6)
+	var dest := Vector2(-30, -6)
+	var width := 5.0
 	if slash_side == 1:
-		sweep = -0.15
-		sweep_to = 1.25
-	elif slash_side == 2:
-		sweep = -0.85
-		sweep_to = 0.2
-	if facing < 0.0:
-		var mirrored_from := PI - sweep_to
-		var mirrored_to := PI - sweep
-		sweep = mirrored_from
-		sweep_to = mirrored_to
-	if sweep > sweep_to:
-		var swap := sweep
-		sweep = sweep_to
-		sweep_to = swap
+		origin = Vector2(-26, -36)
+		dest = Vector2(32, 18)
+		width = 7.0
+	elif slash_side >= 2:
+		origin = Vector2(0, -50)
+		dest = Vector2(3, 20)
+		width = 11.0
+	origin.x *= facing
+	dest.x *= facing
+	var start := impact + origin
+	var stop := impact + dest
+	var travel := stop - start
+	var side := Vector2.ZERO
+	if travel.length() > 1.0:
+		side = Vector2(-travel.y, travel.x).normalized()
 	var ink := slash_ink
-	var ghost := Color(ink.r, ink.g, ink.b, life * 0.38)
-	draw_arc(impact, 34.0, sweep, sweep_to, 14, ghost, 9.0)
-	var inner_from := lerpf(sweep, sweep_to, 0.12)
-	draw_arc(impact, 26.0, inner_from, sweep_to, 12, Color(ink.r, ink.g, ink.b, life * 0.8), 4.4)
-	draw_arc(impact, 22.0, sweep, sweep_to, 12, Color(1, 1, 1, life * 0.9), 1.8)
+	draw_line(start + side * 5.0, stop + side * 5.0, Color(ink.r, ink.g, ink.b, life * 0.35), width * 0.7)
+	draw_line(start, stop, Color(ink.r, ink.g, ink.b, life * 0.9), width)
+	draw_line(start, stop, Color(1, 1, 1, life * 0.85), 1.8)
 	var burst := 0
-	while burst < 7:
-		var ang := lerpf(sweep, sweep_to, float(burst) / 6.0)
-		var len := (8.0 + float(burst % 3) * 6.0) * life
-		var tip := impact + Vector2(cos(ang), sin(ang)) * (16.0 + len)
+	while burst < 6:
+		var at := start.lerp(stop, float(burst) / 5.0)
+		var spark := Vector2.ZERO
+		if travel.length() > 1.0:
+			spark = travel.normalized() * (6.0 + float(burst % 3) * 5.0) * life
 		var hot := Color(1, 1, 1, life) if burst % 2 == 0 else Color(ink.r, ink.g, ink.b, life)
-		draw_line(impact, tip, hot, 2.2)
-		draw_circle(tip, 1.7, hot)
+		draw_line(at, at + spark, hot, 2.0)
+		draw_circle(at + spark, 1.6, hot)
 		burst += 1
-	if life > 0.45:
-		draw_circle(impact, 8.0 * life, Color(1, 1, 1, clampf((life - 0.45) * 1.6, 0.0, 0.9)))
+	if slash_side >= 2:
+		var ground := Vector2(impact.x, 14.0)
+		if slash_on_target:
+			ground = to_local(slash_at) + Vector2(0, 10)
+		draw_line(ground + Vector2(-34, 2), ground + Vector2(34, 2), Color(1, 1, 1, life * 0.75), 3.0)
+		draw_line(ground + Vector2(-22, 2), ground + Vector2(-30, -8), Color(ink.r, ink.g, ink.b, life * 0.8), 2.2)
+		draw_line(ground + Vector2(0, 2), ground + Vector2(2, -12), Color(1, 1, 1, life), 2.4)
+		draw_line(ground + Vector2(18, 2), ground + Vector2(28, -7), Color(ink.r, ink.g, ink.b, life * 0.8), 2.2)
+		draw_arc(ground + Vector2(0, 2), 16.0 + (1.0 - life) * 18.0, PI, TAU, 10, Color(1, 1, 1, life * 0.55), 2.0)
+	elif life > 0.55:
+		draw_circle(stop, 4.0, Color(1, 1, 1, (life - 0.55) * 1.2))
 
 
 func _sync_ailment() -> void:
