@@ -1283,6 +1283,8 @@ func _draw() -> void:
 func _paint_slash(ci: CanvasItem) -> void:
 	if not alive:
 		return
+	if not _ice_blade_view().is_empty():
+		return
 	var moving := winding and pending_kind == "sword" and act > 0.0 and act < 0.98
 	var fading := slash > 0.0
 	if not moving and not fading:
@@ -1374,11 +1376,35 @@ func _slot_clock(slot: int) -> float:
 	return theta / 8.0
 
 
+func _ice_blade_view() -> Dictionary:
+	if battle == null:
+		return {}
+	var gear = battle.get("weapons")
+	if gear != null and float(gear.get("blade_left")) > 0.0 and gear.get("blade_who") == self:
+		var swinging := winding and pending_kind == "sword" and act > 0.0 and act < 0.98
+		if swinging:
+			return {"phase": "slash", "t": clampf(1.0 - act, 0.0, 0.999)}
+		return {"phase": "hold", "t": 0.0}
+	var winds: Variant = battle.get("skill_winds")
+	if not (winds is Array):
+		return {}
+	for raw in winds:
+		if not (raw is Dictionary):
+			continue
+		var wind: Dictionary = raw
+		if wind.get("who") != self or str(wind.get("id", "")) != "ice_blade":
+			continue
+		var span := maxf(float(wind.get("span", 1.0)), 0.05)
+		return {"phase": "cast", "t": clampf(float(wind.get("age", 0.0)) / span, 0.0, 0.999)}
+	return {}
+
+
 func _sync_held_blade() -> void:
 	if _held == null or _body == null:
 		return
+	var ice := _ice_blade_view()
 	var item := Painter._seat_item(look, "hand")
-	if item.is_empty():
+	if item.is_empty() and ice.is_empty():
 		_held.visible = false
 		return
 	var grip: Dictionary = Painter.hero_grip(_hero_frame_index())
@@ -1388,6 +1414,8 @@ func _sync_held_blade() -> void:
 	_held.hand = Vector2(at.x - 190.0, at.y - 304.286)
 	_held.direction = grip["dir"]
 	_held.reach = float(grip["reach"])
+	_held.ice_phase = str(ice.get("phase", ""))
+	_held.ice_t = float(ice.get("t", 0.0))
 	_held.position = _body.position
 	_held.scale = _body.scale
 	_held.modulate = _body.modulate
@@ -1403,8 +1431,13 @@ class HeldBlade extends Node2D:
 	var hand: Vector2 = Vector2.ZERO
 	var direction: Vector2 = Vector2.RIGHT
 	var reach: float = 0.0
+	var ice_phase: String = ""
+	var ice_t: float = 0.0
 
 	func _draw() -> void:
+		if ice_phase != "":
+			Painter.paint_ice_skill(self, hand, direction, ice_phase, ice_t)
+			return
 		if family == "" or reach <= 1.0:
 			return
 		Painter.paint_equipped_weapon(self, family, element, hand, direction, reach)

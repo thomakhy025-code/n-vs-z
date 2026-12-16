@@ -24,6 +24,13 @@ const BOW_FIRE: Texture2D = preload("res://art/weapons/bow_fire.png")
 const BOW_ICE: Texture2D = preload("res://art/weapons/bow_ice.png")
 const BOW_LIGHTNING: Texture2D = preload("res://art/weapons/bow_lightning.png")
 const BOW_DARK: Texture2D = preload("res://art/weapons/bow_dark.png")
+const ICE_CAST_0: Texture2D = preload("res://art/skills/ice_cast_0.png")
+const ICE_CAST_1: Texture2D = preload("res://art/skills/ice_cast_1.png")
+const ICE_CAST_2: Texture2D = preload("res://art/skills/ice_cast_2.png")
+const ICE_CAST_3: Texture2D = preload("res://art/skills/ice_cast_3.png")
+const ICE_SLASH_0: Texture2D = preload("res://art/skills/ice_slash_0.png")
+const ICE_SLASH_1: Texture2D = preload("res://art/skills/ice_slash_1.png")
+const ICE_SLASH_2: Texture2D = preload("res://art/skills/ice_slash_2.png")
 const SLASH_FIRE: Texture2D = preload("res://art/weapons/slash_fire.png")
 const SLASH_ICE: Texture2D = preload("res://art/weapons/slash_ice.png")
 const SLASH_LIGHTNING: Texture2D = preload("res://art/weapons/slash_lightning.png")
@@ -3663,6 +3670,54 @@ static func paint_equipped_weapon(ci: CanvasItem, family: String, element: Strin
 	var half := float(tex.get_width()) * unit * 0.5
 	var corners := PackedVector2Array()
 	var locals: Array[Vector2] = [Vector2(-half, top), Vector2(half, top), Vector2(half, bottom), Vector2(-half, bottom)]
+	for local in locals:
+		corners.append(hand + Vector2(local.x * turn_c - local.y * turn_s, local.x * turn_s + local.y * turn_c))
+	var white := Color(1, 1, 1, 1)
+	ci.draw_polygon(corners, PackedColorArray([white, white, white, white]), PackedVector2Array([
+		Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)
+	]), tex)
+
+
+# The hilt of each painted frame. The hand closes there while the
+# crystal grows, then the slash frames play for the seven seconds.
+static var ICE_CAST_GRIP: PackedVector2Array = PackedVector2Array([
+	Vector2(33.1, 156.6), Vector2(48.2, 210.9), Vector2(104.0, 224.2), Vector2(112.8, 274.4),
+])
+static var ICE_SLASH_GRIP: PackedVector2Array = PackedVector2Array([
+	Vector2(146.1, 41.5), Vector2(134.4, 249.3), Vector2(114.6, 285.1),
+])
+
+
+static func paint_ice_skill(ci: CanvasItem, hand: Vector2, direction: Vector2, phase: String, along: float) -> void:
+	var tex: Texture2D = ICE_CAST_3
+	var grip := ICE_CAST_GRIP[3]
+	var ang := 0.0
+	var unit := 500.0 / float(ICE_CAST_3.get_height())
+	if phase == "cast":
+		var at := clampi(int(clampf(along, 0.0, 0.999) * 4.0), 0, 3)
+		var frames: Array[Texture2D] = [ICE_CAST_0, ICE_CAST_1, ICE_CAST_2, ICE_CAST_3]
+		var grown: Array[float] = [140.0, 240.0, 360.0, 500.0]
+		tex = frames[at]
+		grip = ICE_CAST_GRIP[at]
+		unit = grown[at] / float(tex.get_height())
+	elif phase == "slash":
+		var at := clampi(int(clampf(along, 0.0, 0.999) * 3.0), 0, 2)
+		var frames: Array[Texture2D] = [ICE_SLASH_0, ICE_SLASH_1, ICE_SLASH_2]
+		var wide: Array[float] = [420.0, 540.0, 620.0]
+		tex = frames[at]
+		grip = ICE_SLASH_GRIP[at]
+		unit = wide[at] / float(tex.get_width())
+		if direction.length() > 0.2:
+			ang = direction.angle()
+	var turn_c := cos(ang)
+	var turn_s := sin(ang)
+	var locals: Array[Vector2] = [
+		Vector2(-grip.x, -grip.y) * unit,
+		Vector2(float(tex.get_width()) - grip.x, -grip.y) * unit,
+		Vector2(float(tex.get_width()) - grip.x, float(tex.get_height()) - grip.y) * unit,
+		Vector2(-grip.x, float(tex.get_height()) - grip.y) * unit,
+	]
+	var corners := PackedVector2Array()
 	for local in locals:
 		corners.append(hand + Vector2(local.x * turn_c - local.y * turn_s, local.x * turn_s + local.y * turn_c))
 	var white := Color(1, 1, 1, 1)

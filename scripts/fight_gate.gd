@@ -30,6 +30,13 @@ var sheet_frames: int = 0
 var ring_frames: int = 0
 var fill: ColorRect = null
 var count_label: Label = null
+var title_label: Label = null
+var shine: ColorRect = null
+var sign_dock: Control = null
+var sign_home: Vector2 = Vector2.ZERO
+var sign_clock: float = 0.0
+var bar_w: float = 460.0
+var loading_word: String = "Loading"
 
 
 func open(squads: Array, next: Callable) -> void:
@@ -54,7 +61,8 @@ func warm_finished() -> void:
 	warm_done = true
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_move_sign(delta)
 	if opened:
 		return
 	if not armed:
@@ -85,44 +93,53 @@ func _build_ui() -> void:
 	poster.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	poster.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(poster)
-	var dock := CenterContainer.new()
-	dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dock.layout_mode = 0
-	dock.position = Vector2(0, 14)
-	dock.size = Vector2(size.x, 96)
-	add_child(dock)
+	var wide := size.x / 1280.0
+	var high := size.y / 720.0
+	sign_home = Vector2(489.0 * wide, 54.0 * high)
 	var plate := PanelContainer.new()
+	sign_dock = plate
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.layout_mode = 0
+	plate.position = sign_home
+	plate.custom_minimum_size = Vector2(302.0 * wide, 166.0 * high)
+	plate.size = plate.custom_minimum_size
 	var shade := StyleBoxFlat.new()
-	shade.bg_color = Color(0.07, 0.06, 0.05, 0.82)
-	shade.set_corner_radius_all(16)
-	shade.content_margin_left = 22
-	shade.content_margin_right = 22
-	shade.content_margin_top = 10
-	shade.content_margin_bottom = 10
+	shade.bg_color = Color(0.012, 0.067, 0.137, 1.0)
+	shade.set_corner_radius_all(18)
+	shade.content_margin_left = 18
+	shade.content_margin_right = 18
+	shade.content_margin_top = 14
+	shade.content_margin_bottom = 12
 	plate.add_theme_stylebox_override("panel", shade)
-	dock.add_child(plate)
+	add_child(plate)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
-	box.custom_minimum_size = Vector2(BAR_W, 0)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_child(box)
-	var title := UiSkin.label("Loading", 26, Color("f3e6c8"))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(title)
+	title_label = UiSkin.label("Loading", 30, Color("f7f4ee"))
+	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	loading_word = title_label.text
+	box.add_child(title_label)
+	bar_w = maxf(140.0, plate.size.x - 36.0)
 	var track := ColorRect.new()
-	track.custom_minimum_size = Vector2(BAR_W, BAR_H)
-	track.color = Color("2a241c")
+	track.custom_minimum_size = Vector2(bar_w, BAR_H)
+	track.color = Color("1a140c")
 	track.clip_contents = true
 	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(track)
 	fill = ColorRect.new()
-	fill.color = Color("e6c36a")
+	fill.color = Color("e6b422")
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fill.size = Vector2(0, BAR_H)
 	track.add_child(fill)
-	count_label = UiSkin.label("", 22, Color("f3e6c8"))
+	shine = ColorRect.new()
+	shine.color = Color(1, 1, 1, 0.55)
+	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shine.size = Vector2(42, BAR_H)
+	shine.position = Vector2(-42, 0)
+	track.add_child(shine)
+	count_label = UiSkin.label("", 22, Color("f7f4ee"))
 	count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	count_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(count_label)
@@ -257,7 +274,26 @@ func _paint() -> void:
 	var ratio := 0.0
 	if units_total > 0:
 		ratio = float(shown) / float(units_total)
-	fill.size = Vector2(BAR_W * ratio, BAR_H)
+	fill.size = Vector2(bar_w * ratio, BAR_H)
+
+
+func _move_sign(delta: float) -> void:
+	sign_clock += delta
+	if sign_dock != null:
+		sign_dock.position = sign_home + Vector2(sin(sign_clock * 2.6) * 8.0, sin(sign_clock * 3.4) * 5.0)
+	if shine != null:
+		shine.position.x = fposmod(sign_clock * 190.0, bar_w + 56.0) - 56.0
+	if title_label == null:
+		return
+	var dots := int(sign_clock * 2.4) % 4
+	var tail := ""
+	var n := 0
+	while n < dots:
+		tail += "."
+		n += 1
+	title_label.text = loading_word + tail
+	var pulse := 0.7 + 0.3 * sin(sign_clock * 5.5)
+	title_label.modulate = Color(1.0, 1.0, 1.0, pulse)
 
 
 func _finish_open() -> void:
@@ -401,50 +437,9 @@ func _add_call(out: PackedStringArray, seen: Dictionary, kind: String) -> void:
 class SoldierPoster:
 	extends Control
 
-	var clock: float = 0.0
-
-	func _process(delta: float) -> void:
-		clock += delta
-		queue_redraw()
+	const MARCH: Texture2D = preload("res://art/load_fight.png")
 
 	func _draw() -> void:
 		if size.x < 8.0:
 			return
-		var horizon := size.y * 0.28
-		var band := 0
-		while band < 18:
-			var t := float(band) / 17.0
-			var y := horizon * float(band) / 17.0
-			var ink := Color("0c1844").lerp(Color("e07a62"), t)
-			draw_rect(Rect2(0, y, size.x, horizon / 17.0 + 1.0), ink)
-			band += 1
-		draw_rect(Rect2(0, horizon, size.x, size.y - horizon), Color("243628"))
-		draw_circle(Vector2(size.x * 0.12, size.y * 0.08), size.y * 0.07, Color(0.96, 0.94, 0.88, 0.9))
-		draw_circle(Vector2(size.x * 0.14, size.y * 0.06), size.y * 0.055, Color("1a2748"))
-		# Drawn back to front. The loading strip stays in the sky, so the
-		# bodies and their weapons can stand in the open field.
-		var cast: Array = [
-			["crow", 0.70, 0.38, 3.2, 0.0],
-			["javelin", 0.30, 0.68, 4.0, 0.0],
-			["fan", 0.62, 0.66, 4.0, 0.0],
-			["drum", 0.76, 0.70, 3.9, 0.0],
-			["firebow", 0.48, 0.70, 4.1, 0.0],
-			["ward", 0.18, 0.72, 4.2, 0.0],
-			["knives", 0.40, 0.74, 4.3, 0.0],
-		]
-		for item in cast:
-			var row: Array = item
-			var zoom := size.y / 720.0 * float(row[3])
-			_soldier(str(row[0]), Vector2(size.x * float(row[1]), size.y * float(row[2])), zoom, float(row[4]))
-
-	func _soldier(kind: String, at: Vector2, zoom: float, rot: float) -> void:
-		draw_set_transform(at, rot, Vector2(zoom, zoom))
-		Painter.paint_local(self, Painter.look(kind), {
-			"phase": "poster",
-			"t": 0.0,
-			"clock": clock,
-			"flash": 0.0,
-			"beat": 0,
-			"tale": kind,
-		})
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		draw_texture_rect(MARCH, Rect2(Vector2.ZERO, size), false)
