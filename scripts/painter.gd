@@ -16,6 +16,14 @@ const SWORD_FIRE: Texture2D = preload("res://art/weapons/sword_fire.png")
 const SWORD_ICE: Texture2D = preload("res://art/weapons/sword_ice.png")
 const SWORD_LIGHTNING: Texture2D = preload("res://art/weapons/sword_lightning.png")
 const SWORD_DARK: Texture2D = preload("res://art/weapons/sword_dark.png")
+const WAND_FIRE: Texture2D = preload("res://art/weapons/wand_fire.png")
+const WAND_ICE: Texture2D = preload("res://art/weapons/wand_ice.png")
+const WAND_LIGHTNING: Texture2D = preload("res://art/weapons/wand_lightning.png")
+const WAND_DARK: Texture2D = preload("res://art/weapons/wand_dark.png")
+const BOW_FIRE: Texture2D = preload("res://art/weapons/bow_fire.png")
+const BOW_ICE: Texture2D = preload("res://art/weapons/bow_ice.png")
+const BOW_LIGHTNING: Texture2D = preload("res://art/weapons/bow_lightning.png")
+const BOW_DARK: Texture2D = preload("res://art/weapons/bow_dark.png")
 const SLASH_FIRE: Texture2D = preload("res://art/weapons/slash_fire.png")
 const SLASH_ICE: Texture2D = preload("res://art/weapons/slash_ice.png")
 const SLASH_LIGHTNING: Texture2D = preload("res://art/weapons/slash_lightning.png")
@@ -52,6 +60,13 @@ const PEOPLE := {
 	"brood": preload("res://art/people/brood.png"),
 	"ling": preload("res://art/people/ling.png"),
 	"boss": preload("res://art/people/boss.png"),
+	"lancer": preload("res://art/people/lancer.png"),
+	"berserker": preload("res://art/people/berserker.png"),
+	"horse": preload("res://art/people/horse.png"),
+	"suicide": preload("res://art/people/suicide.png"),
+	"assassin": preload("res://art/people/assassin.png"),
+	"heal": preload("res://art/people/heal.png"),
+	"level": preload("res://art/people/level.png"),
 }
 
 
@@ -88,6 +103,13 @@ const PEOPLE_ANIM := {
 	"brood": preload("res://art/people/anim/brood.png"),
 	"ling": preload("res://art/people/anim/ling.png"),
 	"boss": preload("res://art/people/anim/boss.png"),
+	"lancer": preload("res://art/people/anim/lancer.png"),
+	"berserker": preload("res://art/people/anim/berserker.png"),
+	"horse": preload("res://art/people/anim/horse.png"),
+	"suicide": preload("res://art/people/anim/suicide.png"),
+	"assassin": preload("res://art/people/anim/assassin.png"),
+	"heal": preload("res://art/people/anim/heal.png"),
+	"level": preload("res://art/people/anim/level.png"),
 }
 
 
@@ -2107,8 +2129,9 @@ static func _plant_weapon(ci: CanvasItem, item: Dictionary, hand: Vector2, tip: 
 		facing = Vector2(0.0, -1.0)
 		grip = Vector2(0.0, 16.0)
 	else:
-		facing = (_bow_curve(1.0) - _bow_curve(0.0)).normalized()
-		grip = _bow_curve(0.5)
+		# The painted bow is upright, and its string is the local right side.
+		facing = Vector2(1.0, 0.0)
+		grip = Vector2(0.0, 16.0)
 	var outer := aim.angle() - facing.angle()
 	var scale := 0.4 if stowed else 0.44
 	if fit > 0.0:
@@ -2159,6 +2182,44 @@ static func _blade_grip(_element: String) -> float:
 	return 738.0
 
 
+static func _wand_art(element: String) -> Texture2D:
+	match element:
+		"fire":
+			return WAND_FIRE
+		"ice":
+			return WAND_ICE
+		"lightning":
+			return WAND_LIGHTNING
+		"dark":
+			return WAND_DARK
+		_:
+			return null
+
+
+static func _bow_art(element: String) -> Texture2D:
+	match element:
+		"fire":
+			return BOW_FIRE
+		"ice":
+			return BOW_ICE
+		"lightning":
+			return BOW_LIGHTNING
+		"dark":
+			return BOW_DARK
+		_:
+			return null
+
+
+static func _wand_grip() -> float:
+	# One staff. The crystal, the wings, and the ribbons change colour.
+	return 559.0
+
+
+static func _bow_grip() -> float:
+	# One bow. The feathers and the string change colour.
+	return 553.0
+
+
 static func _slash_art(element: String) -> Texture2D:
 	match element:
 		"fire":
@@ -2171,6 +2232,23 @@ static func _slash_art(element: String) -> Texture2D:
 			return SLASH_DARK
 		_:
 			return null
+
+
+static func _show_painted_gear(ci: CanvasItem, tex: Texture2D, grip_y: float, ang: float, tall: float) -> void:
+	var unit := tall / maxf(float(tex.get_height()), 1.0)
+	var top := 16.0 - grip_y * unit
+	var half := float(tex.get_width()) * unit * 0.5
+	var bottom := top + tall
+	var pts := PackedVector2Array([
+		_gp(_turn(Vector2(-half, top), ang)),
+		_gp(_turn(Vector2(half, top), ang)),
+		_gp(_turn(Vector2(half, bottom), ang)),
+		_gp(_turn(Vector2(-half, bottom), ang)),
+	])
+	var white := Color(1, 1, 1, 1)
+	ci.draw_polygon(pts, PackedColorArray([white, white, white, white]), PackedVector2Array([
+		Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)
+	]), tex)
 
 
 static func _show_painted_sword(ci: CanvasItem, tex: Texture2D, grip_y: float, ang: float) -> void:
@@ -2363,6 +2441,10 @@ static func _bow_curve(t: float) -> Vector2:
 
 
 static func _show_bow(ci: CanvasItem, element: String, along: float) -> void:
+	var art := _bow_art(element)
+	if art != null:
+		_show_painted_gear(ci, art, _bow_grip(), 0.0, 96.0)
+		return
 	var gem := _gear_gem(element)
 	var pts: Array[Vector2] = []
 	var step := 0
@@ -2493,6 +2575,10 @@ static func _shot_gem(element: String) -> Color:
 
 
 static func _show_wand(ci: CanvasItem, element: String, along: float) -> void:
+	var art := _wand_art(element)
+	if art != null:
+		_show_painted_gear(ci, art, _wand_grip(), 0.0, 104.0)
+		return
 	var pulse := 0.92 + sin(along * TAU) * 0.08
 	var gem := _gear_gem(element)
 	var gold := Color("e2b034")
@@ -3550,31 +3636,39 @@ static func hero_grip(index: int) -> Dictionary:
 
 
 static func paint_equipped_weapon(ci: CanvasItem, family: String, element: String, hand: Vector2, direction: Vector2, reach: float) -> void:
+	var tex: Texture2D = null
+	var grip_y := 738.0
+	# The sword follows the swing. The wand and the bow keep the painted
+	# upright pose, and the body mirror turns the string toward the enemy.
+	var ang := 0.0
 	if family == "sword":
-		var tex := _blade_art(element)
-		if tex == null:
-			return
-		var grip_y := _blade_grip(element)
-		var unit := reach / maxf(grip_y, 1.0)
-		var ang := direction.angle() + PI * 0.5
-		var turn_c := cos(ang)
-		var turn_s := sin(ang)
-		var top := -grip_y * unit
-		var bottom := (float(tex.get_height()) - grip_y) * unit
-		var half := float(tex.get_width()) * unit * 0.5
-		var corners := PackedVector2Array()
-		var locals: Array[Vector2] = [Vector2(-half, top), Vector2(half, top), Vector2(half, bottom), Vector2(-half, bottom)]
-		for local in locals:
-			corners.append(hand + Vector2(local.x * turn_c - local.y * turn_s, local.x * turn_s + local.y * turn_c))
-		var white := Color(1, 1, 1, 1)
-		ci.draw_polygon(corners, PackedColorArray([white, white, white, white]), PackedVector2Array([
-			Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)
-		]), tex)
+		tex = _blade_art(element)
+		grip_y = _blade_grip(element)
+		ang = direction.angle() + PI * 0.5
+	elif family == "wand":
+		tex = _wand_art(element)
+		grip_y = _wand_grip()
+	elif family == "bow":
+		tex = _bow_art(element)
+		grip_y = _bow_grip()
+	else:
 		return
-	if family != "bow" and family != "wand":
+	if tex == null:
 		return
-	var aim := direction * maxf(reach, 1.0)
-	_plant_weapon(ci, {"family": family, "element": element}, hand, hand + aim, false, maxf(reach / 78.0, 0.4))
+	var unit := reach / maxf(grip_y, 1.0)
+	var turn_c := cos(ang)
+	var turn_s := sin(ang)
+	var top := -grip_y * unit
+	var bottom := (float(tex.get_height()) - grip_y) * unit
+	var half := float(tex.get_width()) * unit * 0.5
+	var corners := PackedVector2Array()
+	var locals: Array[Vector2] = [Vector2(-half, top), Vector2(half, top), Vector2(half, bottom), Vector2(-half, bottom)]
+	for local in locals:
+		corners.append(hand + Vector2(local.x * turn_c - local.y * turn_s, local.x * turn_s + local.y * turn_c))
+	var white := Color(1, 1, 1, 1)
+	ci.draw_polygon(corners, PackedColorArray([white, white, white, white]), PackedVector2Array([
+		Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)
+	]), tex)
 
 
 const RONIN_ART = [
