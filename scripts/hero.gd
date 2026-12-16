@@ -89,6 +89,7 @@ var blaze_clock: float = 0.0
 var blaze_factor: float = 1.0
 var _fire: Node2D = null
 var _body: Sprite2D = null
+var _held: HeldBlade = null
 var _flash_mat: ShaderMaterial = null
 var _sheet: Texture2D = null
 var _sheet_key: String = ""
@@ -885,6 +886,11 @@ func _build_picture() -> void:
 	_flash_mat = FrameBake.flash_material()
 	_body.material = _flash_mat
 	add_child(_body)
+	_held = HeldBlade.new()
+	_held.z_index = 1
+	_held.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_held.visible = false
+	add_child(_held)
 	_slash_fx = OutwardSlash.new()
 	_slash_fx.host = self
 	_slash_fx.z_as_relative = false
@@ -1038,15 +1044,23 @@ func _painted_hero() -> bool:
 	return str(look.get("paint", "")) == "hero" and str(look.get("dress", "")) == ""
 
 
-func _paint_tex() -> Texture2D:
+func _hero_frame_index() -> int:
 	if act > 0.0 and alive and pending_kind == "sword":
 		var u := 1.0 - clampf(act, 0.0, 1.0)
 		var frame := mini(3, int(u * 4.0))
-		return Painter.hero_swing(swing_hit, frame)
+		return 8 + swing_hit * 4 + frame
 	if stepping and alive:
 		var stride := fposmod(bob_time * 8.0, TAU) / TAU
-		return Painter.hero_walk(clampi(int(stride * 4.0), 0, 3))
-	return Painter.hero_walk(0)
+		return clampi(int(stride * 4.0), 0, 3)
+	return 0
+
+
+func _paint_tex() -> Texture2D:
+	var armed := not Painter._seat_item(look, "hand").is_empty()
+	var index := _hero_frame_index()
+	if armed:
+		return Painter.hero_bare_frame(index)
+	return Painter.hero_frame(index)
 
 
 func _sync_body() -> void:
@@ -1126,6 +1140,10 @@ func _sync_body() -> void:
 	if _flash_mat != null and absf(wash - _wash) > 0.03:
 		_wash = wash
 		_flash_mat.set_shader_parameter("wash", wash)
+	if _painted_hero():
+		_sync_held_blade()
+	elif _held != null:
+		_held.visible = false
 
 
 func _sync_overlays() -> void:
@@ -1294,6 +1312,42 @@ func _slot_clock(slot: int) -> float:
 	elif idx == 3:
 		theta = 4.34
 	return theta / 8.0
+
+
+func _sync_held_blade() -> void:
+	if _held == null or _body == null:
+		return
+	var item := Painter._seat_item(look, "hand")
+	if item.is_empty():
+		_held.visible = false
+		return
+	var grip: Dictionary = Painter.hero_grip(_hero_frame_index())
+	var at: Vector2 = grip["at"]
+	_held.family = str(item.get("family", ""))
+	_held.element = str(item.get("element", ""))
+	_held.hand = Vector2(at.x - 190.0, at.y - 304.286)
+	_held.direction = grip["dir"]
+	_held.reach = float(grip["reach"])
+	_held.position = _body.position
+	_held.scale = _body.scale
+	_held.modulate = _body.modulate
+	_held.visible = true
+	_held.queue_redraw()
+
+
+class HeldBlade extends Node2D:
+	const Painter = preload("res://scripts/painter.gd")
+
+	var family: String = ""
+	var element: String = ""
+	var hand: Vector2 = Vector2.ZERO
+	var direction: Vector2 = Vector2.RIGHT
+	var reach: float = 0.0
+
+	func _draw() -> void:
+		if family == "" or reach <= 1.0:
+			return
+		Painter.paint_equipped_weapon(self, family, element, hand, direction, reach)
 
 
 class OutwardSlash extends Node2D:

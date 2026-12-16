@@ -1704,7 +1704,13 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	if paint == "hero" and worn == "":
 		_tilt = 0.0
 		_ellipse(ci, Vector2(0.0, 22.0), 14.0, 3.6, Color(0, 0, 0, 0.28))
-		_paint_hero_art(ci, _sword_slot(pose, phase, beat, clock))
+		var slot := _sword_slot(pose, phase, beat, clock)
+		var hand_item := _seat_item(look, "hand")
+		if hand_item.is_empty():
+			_paint_hero_art(ci, slot)
+		else:
+			_paint_hero_bare(ci, slot)
+			_paint_hero_weapon(ci, slot, hand_item)
 		_tilt = 0.0
 		return
 	if paint == "sword" and worn == "" and not bool(look.get("sheet", false)):
@@ -2024,7 +2030,7 @@ static func _open_aim(family: String) -> Vector2:
 	return Vector2(14.0, -16.0)
 
 
-static func _plant_weapon(ci: CanvasItem, item: Dictionary, hand: Vector2, tip: Vector2, stowed: bool = false) -> void:
+static func _plant_weapon(ci: CanvasItem, item: Dictionary, hand: Vector2, tip: Vector2, stowed: bool = false, fit: float = -1.0) -> void:
 	var family := str(item.get("family", "sword"))
 	var element := str(item.get("element", "fire"))
 	var aim := tip - hand
@@ -2054,6 +2060,8 @@ static func _plant_weapon(ci: CanvasItem, item: Dictionary, hand: Vector2, tip: 
 		grip = _bow_curve(0.5)
 	var outer := aim.angle() - facing.angle()
 	var scale := 0.4 if stowed else 0.44
+	if fit > 0.0:
+		scale = fit
 	_gear_on = true
 	_gear_ang = outer
 	_gear_scale = scale
@@ -3411,6 +3419,117 @@ static func hero_swing(hit: int, frame: int) -> Texture2D:
 	return HERO_SWING[index]
 
 
+const HERO_BARE = [
+	preload("res://art/hero/bare/f0.png"),
+	preload("res://art/hero/bare/f1.png"),
+	preload("res://art/hero/bare/f2.png"),
+	preload("res://art/hero/bare/f3.png"),
+	preload("res://art/hero/bare/f4.png"),
+	preload("res://art/hero/bare/f5.png"),
+	preload("res://art/hero/bare/f6.png"),
+	preload("res://art/hero/bare/f7.png"),
+]
+
+const HERO_BARE_SWING = [
+	preload("res://art/hero/bare/s00.png"),
+	preload("res://art/hero/bare/s01.png"),
+	preload("res://art/hero/bare/s02.png"),
+	preload("res://art/hero/bare/s03.png"),
+	preload("res://art/hero/bare/s10.png"),
+	preload("res://art/hero/bare/s11.png"),
+	preload("res://art/hero/bare/s12.png"),
+	preload("res://art/hero/bare/s13.png"),
+	preload("res://art/hero/bare/s20.png"),
+	preload("res://art/hero/bare/s21.png"),
+	preload("res://art/hero/bare/s22.png"),
+	preload("res://art/hero/bare/s23.png"),
+]
+
+# Texture-pixel hand for f0-f7, then the twelve swing frames. x, y, dir x, dir y, blade length.
+static var HERO_HAND := PackedFloat32Array([
+	211.73, 286.82, 0.6205, 0.7842, 96.00,
+	223.18, 277.74, 0.7544, -0.6564, 96.00,
+	229.88, 284.35, 0.8652, 0.5014, 96.00,
+	197.08, 302.28, 0.4923, 0.8704, 96.00,
+	268.08, 277.07, 0.9803, -0.1974, 96.00,
+	193.64, 311.62, 0.9445, 0.3285, 96.00,
+	219.15, 305.12, -0.2517, -0.9678, 150.00,
+	165.67, 290.21, 0.4270, 0.9042, 96.00,
+	155.40, 222.11, -0.6211, -0.7837, 96.00,
+	261.39, 277.45, 0.9847, -0.1741, 96.00,
+	254.08, 277.07, 0.9803, -0.1974, 96.00,
+	249.32, 302.78, 0.9919, 0.1272, 96.00,
+	179.12, 305.58, -0.1134, -0.9936, 150.00,
+	253.98, 294.05, 0.7039, 0.7103, 96.00,
+	248.64, 311.62, 0.9445, 0.3285, 96.00,
+	206.25, 289.00, -0.4150, 0.9098, 96.00,
+	229.00, 243.09, 0.6046, -0.7965, 96.00,
+	199.15, 305.12, -0.2517, -0.9678, 150.00,
+	225.86, 280.93, 0.3657, 0.9308, 96.00,
+	219.67, 290.21, 0.4270, 0.9042, 96.00,
+])
+
+
+static func hero_bare_walk(slot: int) -> Texture2D:
+	return HERO_BARE[clampi(slot, 0, 7)]
+
+
+static func hero_bare_swing(hit: int, frame: int) -> Texture2D:
+	var index := clampi(hit, 0, 2) * 4 + clampi(frame, 0, 3)
+	return HERO_BARE_SWING[index]
+
+
+static func hero_frame(index: int) -> Texture2D:
+	var at := clampi(index, 0, 19)
+	if at < 8:
+		return HERO_ART[at]
+	return HERO_SWING[at - 8]
+
+
+static func hero_bare_frame(index: int) -> Texture2D:
+	var at := clampi(index, 0, 19)
+	if at < 8:
+		return HERO_BARE[at]
+	return HERO_BARE_SWING[at - 8]
+
+
+static func hero_grip(index: int) -> Dictionary:
+	var at := clampi(index, 0, 19) * 5
+	return {
+		"at": Vector2(HERO_HAND[at], HERO_HAND[at + 1]),
+		"dir": Vector2(HERO_HAND[at + 2], HERO_HAND[at + 3]),
+		"reach": HERO_HAND[at + 4],
+	}
+
+
+static func paint_equipped_weapon(ci: CanvasItem, family: String, element: String, hand: Vector2, direction: Vector2, reach: float) -> void:
+	if family == "sword":
+		var tex := _blade_art(element)
+		if tex == null:
+			return
+		var grip_y := _blade_grip(element)
+		var unit := reach / maxf(grip_y, 1.0)
+		var ang := direction.angle() + PI * 0.5
+		var turn_c := cos(ang)
+		var turn_s := sin(ang)
+		var top := -grip_y * unit
+		var bottom := (float(tex.get_height()) - grip_y) * unit
+		var half := float(tex.get_width()) * unit * 0.5
+		var corners := PackedVector2Array()
+		var locals: Array[Vector2] = [Vector2(-half, top), Vector2(half, top), Vector2(half, bottom), Vector2(-half, bottom)]
+		for local in locals:
+			corners.append(hand + Vector2(local.x * turn_c - local.y * turn_s, local.x * turn_s + local.y * turn_c))
+		var white := Color(1, 1, 1, 1)
+		ci.draw_polygon(corners, PackedColorArray([white, white, white, white]), PackedVector2Array([
+			Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)
+		]), tex)
+		return
+	if family != "bow" and family != "wand":
+		return
+	var aim := direction * maxf(reach, 1.0)
+	_plant_weapon(ci, {"family": family, "element": element}, hand, hand + aim, false, maxf(reach / 78.0, 0.4))
+
+
 const RONIN_ART = [
 	preload("res://art/ronin/f0.png"),
 	preload("res://art/ronin/f1.png"),
@@ -3459,13 +3578,30 @@ static func _sword_slot(pose: Dictionary, phase: String, beat: int, clock: float
 	return 0
 
 
-static func _paint_hero_art(ci: CanvasItem, slot: int) -> void:
-	var tex: Texture2D = HERO_ART[clampi(slot, 0, 7)]
+static func _hero_art_place(tex: Texture2D) -> Rect2:
 	var dest_h := 168.0
 	var dest_w := dest_h * float(tex.get_width()) / float(tex.get_height())
 	var feet := Vector2(190.0, 346.0) * (dest_h / 380.0)
 	var origin := Vector2(0.0, 18.0) - feet
-	ci.draw_texture_rect(tex, Rect2(origin, Vector2(dest_w, dest_h)), false)
+	return Rect2(origin, Vector2(dest_w, dest_h))
+
+
+static func _paint_hero_art(ci: CanvasItem, slot: int) -> void:
+	var tex: Texture2D = HERO_ART[clampi(slot, 0, 7)]
+	ci.draw_texture_rect(tex, _hero_art_place(tex), false)
+
+
+static func _paint_hero_bare(ci: CanvasItem, slot: int) -> void:
+	var tex: Texture2D = HERO_BARE[clampi(slot, 0, 7)]
+	ci.draw_texture_rect(tex, _hero_art_place(tex), false)
+
+
+static func _paint_hero_weapon(ci: CanvasItem, slot: int, item: Dictionary) -> void:
+	var grip: Dictionary = hero_grip(clampi(slot, 0, 7))
+	var place := _hero_art_place(HERO_BARE[0])
+	var px := place.size.y / 380.0
+	var hand: Vector2 = place.position + grip["at"] * px
+	paint_equipped_weapon(ci, str(item.get("family", "")), str(item.get("element", "")), hand, grip["dir"], float(grip["reach"]) * px)
 
 
 static func _torso(ci: CanvasItem, chest: Vector2, cloth: Color, trim: Color, faction: String) -> void:
