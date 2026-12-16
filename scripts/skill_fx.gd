@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Stamp = preload("res://scripts/stamp_bake.gd")
+const Painter = preload("res://scripts/painter.gd")
 
 # Enhancement burn is the shared flame sheet in enhance_fire.gd. The shout
 # still gathers with _draw_cast_flames until the burn starts. Explosion,
@@ -71,11 +72,23 @@ static func blit(ci: CanvasItem, kind: String, frame: int, rect: Rect2, flip_h: 
 
 
 static func draw_ground(ci: CanvasItem, hazards: Array) -> void:
+	var roads := {}
 	for raw in hazards:
 		var patch: Dictionary = raw
+		var paint := str(patch.get("paint", ""))
+		if paint == "fire_length":
+			var road := int(patch.get("lane", 0))
+			if not roads.has(road) or float(patch.get("age", 0.0)) > float(roads[road].get("age", 0.0)):
+				roads[road] = patch
+			continue
+		if paint == "fire_self":
+			Painter.paint_self_boom(ci, patch)
+			continue
 		var kind: String = str(patch.get("kind", ""))
 		if kind == "fire":
 			_draw_fire(ci, patch)
+	for road in roads:
+		Painter.paint_length_fire(ci, roads[road])
 
 
 static func draw_glow(ci: CanvasItem, bursts: Array, _slashes: Array, hazards: Array) -> void:
@@ -410,6 +423,8 @@ static func draw_casts(ci: CanvasItem, winds: Array) -> void:
 		if not is_instance_valid(caster) or not caster.visible:
 			continue
 		var id := str(wind.get("id", ""))
+		if id == "fire_self" or id == "fire_length":
+			continue
 		var span := maxf(0.001, float(wind.get("span", 1.0)))
 		var age := float(wind.get("age", 0.0))
 		var along := clampf(age / span, 0.0, 1.0)

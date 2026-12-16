@@ -2,6 +2,7 @@ extends RefCounted
 
 const ArmoryScript = preload("res://scripts/armory.gd")
 const Catalog = preload("res://scripts/unit_catalog.gd")
+const Painter = preload("res://scripts/painter.gd")
 
 var field = null
 var zones: Array = []
@@ -518,8 +519,8 @@ func _tick_blade(delta: float) -> void:
 func _self_burst(who, amount: float) -> void:
 	var radius: float = field._blast_radius()
 	field._hurt_circle(who, who.position, radius, amount)
-	field._lay_fire_circle(who.position, radius, 3.0, field.ember_damage(), who)
-	field._note_burst_at(who.position, radius)
+	field._lay_fire_circle(who.position, radius, 3.0, field.ember_damage(), who, "fire_self")
+	field._note_burst_at(who.position, radius, false)
 
 
 func _start_dash(who, amount: float) -> void:
@@ -823,21 +824,23 @@ func _burn_lane(who, lane: int, amount: float, seconds: float) -> void:
 	for body in _foes(who):
 		if int(body.lane) == lane or field.is_boss(body):
 			_hit(who, body, amount, "fire")
-	_lay_span(who, lane, field.player_front, field.enemy_front, seconds, field.ember_damage())
+	_lay_span(who, lane, field.player_front, field.enemy_front, seconds, field.ember_damage(), "fire_length")
 
 
-func _lay_span(who, lane: int, x0: float, x1: float, seconds: float, dmg: float) -> void:
+func _lay_span(who, lane: int, x0: float, x1: float, seconds: float, dmg: float, paint: String = "") -> void:
 	field.hazards.append({
 		"kind": "fire",
 		"lane": lane,
 		"x0": minf(x0, x1),
 		"x1": maxf(x0, x1),
+		"y": field.lane_y(lane),
 		"left": seconds,
 		"age": 0.0,
 		"tick": 0.4,
 		"dmg": dmg,
 		"spare": who,
 		"side": int(who.side),
+		"paint": paint,
 	})
 	field.queue_redraw()
 
@@ -1118,7 +1121,13 @@ func _draw_winds(node: Node2D) -> void:
 		var who = wind.get("who", null)
 		if not _living(who):
 			continue
-		var tint := ArmoryScript.tint(ArmoryScript.element_of(str(wind.get("id", ""))))
+		var id := str(wind.get("id", ""))
+		if id == "fire_self" or id == "fire_length":
+			var span := maxf(0.05, float(wind.get("span", 1.0)))
+			var along := clampf(float(wind.get("age", 0.0)) / span, 0.0, 0.999)
+			Painter.paint_fire_cast(node, id, who.position, along)
+			continue
+		var tint := ArmoryScript.tint(ArmoryScript.element_of(id))
 		var age := float(wind.get("age", 0.0))
 		var i := 0
 		while i < 8:

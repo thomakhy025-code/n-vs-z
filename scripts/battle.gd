@@ -4399,6 +4399,7 @@ func _release_skill(wind: Dictionary) -> void:
 
 
 func _redraw_cast() -> void:
+	queue_redraw()
 	if fx_marks != null and is_instance_valid(fx_marks):
 		fx_marks.queue_redraw()
 
@@ -4587,7 +4588,7 @@ func _cast_explosion_at(who, amount: float, center: Vector2) -> void:
 	_note_burst_at(center, radius)
 
 
-func _lay_fire_circle(center: Vector2, radius: float, seconds: float, amount: float, spare) -> void:
+func _lay_fire_circle(center: Vector2, radius: float, seconds: float, amount: float, spare, paint: String = "") -> void:
 	hazards.append({
 		"kind": "fire",
 		"lane": -1,
@@ -4606,6 +4607,7 @@ func _lay_fire_circle(center: Vector2, radius: float, seconds: float, amount: fl
 		"dmg": amount,
 		"spare": spare,
 		"side": int(spare.side) if spare != null and is_instance_valid(spare) and "side" in spare else -2,
+		"paint": paint,
 	})
 	queue_redraw()
 	_redraw_fx()
@@ -4876,7 +4878,7 @@ func _tick_chill(delta: float) -> void:
 	fx_rooted = any_root
 
 
-func _note_burst_at(center: Vector2, radius: float) -> void:
+func _note_burst_at(center: Vector2, radius: float, particles: bool = true) -> void:
 	bursts.append({
 		"x0": center.x - radius,
 		"x1": center.x + radius,
@@ -4886,7 +4888,8 @@ func _note_burst_at(center: Vector2, radius: float) -> void:
 		"life": 3.7,
 		"age": 0.0,
 	})
-	ExplosionVfx.play(self, center, radius)
+	if particles:
+		ExplosionVfx.play(self, center, radius)
 	queue_redraw()
 	_redraw_fx()
 
