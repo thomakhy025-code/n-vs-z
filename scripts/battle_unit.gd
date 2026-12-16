@@ -2014,8 +2014,42 @@ func _keep_picture() -> void:
 	_sync_saber()
 
 
+func _person_paint() -> String:
+	var paint := str(look.get("paint", ""))
+	if paint == "" or str(look.get("dress", "")) != "" or bool(look.get("sheet", false)):
+		return ""
+	if Painter.person_anim(paint) == null:
+		return ""
+	return paint
+
+
+func _sync_person_art(paint: String) -> void:
+	_read_phase()
+	var tex := Painter.person_anim(paint)
+	var region := Painter.person_region(_phase_name, _phase_beat, _phase_t, bob_time, -1)
+	if _body_sprite.texture != tex:
+		_body_sprite.texture = tex
+	if not _body_sprite.region_enabled:
+		_body_sprite.region_enabled = true
+	if _body_sprite.region_rect != region:
+		_body_sprite.region_rect = region
+	# The painted frame is 460x380 with the feet at (190, 345). Crow hovers.
+	var lift := 0.0
+	if paint == "crow":
+		lift = 36.0 * 380.0 / 168.0
+	var off := Vector2(-190.0, -304.286 - lift)
+	if _body_sprite.offset != off:
+		_body_sprite.offset = off
+
+
 func _sync_body() -> void:
 	if _body_sprite == null:
+		return
+	var painted := _person_paint()
+	if painted != "":
+		_sync_person_art(painted)
+		_place_sprite()
+		_tint_sprite()
 		return
 	FrameBake.warm_ring(self)
 	var slot := _baked_slot()
@@ -2058,11 +2092,14 @@ func _place_sprite() -> void:
 		pos.y += cos(bob_time * 57.0) * 1.8
 	if _body_sprite.position != pos:
 		_body_sprite.position = pos
-	var face := sc
+	var mag := sc
+	if _person_paint() != "":
+		mag = sc * (168.0 / 380.0)
+	var face := mag
 	if facing < 0.0:
-		face = -sc
+		face = -mag
 	var punch := hurt if alive else 0.0
-	var scl := Vector2(face * (1.0 + punch * 0.14), sc * (1.0 - punch * 0.1))
+	var scl := Vector2(face * (1.0 + punch * 0.14), mag * (1.0 - punch * 0.1))
 	if _body_sprite.scale != scl:
 		_body_sprite.scale = scl
 

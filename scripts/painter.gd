@@ -40,6 +40,28 @@ const PEOPLE := {
 }
 
 
+# Walk on the top row, the strike on the bottom row. Every frame is the
+# same body height and faces right. The enemy side mirrors the sprite.
+const PEOPLE_ANIM := {
+	"shield": preload("res://art/people/anim/shield.png"),
+	"saber": preload("res://art/people/anim/saber.png"),
+	"archer": preload("res://art/people/anim/archer.png"),
+	"knives": preload("res://art/people/anim/knives.png"),
+	"firebow": preload("res://art/people/anim/firebow.png"),
+	"fan": preload("res://art/people/anim/fan.png"),
+	"ward": preload("res://art/people/anim/ward.png"),
+	"javelin": preload("res://art/people/anim/javelin.png"),
+	"drum": preload("res://art/people/anim/drum.png"),
+	"smog": preload("res://art/people/anim/smog.png"),
+	"buck": preload("res://art/people/anim/buck.png"),
+	"scope": preload("res://art/people/anim/scope.png"),
+	"bomber": preload("res://art/people/anim/bomber.png"),
+	"aria": preload("res://art/people/anim/aria.png"),
+	"cow": preload("res://art/people/anim/cow.png"),
+	"crow": preload("res://art/people/anim/crow.png"),
+}
+
+
 static func as_monster(look: Dictionary) -> Dictionary:
 	var row := look.duplicate()
 	row["skin"] = Color("8d9a7a")
@@ -1634,7 +1656,7 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	if person != null and str(look.get("dress", "")) == "" and not bool(look.get("sheet", false)):
 		_tilt = 0.0
 		_ellipse(ci, Vector2(0.0, 22.0), 16.0, 4.0, Color(0, 0, 0, 0.28))
-		_paint_people(ci, person, 36.0 if beast == "crow" else 0.0)
+		_paint_people(ci, beast, pose)
 		_tilt = 0.0
 		return
 	if _is_beast(beast):
@@ -3549,12 +3571,51 @@ static func _people_tex(paint: String) -> Texture2D:
 	return null
 
 
-static func _paint_people(ci: CanvasItem, tex: Texture2D, lift: float) -> void:
+static func person_anim(paint: String) -> Texture2D:
+	var found: Variant = PEOPLE_ANIM.get(paint, null)
+	if found is Texture2D:
+		return found
+	return null
+
+
+# Four walk photos, then six strike photos. A live attack samples all six.
+# The baked sheet only has four strike slots, so those land on the windup,
+# the reach, the hit, and the recovery.
+static func person_region(phase: String, beat: int, along: float, clock: float, slot: int) -> Rect2:
+	var col := 0
+	var row := 0
+	if phase == "act" or slot >= 4:
+		row = 1
+		if slot >= 4 and slot <= 7:
+			var hit_at: Array = [0, 1, 3, 4]
+			col = int(hit_at[clampi(slot - 4, 0, 3)])
+		else:
+			var u := clampf((float(clampi(beat, 0, 3)) + clampf(along, 0.0, 1.0)) / 4.0, 0.0, 0.999)
+			col = clampi(int(u * 6.0), 0, 5)
+	elif phase == "march":
+		var stride := fposmod(clock * 8.0, TAU) / TAU
+		col = clampi(int(stride * 4.0), 0, 3)
+	elif slot >= 0:
+		col = clampi(slot, 0, 3)
+	return Rect2(col * 460, row * 380, 460, 380)
+
+
+static func _paint_people(ci: CanvasItem, paint: String, pose: Dictionary) -> void:
+	var lift := 36.0 if paint == "crow" else 0.0
+	var tex := person_anim(paint)
+	var region := Rect2(0, 0, 460, 380)
+	if tex == null:
+		tex = _people_tex(paint)
+		if tex == null:
+			return
+		region = Rect2(0, 0, tex.get_width(), tex.get_height())
+	else:
+		region = person_region(str(pose.get("phase", "idle")), int(pose.get("beat", 0)), float(pose.get("t", 0.0)), float(pose.get("clock", 0.0)), int(pose.get("slot", -1)))
 	var dest_h := 168.0
-	var dest_w := dest_h * float(tex.get_width()) / float(tex.get_height())
+	var dest_w := dest_h * region.size.x / region.size.y
 	var feet := Vector2(190.0, 345.0) * (dest_h / 380.0)
 	var origin := Vector2(0.0, 18.0 - lift) - feet
-	ci.draw_texture_rect(tex, Rect2(origin, Vector2(dest_w, dest_h)), false)
+	ci.draw_texture_rect_region(tex, Rect2(origin, Vector2(dest_w, dest_h)), region)
 
 
 static func _paint_ronin_art(ci: CanvasItem, slot: int) -> void:
