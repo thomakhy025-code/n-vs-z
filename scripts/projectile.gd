@@ -79,6 +79,8 @@ func _ready() -> void:
 		dir = Vector2.RIGHT
 	_shaft.rotation = dir.angle()
 	add_child(_shaft)
+	if shot_style == "orb":
+		_shaft.visible = false
 	if arc:
 		_shaft.visible = false
 	if shot_style == "road":
@@ -110,9 +112,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not flying or battle == null or battle.finished or battle.paused:
 		return
-	if arc:
-		velocity.y += gravity * delta
-		flight += delta
+	if arc or shot_style == "orb":
+		if arc:
+			velocity.y += gravity * delta
+			flight += delta
 		queue_redraw()
 	var step := velocity * delta
 	var before_x := position.x
@@ -269,6 +272,14 @@ func _land_lance() -> void:
 
 
 func _draw() -> void:
+	if shot_style == "orb" and flying:
+		var rim := tint.lightened(0.42)
+		if tint.get_luminance() < 0.18:
+			rim = Color(0.78, 0.74, 0.86)
+		draw_circle(Vector2.ZERO, 13.0, rim)
+		draw_circle(Vector2.ZERO, 9.5, tint)
+		draw_circle(Vector2(-3.0, -3.2), 3.2, rim.lightened(0.25))
+		return
 	if not arc or not flying:
 		return
 	var shade := Vector2(0.0, road_y - position.y)

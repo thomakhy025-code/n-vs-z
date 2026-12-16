@@ -3819,7 +3819,7 @@ static func paint_fire_cast(ci: CanvasItem, id: String, at: Vector2, along: floa
 		wides = [220.0, 300.0, 380.0, 460.0, 540.0, 620.0, 700.0, 760.0]
 	else:
 		return
-	var at_i := clampi(int(clampf(along, 0.0, 0.999) * float(frames.size())), 0, frames.size() - 1)
+	var at_i := clampi(int(maxf(0.0, along) * 10.0), 0, frames.size() - 1)
 	var tex: Texture2D = frames[at_i]
 	var fit := _fire_fit(tex, wides[at_i], 170.0 if id == "fire_length" else 420.0)
 	if id == "fire_length":
@@ -3833,14 +3833,10 @@ static func paint_fire_cast(ci: CanvasItem, id: String, at: Vector2, along: floa
 
 static func paint_self_boom(ci: CanvasItem, patch: Dictionary) -> void:
 	var age := float(patch.get("age", 0.0))
-	var cuts: Array[float] = [0.16, 0.36, 0.6, 0.95, 1.35, 1.8, 2.3]
-	var frame := cuts.size()
-	var i := 0
-	while i < cuts.size():
-		if age < cuts[i]:
-			frame = i
-			break
-		i += 1
+	var step := int(maxf(0.0, age) * 10.0)
+	var frame := step
+	if step >= FIRE_SELF_BOOM.size():
+		frame = 4 + int(fposmod(age * 10.0, 4.0))
 	var wides: Array[float] = [240.0, 320.0, 400.0, 500.0, 460.0, 400.0, 360.0, 340.0]
 	var tex: Texture2D = FIRE_SELF_BOOM[frame]
 	var fit := _fire_fit(tex, wides[frame], 360.0)
@@ -3861,8 +3857,8 @@ static func paint_length_fire(ci: CanvasItem, patch: Dictionary) -> void:
 		y = float(who.position.y)
 		if int(who.get("side")) != 0:
 			dir = -1.0
-	if age < 1.2:
-		var frame := clampi(int(age / 1.2 * 8.0), 0, 7)
+	if age < 0.8:
+		var frame := clampi(int(age * 10.0), 0, 7)
 		var tex: Texture2D = FIRE_LEN_CAST[frame]
 		var front := x1 if dir > 0.0 else x0
 		var room := maxf(100.0, absf(front - origin_x))
@@ -3872,7 +3868,7 @@ static func paint_length_fire(ci: CanvasItem, patch: Dictionary) -> void:
 		ci.draw_texture_rect(tex, Rect2(0.0, -fit.y + 18.0, fit.x, fit.y), false)
 		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
-	var flicker := int(fmod(age * 6.0, 8.0))
+	var flicker := int(fposmod(age * 10.0, 8.0))
 	var road: Texture2D = FIRE_LEN_ROAD[flicker]
 	var span := maxf(80.0, absf(x1 - x0))
 	var low := 120.0
@@ -3880,7 +3876,7 @@ static func paint_length_fire(ci: CanvasItem, patch: Dictionary) -> void:
 
 
 static func paint_tornado_cast(ci: CanvasItem, at: Vector2, along: float) -> void:
-	var frame := clampi(int(clampf(along, 0.0, 0.999) * 4.0), 0, 3)
+	var frame := clampi(int(maxf(0.0, along) * 10.0), 0, 3)
 	var wides: Array[float] = [150.0, 200.0, 250.0, 290.0]
 	var tex: Texture2D = FIRE_TORNADO_CAST[frame]
 	var fit := _fire_fit(tex, wides[frame], 420.0)
@@ -3888,19 +3884,15 @@ static func paint_tornado_cast(ci: CanvasItem, at: Vector2, along: float) -> voi
 
 
 static func paint_tornado(ci: CanvasItem, at: Vector2, age: float) -> void:
-	var frame := 0
-	if age < 1.0:
-		frame = clampi(int(age / 1.0 * 4.0), 0, 3)
-	else:
-		frame = 4 + (int(age * 5.0) % 4)
+	var frame := int(fposmod(maxf(0.0, age) * 10.0, 8.0))
 	var tex: Texture2D = FIRE_TORNADO[frame]
-	var wide := 250.0 + float(mini(frame, 3)) * 16.0
+	var wide := 300.0
 	var fit := _fire_fit(tex, wide, 460.0)
 	ci.draw_texture_rect(tex, Rect2(at.x - fit.x * 0.5, at.y - fit.y + 24.0, fit.x, fit.y), false)
 
 
 static func paint_dash_cast(ci: CanvasItem, at: Vector2, along: float, side: int) -> void:
-	var frame := clampi(int(clampf(along, 0.0, 0.999) * 4.0), 0, 3)
+	var frame := clampi(int(maxf(0.0, along) * 10.0), 0, 3)
 	var wides: Array[float] = [120.0, 180.0, 230.0, 270.0]
 	var tex: Texture2D = FIRE_DASH_CAST[frame]
 	var fit := _fire_fit(tex, wides[frame], 220.0)
@@ -3911,7 +3903,8 @@ static func paint_dash_cast(ci: CanvasItem, at: Vector2, along: float, side: int
 
 
 static func paint_dash_streak(ci: CanvasItem, at: Vector2, along: float, side: int) -> void:
-	var frame := clampi(int(clampf(along, 0.0, 0.999) * 4.0), 0, 3)
+	var step := int(maxf(0.0, along) * 10.0)
+	var frame := step if step < 4 else 1
 	var wides: Array[float] = [200.0, 320.0, 380.0, 300.0]
 	var tex: Texture2D = FIRE_DASH[frame]
 	var fit := _fire_fit(tex, wides[frame], 150.0)
@@ -3923,7 +3916,7 @@ static func paint_dash_streak(ci: CanvasItem, at: Vector2, along: float, side: i
 
 static func paint_dash_path(ci: CanvasItem, patch: Dictionary) -> void:
 	var age := float(patch.get("age", 0.0))
-	var tex: Texture2D = FIRE_DASH_PATH[int(fmod(age * 6.0, 4.0))]
+	var tex: Texture2D = FIRE_DASH_PATH[int(fposmod(age * 10.0, 4.0))]
 	var x0 := float(patch.get("x0", 0.0))
 	var x1 := float(patch.get("x1", 0.0))
 	var y := float(patch.get("y", 0.0))

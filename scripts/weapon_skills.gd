@@ -14,6 +14,7 @@ var blade_who = null
 var guard_left: float = 0.0
 var guard_who = null
 var dash_left: float = 0.0
+var tornado_layer: Node2D = null
 var dash_who = null
 var dash_amount: float = 0.0
 var dash_hit: Dictionary = {}
@@ -139,6 +140,8 @@ func tick(delta: float) -> void:
 	_tick_blade(delta)
 	if _busy():
 		field.queue_redraw()
+	if _tornado_on():
+		_ensure_tornado_layer().queue_redraw()
 
 
 func nudge(body, delta: float) -> void:
@@ -274,8 +277,8 @@ func draw(node: Node2D) -> void:
 	for zone in zones:
 		_draw_zone(node, zone)
 	if dash_left > 0.0 and _living(dash_who):
-		var along := clampf(1.0 - dash_left / 2.4, 0.0, 0.999)
-		Painter.paint_dash_streak(node, dash_who.position, along, int(dash_who.side))
+		var elapsed := maxf(0.0, 2.4 - dash_left)
+		Painter.paint_dash_streak(node, dash_who.position, elapsed, int(dash_who.side))
 	for wall in walls:
 		_draw_wall(node, wall)
 	if follow_left > 0.0:
@@ -1125,16 +1128,15 @@ func _draw_winds(node: Node2D) -> void:
 		if not _living(who):
 			continue
 		var id := str(wind.get("id", ""))
-		if id == "fire_self" or id == "fire_length" or id == "fire_dash" or id == "fire_tornado":
-			var span := maxf(0.05, float(wind.get("span", 1.0)))
-			var along := clampf(float(wind.get("age", 0.0)) / span, 0.0, 0.999)
+		if id == "fire_tornado":
+			continue
+		if id == "fire_self" or id == "fire_length" or id == "fire_dash":
+			var age := float(wind.get("age", 0.0))
 			var side := int(who.side)
 			if id == "fire_dash":
-				Painter.paint_dash_cast(node, who.position, along, side)
-			elif id == "fire_tornado":
-				Painter.paint_tornado_cast(node, _field_center(), along)
+				Painter.paint_dash_cast(node, who.position, age, side)
 			else:
-				Painter.paint_fire_cast(node, id, who.position, along, side)
+				Painter.paint_fire_cast(node, id, who.position, age, side)
 			continue
 		var tint := ArmoryScript.tint(ArmoryScript.element_of(id))
 		var age := float(wind.get("age", 0.0))
@@ -1149,8 +1151,6 @@ func _draw_winds(node: Node2D) -> void:
 func _draw_zone(node: Node2D, zone: Dictionary) -> void:
 	var kind := str(zone.get("kind", ""))
 	if kind == "tornado":
-		var at := Vector2(float(zone.get("cx", 0.0)), float(zone.get("cy", 0.0)))
-		Painter.paint_tornado(node, at, float(zone.get("age", 0.0)))
 		return
 	var tint := _kind_color(kind)
 	var radius := float(zone.get("radius", 0.0))
@@ -1168,9 +1168,59 @@ func _draw_zone(node: Node2D, zone: Dictionary) -> void:
 	node.draw_rect(Rect2(Vector2(minf(x0, x1), y - 18.0), Vector2(absf(x1 - x0), 36.0)), Color(tint.r, tint.g, tint.b, 0.22), true)
 
 
+func _tornado_on() -> bool:
+	if field == null:
+		return false
+	for raw in field.skill_winds:
+		if str(raw.get("id", "")) == "fire_tornado":
+			return true
+	for zone in zones:
+		if str(zone.get("kind", "")) == "tornado":
+			return true
+	return false
+
+
+func _ensure_tornado_layer() -> Node2D:
+	if tornado_layer != null and is_instance_valid(tornado_layer):
+		return tornado_layer
+	var layer := TornadoLayer.new()
+	layer.host = self
+	layer.z_index = 560
+	field.add_child(layer)
+	tornado_layer = layer
+	return layer
+
+
+func paint_tornados(node: Node2D) -> void:
+	if field == null:
+		return
+	for raw in field.skill_winds:
+		var wind: Dictionary = raw
+		if str(wind.get("id", "")) != "fire_tornado":
+			continue
+		var who = wind.get("who", null)
+		if not _living(who):
+			continue
+		Painter.paint_tornado_cast(node, _field_center(), float(wind.get("age", 0.0)))
+	for zone in zones:
+		if str(zone.get("kind", "")) != "tornado":
+			continue
+		var at := Vector2(float(zone.get("cx", 0.0)), float(zone.get("cy", 0.0)))
+		Painter.paint_tornado(node, at, float(zone.get("age", 0.0)))
+
+
 func _draw_wall(node: Node2D, wall: Dictionary) -> void:
 	var x := float(wall.get("x", 0.0))
 	var y: float = float(field.lane_y(int(wall.get("lane", 1))))
 	var ratio := clampf(float(wall.get("hp", 1.0)) / maxf(1.0, float(wall.get("max_hp", 1.0))), 0.0, 1.0)
 	node.draw_rect(Rect2(Vector2(x - 8.0, y - 34.0), Vector2(16.0, 58.0)), Color(0.62, 0.84, 0.96, 0.9), true)
 	node.draw_rect(Rect2(Vector2(x - 8.0, y - 34.0), Vector2(16.0, 58.0 * (1.0 - ratio))), Color(0.75, 0.9, 1.0, 0.35), true)
+
+
+class TornadoLayer extends Node2D:
+	var host = null
+
+	func _draw() -> void:
+		if host == null:
+			return
+		host.paint_tornados(self)

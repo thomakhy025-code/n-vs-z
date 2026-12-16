@@ -65,6 +65,8 @@ var combo_next: int = 0
 var combo_window: float = 0.0
 var swing_hit: int = 0
 var sword_queued: bool = false
+var wand_queued: bool = false
+var wand_slot: int = -1
 var sword_was: bool = false
 var slot0_was: bool = false
 var slot1_was: bool = false
@@ -439,6 +441,10 @@ func _combat(delta: float) -> void:
 		if not bot:
 			sword_queued = false
 		_begin_sword()
+	elif wand_queued and shoot_cd <= 0.0:
+		var slot := wand_slot
+		wand_queued = false
+		_loose_orb(slot)
 	elif want_shoot and shoot_cd <= 0.0:
 		if bow_from >= 0:
 			_wear_slot(bow_from)
@@ -486,6 +492,8 @@ func _note_slot(index: int, down: bool) -> void:
 		bow_from = -1
 	if family == "wand" and edge and not winding:
 		_wear_slot(index)
+		wand_slot = index
+		wand_queued = true
 		return
 	if family == "sword" and edge:
 		pending_slot = index
@@ -543,6 +551,54 @@ func _land_hero() -> void:
 	battle.fire_arrow(Vector2(position.x, road_y), Vector2(aim_x, road_y), shot, side, tint, shoot_reach, road, true, _gate_in(shoot_reach), false, "hero", burn_kind, burn, splash, "", self)
 	if battle != null:
 		battle.arm_strike(null, -2)
+
+
+func _loose_orb(index: int) -> void:
+	if battle == null:
+		return
+	shoot_cd = shoot_interval
+	muzzle = 0.2
+	Sfx.play("hit", 1.24, -6.0)
+	var road := lane
+	var road_y: float = battle.lane_y(road) - 18.0
+	var ranged = _nearest(shoot_reach)
+	var gate_x: float = float(battle.enemy_front) if side == 0 else float(battle.player_front)
+	var aim_x := position.x + facing * shoot_reach
+	if ranged != null:
+		aim_x = float(ranged.position.x)
+	elif _gate_in(shoot_reach):
+		aim_x = gate_x
+	var shot := shoot_damage * damage_multiplier
+	if horse_on:
+		shot *= 1.3
+	var splash := 0.0
+	var burn_kind := ""
+	var burn := 0.0
+	if blaze > 0.0:
+		shot *= 3.0 * blaze_factor
+		splash = 70.0
+		burn_kind = "fire"
+		burn = 9.0
+		if battle.has_method("ember_damage"):
+			burn = float(battle.ember_damage())
+	var element := ""
+	if battle.has_method("_gear_at"):
+		element = str(battle._gear_at(index).get("element", ""))
+	battle.fire_arrow(Vector2(position.x, road_y), Vector2(aim_x, road_y), shot, side, _orb_color(element), shoot_reach, road, true, _gate_in(shoot_reach), false, "hero", burn_kind, burn, splash, "orb", self)
+
+
+func _orb_color(element: String) -> Color:
+	match element:
+		"fire":
+			return Color("e4232a")
+		"ice":
+			return Color("f7fbff")
+		"lightning":
+			return Color("ffe14a")
+		"dark":
+			return Color("141018")
+		_:
+			return Color("f7fbff")
 
 
 func _begin_sword() -> void:
