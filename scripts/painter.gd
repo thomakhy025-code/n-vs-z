@@ -51,26 +51,6 @@ const FIRE_SELF_BOOM: Array[Texture2D] = [
 	preload("res://art/skills/fire_self_boom_6.png"),
 	preload("res://art/skills/fire_self_boom_7.png"),
 ]
-const FIRE_LEN_CAST: Array[Texture2D] = [
-	preload("res://art/skills/fire_len_cast_0.png"),
-	preload("res://art/skills/fire_len_cast_1.png"),
-	preload("res://art/skills/fire_len_cast_2.png"),
-	preload("res://art/skills/fire_len_cast_3.png"),
-	preload("res://art/skills/fire_len_cast_4.png"),
-	preload("res://art/skills/fire_len_cast_5.png"),
-	preload("res://art/skills/fire_len_cast_6.png"),
-	preload("res://art/skills/fire_len_cast_7.png"),
-]
-const FIRE_LEN_ROAD: Array[Texture2D] = [
-	preload("res://art/skills/fire_len_road_0.png"),
-	preload("res://art/skills/fire_len_road_1.png"),
-	preload("res://art/skills/fire_len_road_2.png"),
-	preload("res://art/skills/fire_len_road_3.png"),
-	preload("res://art/skills/fire_len_road_4.png"),
-	preload("res://art/skills/fire_len_road_5.png"),
-	preload("res://art/skills/fire_len_road_6.png"),
-	preload("res://art/skills/fire_len_road_7.png"),
-]
 const FIRE_DASH_CAST: Array[Texture2D] = [
 	preload("res://art/skills/fire_dash_cast_0.png"),
 	preload("res://art/skills/fire_dash_cast_1.png"),
@@ -3795,23 +3775,13 @@ static func _fire_fit(tex: Texture2D, wide: float, cap: float) -> Vector2:
 static func paint_fire_cast(ci: CanvasItem, id: String, at: Vector2, along: float, side: int = 0) -> void:
 	var frames: Array[Texture2D] = []
 	var wides: Array[float] = []
-	if id == "fire_self":
-		frames = FIRE_SELF_CAST
-		wides = [160.0, 200.0, 250.0, 310.0, 370.0, 420.0, 470.0, 520.0]
-	elif id == "fire_length":
-		frames = FIRE_LEN_CAST
-		wides = [220.0, 300.0, 380.0, 460.0, 540.0, 620.0, 700.0, 760.0]
-	else:
+	if id != "fire_self":
 		return
+	frames = FIRE_SELF_CAST
+	wides = [160.0, 200.0, 250.0, 310.0, 370.0, 420.0, 470.0, 520.0]
 	var at_i := clampi(int(maxf(0.0, along) * 10.0), 0, frames.size() - 1)
 	var tex: Texture2D = frames[at_i]
-	var fit := _fire_fit(tex, wides[at_i], 170.0 if id == "fire_length" else 420.0)
-	if id == "fire_length":
-		var dir := 1.0 if side == 0 else -1.0
-		ci.draw_set_transform(at, 0.0, Vector2(dir, 1.0))
-		ci.draw_texture_rect(tex, Rect2(0.0, -fit.y + 18.0, fit.x, fit.y), false)
-		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		return
+	var fit := _fire_fit(tex, wides[at_i], 420.0)
 	ci.draw_texture_rect(tex, Rect2(at.x - fit.x * 0.5, at.y - fit.y + 22.0, fit.x, fit.y), false)
 
 
@@ -3826,37 +3796,6 @@ static func paint_self_boom(ci: CanvasItem, patch: Dictionary) -> void:
 	var fit := _fire_fit(tex, wides[frame], 360.0)
 	var center := Vector2(float(patch.get("cx", 0.0)), float(patch.get("cy", 0.0)))
 	ci.draw_texture_rect(tex, Rect2(center.x - fit.x * 0.5, center.y - fit.y + 18.0, fit.x, fit.y), false)
-
-
-static func paint_length_fire(ci: CanvasItem, patch: Dictionary) -> void:
-	var age := float(patch.get("age", 0.0))
-	var x0 := float(patch.get("x0", 0.0))
-	var x1 := float(patch.get("x1", 0.0))
-	var who = patch.get("spare", null)
-	var origin_x := (x0 + x1) * 0.5
-	var y := float(patch.get("y", 0.0))
-	var dir := 1.0
-	if who != null and is_instance_valid(who):
-		origin_x = float(who.position.x)
-		y = float(who.position.y)
-		if int(who.get("side")) != 0:
-			dir = -1.0
-	if age < 0.8:
-		var frame := clampi(int(age * 10.0), 0, 7)
-		var tex: Texture2D = FIRE_LEN_CAST[frame]
-		var front := x1 if dir > 0.0 else x0
-		var room := maxf(100.0, absf(front - origin_x))
-		var portions: Array[float] = [0.16, 0.28, 0.4, 0.52, 0.64, 0.76, 0.88, 1.0]
-		var fit := _fire_fit(tex, room * portions[frame], 160.0)
-		ci.draw_set_transform(Vector2(origin_x, y), 0.0, Vector2(dir, 1.0))
-		ci.draw_texture_rect(tex, Rect2(0.0, -fit.y + 18.0, fit.x, fit.y), false)
-		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		return
-	var flicker := int(fposmod(age * 10.0, 8.0))
-	var road: Texture2D = FIRE_LEN_ROAD[flicker]
-	var span := maxf(80.0, absf(x1 - x0))
-	var low := 120.0
-	ci.draw_texture_rect(road, Rect2(minf(x0, x1), y - low + 20.0, span, low), false)
 
 
 static func paint_dash_cast(ci: CanvasItem, at: Vector2, along: float, side: int) -> void:

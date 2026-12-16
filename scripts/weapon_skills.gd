@@ -4,6 +4,7 @@ const ArmoryScript = preload("res://scripts/armory.gd")
 const Catalog = preload("res://scripts/unit_catalog.gd")
 const Painter = preload("res://scripts/painter.gd")
 const FireTornadoFx = preload("res://scripts/fire_tornado_fx.gd")
+const FireLengthFx = preload("res://scripts/fire_length_fx.gd")
 
 var field = null
 var zones: Array = []
@@ -16,6 +17,7 @@ var guard_left: float = 0.0
 var guard_who = null
 var dash_left: float = 0.0
 var tornado_fx: Node2D = null
+var length_fx: Dictionary = {}
 var dash_who = null
 var dash_amount: float = 0.0
 var dash_hit: Dictionary = {}
@@ -142,6 +144,7 @@ func tick(delta: float) -> void:
 	if _busy():
 		field.queue_redraw()
 	_sync_tornado()
+	_sync_length()
 
 
 func nudge(body, delta: float) -> void:
@@ -1128,9 +1131,9 @@ func _draw_winds(node: Node2D) -> void:
 		if not _living(who):
 			continue
 		var id := str(wind.get("id", ""))
-		if id == "fire_tornado":
+		if id == "fire_tornado" or id == "fire_length":
 			continue
-		if id == "fire_self" or id == "fire_length" or id == "fire_dash":
+		if id == "fire_self" or id == "fire_dash":
 			var age := float(wind.get("age", 0.0))
 			var side := int(who.side)
 			if id == "fire_dash":
@@ -1166,6 +1169,81 @@ func _draw_zone(node: Node2D, zone: Dictionary) -> void:
 	var x0 := float(zone.get("x0", 0.0))
 	var x1 := float(zone.get("x1", 0.0))
 	node.draw_rect(Rect2(Vector2(minf(x0, x1), y - 18.0), Vector2(absf(x1 - x0), 36.0)), Color(tint.r, tint.g, tint.b, 0.22), true)
+
+
+func _lane_span(side: int) -> Vector2:
+	if side == 0:
+		return Vector2(field.player_front, field.enemy_front)
+	return Vector2(field.enemy_front, field.player_front)
+
+
+func _sync_length() -> void:
+	if field == null:
+		return
+	var want: Dictionary = {}
+	for raw in field.skill_winds:
+		var wind: Dictionary = raw
+		if str(wind.get("id", "")) != "fire_length":
+			continue
+		var who = wind.get("who", null)
+		if not _living(who):
+			continue
+		var lane := int(who.lane)
+		var span := _lane_span(int(who.side))
+		var wave := clampf(float(wind.get("age", 0.0)) / maxf(0.05, float(wind.get("span", 1.0))), 0.0, 1.0)
+		want[lane] = {
+			"y": field.lane_y(lane),
+			"from": span.x,
+			"to": span.y,
+			"wave": wave,
+			"sink": 0.0,
+			"ground": false,
+		}
+	var oldest: Dictionary = {}
+	for raw_h in field.hazards:
+		var patch: Dictionary = raw_h
+		if str(patch.get("paint", "")) != "fire_length":
+			continue
+		var lane_h := int(patch.get("lane", 1))
+		var age := float(patch.get("age", 0.0))
+		if not oldest.has(lane_h) or age > float(oldest[lane_h]):
+			oldest[lane_h] = age
+		var side := int(patch.get("side", 0))
+		var span_h := _lane_span(side)
+		var row: Dictionary = want.get(lane_h, {})
+		row["y"] = float(patch.get("y", field.lane_y(lane_h)))
+		row["from"] = span_h.x
+		row["to"] = span_h.y
+		if not row.has("wave"):
+			row["wave"] = 1.0
+		row["ground"] = true
+		want[lane_h] = row
+	for lane_key in want.keys():
+		var spec: Dictionary = want[lane_key]
+		var drop := 0.0
+		if float(spec.get("wave", 1.0)) >= 1.0 and oldest.has(lane_key):
+			var lived := float(oldest[lane_key])
+			if lived > 3.4:
+				drop = clampf((lived - 3.4) / 0.9, 0.0, 1.0)
+		spec["sink"] = drop
+		want[lane_key] = spec
+		var fx = length_fx.get(lane_key, null)
+		if fx == null or not is_instance_valid(fx):
+			fx = FireLengthFx.new()
+			field.add_child(fx)
+			length_fx[lane_key] = fx
+		fx.place(float(spec["from"]), float(spec["to"]), float(spec["y"]))
+		fx.show_state(float(spec["wave"]), drop, bool(spec["ground"]))
+	var gone: Array = []
+	for lane_key in length_fx.keys():
+		if want.has(lane_key):
+			continue
+		var old = length_fx[lane_key]
+		if old != null and is_instance_valid(old):
+			old.queue_free()
+		gone.append(lane_key)
+	for lane_key in gone:
+		length_fx.erase(lane_key)
 
 
 func _sync_tornado() -> void:

@@ -72,15 +72,11 @@ static func blit(ci: CanvasItem, kind: String, frame: int, rect: Rect2, flip_h: 
 
 
 static func draw_ground(ci: CanvasItem, hazards: Array) -> void:
-	var roads := {}
 	var dashes := {}
 	for raw in hazards:
 		var patch: Dictionary = raw
 		var paint := str(patch.get("paint", ""))
 		if paint == "fire_length":
-			var road := int(patch.get("lane", 0))
-			if not roads.has(road) or float(patch.get("age", 0.0)) > float(roads[road].get("age", 0.0)):
-				roads[road] = patch
 			continue
 		if paint == "fire_self":
 			Painter.paint_self_boom(ci, patch)
@@ -101,8 +97,6 @@ static func draw_ground(ci: CanvasItem, hazards: Array) -> void:
 		var kind: String = str(patch.get("kind", ""))
 		if kind == "fire":
 			_draw_fire(ci, patch)
-	for road in roads:
-		Painter.paint_length_fire(ci, roads[road])
 	for road_key in dashes:
 		Painter.paint_dash_path(ci, dashes[road_key])
 
