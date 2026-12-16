@@ -37,9 +37,11 @@ var sign_home: Vector2 = Vector2.ZERO
 var sign_clock: float = 0.0
 var bar_w: float = 460.0
 var loading_word: String = "Loading"
+var march_kind: String = "battle"
 
 
-func open(squads: Array, next: Callable) -> void:
+func open(squads: Array, next: Callable, poster: String = "battle") -> void:
+	march_kind = poster if poster == "ready" else "battle"
 	then = next
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -90,18 +92,26 @@ func _process(delta: float) -> void:
 
 func _build_ui() -> void:
 	var poster := SoldierPoster.new()
+	poster.kind = march_kind
 	poster.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	poster.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(poster)
 	var wide := size.x / 1280.0
 	var high := size.y / 720.0
-	sign_home = Vector2(489.0 * wide, 54.0 * high)
+	var box_at := Vector2(493.0, 75.0)
+	var box_size := Vector2(302.0, 158.0)
+	if march_kind == "ready":
+		box_at = Vector2(460.0, 61.0)
+		box_size = Vector2(357.0, 181.0)
+	box_at -= Vector2(16.0, 14.0)
+	box_size += Vector2(32.0, 28.0)
+	sign_home = Vector2(box_at.x * wide, box_at.y * high)
 	var plate := PanelContainer.new()
 	sign_dock = plate
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.layout_mode = 0
 	plate.position = sign_home
-	plate.custom_minimum_size = Vector2(302.0 * wide, 166.0 * high)
+	plate.custom_minimum_size = Vector2(box_size.x * wide, box_size.y * high)
 	plate.size = plate.custom_minimum_size
 	var shade := StyleBoxFlat.new()
 	shade.bg_color = Color(0.012, 0.067, 0.137, 1.0)
@@ -280,7 +290,7 @@ func _paint() -> void:
 func _move_sign(delta: float) -> void:
 	sign_clock += delta
 	if sign_dock != null:
-		sign_dock.position = sign_home + Vector2(sin(sign_clock * 2.6) * 8.0, sin(sign_clock * 3.4) * 5.0)
+		sign_dock.position = sign_home + Vector2(sin(sign_clock * 2.6) * 5.0, sin(sign_clock * 3.4) * 4.0)
 	if shine != null:
 		shine.position.x = fposmod(sign_clock * 190.0, bar_w + 56.0) - 56.0
 	if title_label == null:
@@ -437,9 +447,13 @@ func _add_call(out: PackedStringArray, seen: Dictionary, kind: String) -> void:
 class SoldierPoster:
 	extends Control
 
-	const MARCH: Texture2D = preload("res://art/load_fight.png")
+	const READY: Texture2D = preload("res://art/load_ready.png")
+	const BATTLE: Texture2D = preload("res://art/load_fight.png")
+
+	var kind: String = "battle"
 
 	func _draw() -> void:
 		if size.x < 8.0:
 			return
-		draw_texture_rect(MARCH, Rect2(Vector2.ZERO, size), false)
+		var tex := BATTLE if kind == "battle" else READY
+		draw_texture_rect(tex, Rect2(Vector2.ZERO, size), false)

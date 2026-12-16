@@ -16,6 +16,8 @@ const DragScroll = preload("res://scripts/drag_scroll.gd")
 const Invasion = preload("res://scripts/invasion.gd")
 const InvasionDesk = preload("res://scripts/invasion_desk.gd")
 const FightGateScript = preload("res://scripts/fight_gate.gd")
+const START_ART: Texture2D = preload("res://art/start_gate.png")
+const HOME_ART: Texture2D = preload("res://art/home_gate.png")
 
 const SAVE_PATH := "user://progress.cfg"
 const GUEST_PATH := "user://guest.cfg"
@@ -608,22 +610,22 @@ func _show_start() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
-	var yard := SceneryScript.GatePoster.new()
-	root.add_child(yard)
-	var band := Control.new()
-	band.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	band.offset_bottom = 292.0
-	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(band)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	band.add_child(center)
+	var back := TextureRect.new()
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	back.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	back.texture = START_ART
+	root.add_child(back)
 	var plate := PanelContainer.new()
-	plate.custom_minimum_size = Vector2(520, 0)
+	plate.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	plate.offset_left = -250.0
+	plate.offset_right = 250.0
+	plate.offset_top = 42.0
+	plate.offset_bottom = 420.0
 	plate.mouse_filter = Control.MOUSE_FILTER_STOP
 	plate.add_theme_stylebox_override("panel", UiSkin.wood_frame())
-	center.add_child(plate)
+	root.add_child(plate)
 	var sheet := PanelContainer.new()
 	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sheet.add_theme_stylebox_override("panel", UiSkin.parchment())
@@ -668,7 +670,7 @@ func _show_start() -> void:
 func _enter_from_start() -> void:
 	if _account_pending():
 		return
-	load_fight(Callable(self, "_show_menu"), [{"ids": ["sword"], "pack": {}, "session": true}])
+	load_fight(Callable(self, "_show_menu"), [{"ids": ["sword"], "pack": {}, "session": true}], "ready")
 
 
 func _show_menu() -> void:
@@ -684,18 +686,19 @@ func _show_menu() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
-	var yard := SceneryScript.Meadow.new()
-	yard.diamonds = diamonds
-	var home_ids: Array = Story.known_ids(cleared)
-	home_ids.append("hero")
-	yard.company = home_ids
-	root.add_child(yard)
+	var back := TextureRect.new()
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	back.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	back.texture = HOME_ART
+	root.add_child(back)
 	var shell := PanelContainer.new()
 	shell.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	shell.offset_left = -508.0
-	shell.offset_top = 14.0
-	shell.offset_right = -14.0
-	shell.offset_bottom = 706.0
+	shell.offset_left = -560.0
+	shell.offset_top = 12.0
+	shell.offset_right = -16.0
+	shell.offset_bottom = 708.0
 	shell.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shell.add_theme_stylebox_override("panel", UiSkin.wood_frame())
 	root.add_child(shell)
@@ -2807,7 +2810,7 @@ func _launch_battle(mode: String) -> void:
 # Show the loading page, prepare this fight, then open it.
 # squads entries are { "ids": soldier ids, "pack": worn sheets, "session": use skins already worn }.
 # Level start, rematch, the next level's fight, and 1 vs 1 all call this. A later mode can too.
-func load_fight(then: Callable, squads: Array) -> void:
+func load_fight(then: Callable, squads: Array, poster: String = "battle") -> void:
 	_clear_screens()
 	_drop_battle()
 	screen = "loading"
@@ -2815,7 +2818,7 @@ func load_fight(then: Callable, squads: Array) -> void:
 	gate.name = "FightGate"
 	gate.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(gate)
-	gate.open(squads, then)
+	gate.open(squads, then, poster)
 
 
 func _open_battle(mode: String) -> void:
