@@ -4572,6 +4572,16 @@ func _blast_radius() -> float:
 	return _field_length() * 0.125
 
 
+func road_cover(at: Vector2) -> float:
+	var reach := _blast_radius()
+	if lane_ys.size() < 2:
+		return reach
+	var top := lane_ys[0]
+	var bottom := lane_ys[lane_ys.size() - 1]
+	var span := maxf(absf(at.y - top), absf(at.y - bottom)) + 56.0
+	return maxf(reach, span)
+
+
 func _hurt_circle(caster, center: Vector2, radius: float, amount: float) -> void:
 	arm_strike(caster, int(caster.side))
 	for body in _bodies():
@@ -4611,10 +4621,15 @@ func _lay_fire_circle(center: Vector2, radius: float, seconds: float, amount: fl
 		"spare": spare,
 		"side": int(spare.side) if spare != null and is_instance_valid(spare) and "side" in spare else -2,
 		"paint": paint,
-		"quiet": paint == "fire_self",
+		"quiet": paint == "fire_self" or paint == "fire_burst",
 	})
-	if paint == "fire_self":
+	if paint == "fire_self" or paint == "fire_burst":
 		_seat_fire(hazards[hazards.size() - 1], center, radius)
+	if paint == "fire_burst":
+		var rain := FireArrowRain.new()
+		rain.position = center
+		rain.setup(radius)
+		add_child(rain)
 	queue_redraw()
 	_redraw_fx()
 
@@ -4973,6 +4988,7 @@ func lay_hazard(kind: String, road: int, at: Vector2, seconds: float, amount: fl
 		if volley:
 			var rain := FireArrowRain.new()
 			rain.position = at
+			rain.setup(52.0)
 			add_child(rain)
 	queue_redraw()
 

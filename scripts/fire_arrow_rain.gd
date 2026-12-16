@@ -1,23 +1,27 @@
 extends Node2D
 
-const COUNT := 14
-
 var age := 0.0
+var reach := 52.0
 var _rows: Array[Dictionary] = []
+
+
+func setup(span: float) -> void:
+	reach = maxf(36.0, span)
 
 
 func _ready() -> void:
 	z_as_relative = false
 	z_index = 560
+	var count := clampi(int(reach / 7.0), 14, 32)
 	var i := 0
-	while i < COUNT:
+	while i < count:
 		_rows.append({
-			"x": randf_range(-40.0, 40.0),
-			"ground": randf_range(-14.0, 14.0),
-			"delay": randf_range(0.0, 0.42),
-			"fall": randf_range(0.26, 0.48),
+			"x": randf_range(-reach, reach),
+			"ground": randf_range(-reach * 0.55, reach * 0.55),
+			"delay": randf_range(0.0, 0.5),
+			"fall": randf_range(0.28, 0.52),
 			"lean": randf_range(-0.35, 0.35),
-			"tall": randf_range(26.0, 44.0),
+			"tall": randf_range(reach * 0.28, reach * 0.5),
 		})
 		i += 1
 
@@ -37,16 +41,18 @@ func _draw() -> void:
 			continue
 		var fall := float(row["fall"])
 		var u := clampf(t / fall, 0.0, 1.0)
-		var y := lerpf(-160.0, float(row["ground"]), u * u)
+		var y := lerpf(-reach * 1.7, float(row["ground"]), u * u)
 		var at := Vector2(float(row["x"]), y)
 		var tall := float(row["tall"])
 		var lean := float(row["lean"])
 		var tip := at + Vector2(lean * tall, -tall)
-		draw_line(at, tip, Color(1.0, 0.42, 0.06), 3.2)
+		var thick := clampf(reach * 0.035, 3.0, 7.0)
+		draw_line(at, tip, Color(1.0, 0.42, 0.06), thick)
+		var head := maxf(6.0, tall * 0.18)
 		draw_colored_polygon(PackedVector2Array([
-			tip + Vector2(-5.0, 4.0),
-			tip + Vector2(5.0, 4.0),
-			tip + Vector2(lean * 6.0, -8.0),
+			tip + Vector2(-head, head * 0.7),
+			tip + Vector2(head, head * 0.7),
+			tip + Vector2(lean * head, -head * 1.3),
 		]), Color(1.0, 0.92, 0.45))
 		if u >= 1.0 and t < fall + 0.16:
 			var spark := (t - fall) / 0.16

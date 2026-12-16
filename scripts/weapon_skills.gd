@@ -288,7 +288,7 @@ func draw(node: Node2D) -> void:
 		Painter.paint_dash_streak(node, dash_who.position, elapsed, int(dash_who.side))
 	for wall in walls:
 		_draw_wall(node, wall)
-	if follow_left > 0.0:
+	if follow_left > 0.0 and follow_kind != "fire":
 		var ring: Color = _kind_color(follow_kind)
 		node.draw_arc(follow_at, float(field._blast_radius()), 0.0, TAU, 28, ring, 3.0)
 	if bolt_left > 0.0:
@@ -503,7 +503,7 @@ func _tick_follow(delta: float) -> void:
 		if body.position.distance_to(follow_at) <= radius:
 			_hit(follow_who, body, follow_amount * 0.5, follow_kind)
 	if follow_kind == "fire":
-		field._lay_fire_circle(follow_at, radius, 5.0, field.ember_damage(), follow_who)
+		field._lay_fire_circle(follow_at, radius, 5.0, field.ember_damage(), follow_who, "fire_burst")
 	elif follow_kind == "ice":
 		_add_zone({
 			"kind": "ice_road",
@@ -530,7 +530,7 @@ func _tick_blade(delta: float) -> void:
 
 
 func _self_burst(who, amount: float) -> void:
-	var radius: float = field._blast_radius()
+	var radius: float = field.road_cover(who.position)
 	field._hurt_circle(who, who.position, radius, amount)
 	field._lay_fire_circle(who.position, radius, 3.0, field.ember_damage(), who, "fire_self")
 	field._note_burst_at(who.position, radius, false)
@@ -785,7 +785,7 @@ func _start_follow(who, amount: float, kind: String, wind: Dictionary) -> void:
 	follow_amount = amount
 	follow_kind = kind
 	follow_left = 6.0
-	follow_gap = 0.2
+	follow_gap = 0.0 if kind == "fire" else 0.2
 	var aim: Vector2 = who.position
 	var raw: Variant = wind.get("aim", aim)
 	if raw is Vector2:
@@ -1195,7 +1195,7 @@ func _sync_self() -> void:
 		return
 	if self_charge == null or not is_instance_valid(self_charge):
 		self_charge = FireAuraFx.new()
-		self_charge.setup(34.0)
+		self_charge.setup(field.road_cover(who.position))
 		field.add_child(self_charge)
 	self_charge.position = who.position
 	var k := lerpf(0.35, 1.0, wave)
