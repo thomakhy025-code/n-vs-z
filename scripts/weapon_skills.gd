@@ -3,6 +3,7 @@ extends RefCounted
 const ArmoryScript = preload("res://scripts/armory.gd")
 const Catalog = preload("res://scripts/unit_catalog.gd")
 const Painter = preload("res://scripts/painter.gd")
+const FireTornadoFx = preload("res://scripts/fire_tornado_fx.gd")
 
 var field = null
 var zones: Array = []
@@ -14,7 +15,7 @@ var blade_who = null
 var guard_left: float = 0.0
 var guard_who = null
 var dash_left: float = 0.0
-var tornado_layer: Node2D = null
+var tornado_fx: Node2D = null
 var dash_who = null
 var dash_amount: float = 0.0
 var dash_hit: Dictionary = {}
@@ -140,8 +141,7 @@ func tick(delta: float) -> void:
 	_tick_blade(delta)
 	if _busy():
 		field.queue_redraw()
-	if _tornado_on():
-		_ensure_tornado_layer().queue_redraw()
+	_sync_tornado()
 
 
 func nudge(body, delta: float) -> void:
@@ -1168,32 +1168,12 @@ func _draw_zone(node: Node2D, zone: Dictionary) -> void:
 	node.draw_rect(Rect2(Vector2(minf(x0, x1), y - 18.0), Vector2(absf(x1 - x0), 36.0)), Color(tint.r, tint.g, tint.b, 0.22), true)
 
 
-func _tornado_on() -> bool:
-	if field == null:
-		return false
-	for raw in field.skill_winds:
-		if str(raw.get("id", "")) == "fire_tornado":
-			return true
-	for zone in zones:
-		if str(zone.get("kind", "")) == "tornado":
-			return true
-	return false
-
-
-func _ensure_tornado_layer() -> Node2D:
-	if tornado_layer != null and is_instance_valid(tornado_layer):
-		return tornado_layer
-	var layer := TornadoLayer.new()
-	layer.host = self
-	layer.z_index = 560
-	field.add_child(layer)
-	tornado_layer = layer
-	return layer
-
-
-func paint_tornados(node: Node2D) -> void:
+func _sync_tornado() -> void:
 	if field == null:
 		return
+	var live := false
+	var at := _field_center()
+	var grow := 1.0
 	for raw in field.skill_winds:
 		var wind: Dictionary = raw
 		if str(wind.get("id", "")) != "fire_tornado":
@@ -1201,12 +1181,26 @@ func paint_tornados(node: Node2D) -> void:
 		var who = wind.get("who", null)
 		if not _living(who):
 			continue
-		Painter.paint_tornado_cast(node, _field_center(), float(wind.get("age", 0.0)))
+		live = true
+		at = _field_center()
+		var span := maxf(0.05, float(wind.get("span", 0.7)))
+		grow = clampf(float(wind.get("age", 0.0)) / span, 0.08, 1.0)
 	for zone in zones:
 		if str(zone.get("kind", "")) != "tornado":
 			continue
-		var at := Vector2(float(zone.get("cx", 0.0)), float(zone.get("cy", 0.0)))
-		Painter.paint_tornado(node, at, float(zone.get("age", 0.0)))
+		live = true
+		at = Vector2(float(zone.get("cx", 0.0)), float(zone.get("cy", 0.0)))
+		grow = 1.0
+	if not live:
+		if tornado_fx != null and is_instance_valid(tornado_fx):
+			tornado_fx.queue_free()
+		tornado_fx = null
+		return
+	if tornado_fx == null or not is_instance_valid(tornado_fx):
+		tornado_fx = FireTornadoFx.new()
+		field.add_child(tornado_fx)
+	tornado_fx.position = at
+	tornado_fx.set_grow(grow)
 
 
 func _draw_wall(node: Node2D, wall: Dictionary) -> void:
@@ -1216,11 +1210,3 @@ func _draw_wall(node: Node2D, wall: Dictionary) -> void:
 	node.draw_rect(Rect2(Vector2(x - 8.0, y - 34.0), Vector2(16.0, 58.0)), Color(0.62, 0.84, 0.96, 0.9), true)
 	node.draw_rect(Rect2(Vector2(x - 8.0, y - 34.0), Vector2(16.0, 58.0 * (1.0 - ratio))), Color(0.75, 0.9, 1.0, 0.35), true)
 
-
-class TornadoLayer extends Node2D:
-	var host = null
-
-	func _draw() -> void:
-		if host == null:
-			return
-		host.paint_tornados(self)

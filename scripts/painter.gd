@@ -71,22 +71,6 @@ const FIRE_LEN_ROAD: Array[Texture2D] = [
 	preload("res://art/skills/fire_len_road_6.png"),
 	preload("res://art/skills/fire_len_road_7.png"),
 ]
-const FIRE_TORNADO_CAST: Array[Texture2D] = [
-	preload("res://art/skills/fire_tornado_cast_0.png"),
-	preload("res://art/skills/fire_tornado_cast_1.png"),
-	preload("res://art/skills/fire_tornado_cast_2.png"),
-	preload("res://art/skills/fire_tornado_cast_3.png"),
-]
-const FIRE_TORNADO: Array[Texture2D] = [
-	preload("res://art/skills/fire_tornado_0.png"),
-	preload("res://art/skills/fire_tornado_1.png"),
-	preload("res://art/skills/fire_tornado_2.png"),
-	preload("res://art/skills/fire_tornado_3.png"),
-	preload("res://art/skills/fire_tornado_4.png"),
-	preload("res://art/skills/fire_tornado_5.png"),
-	preload("res://art/skills/fire_tornado_6.png"),
-	preload("res://art/skills/fire_tornado_7.png"),
-]
 const FIRE_DASH_CAST: Array[Texture2D] = [
 	preload("res://art/skills/fire_dash_cast_0.png"),
 	preload("res://art/skills/fire_dash_cast_1.png"),
@@ -3873,22 +3857,6 @@ static func paint_length_fire(ci: CanvasItem, patch: Dictionary) -> void:
 	var span := maxf(80.0, absf(x1 - x0))
 	var low := 120.0
 	ci.draw_texture_rect(road, Rect2(minf(x0, x1), y - low + 20.0, span, low), false)
-
-
-static func paint_tornado_cast(ci: CanvasItem, at: Vector2, along: float) -> void:
-	var frame := clampi(int(maxf(0.0, along) * 10.0), 0, 3)
-	var wides: Array[float] = [150.0, 200.0, 250.0, 290.0]
-	var tex: Texture2D = FIRE_TORNADO_CAST[frame]
-	var fit := _fire_fit(tex, wides[frame], 420.0)
-	ci.draw_texture_rect(tex, Rect2(at.x - fit.x * 0.5, at.y - fit.y + 20.0, fit.x, fit.y), false)
-
-
-static func paint_tornado(ci: CanvasItem, at: Vector2, age: float) -> void:
-	var frame := int(fposmod(maxf(0.0, age) * 10.0, 8.0))
-	var tex: Texture2D = FIRE_TORNADO[frame]
-	var wide := 300.0
-	var fit := _fire_fit(tex, wide, 460.0)
-	ci.draw_texture_rect(tex, Rect2(at.x - fit.x * 0.5, at.y - fit.y + 24.0, fit.x, fit.y), false)
 
 
 static func paint_dash_cast(ci: CanvasItem, at: Vector2, along: float, side: int) -> void:
