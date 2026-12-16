@@ -2124,14 +2124,22 @@ static func _blade_art(element: String) -> Texture2D:
 			return null
 
 
-static func _blade_grip(element: String) -> float:
+static func _blade_grip(_element: String) -> float:
+	# One shared hilt. Only the blade outfit changes, so the hand
+	# holds every sword at the same place.
+	return 738.0
+
+
+static func _blade_light(element: String) -> Color:
 	match element:
 		"ice":
-			return 732.0
+			return Color(0.55, 0.9, 1.0, 0.34)
 		"lightning":
-			return 756.0
+			return Color(1.0, 0.95, 0.55, 0.36)
+		"dark":
+			return Color(0.62, 0.35, 1.0, 0.34)
 		_:
-			return 738.0
+			return Color(1.0, 0.5, 0.18, 0.34)
 
 
 static func _slash_art(element: String) -> Texture2D:
@@ -3529,6 +3537,10 @@ static func paint_equipped_weapon(ci: CanvasItem, family: String, element: Strin
 		var tex := _blade_art(element)
 		if tex == null:
 			return
+		var glow := _blade_light(element)
+		var along := direction.normalized()
+		ci.draw_circle(hand, reach * 0.28, glow)
+		ci.draw_circle(hand + along * reach * 0.62, reach * 0.2, Color(glow.r, glow.g, glow.b, glow.a * 0.7))
 		var grip_y := _blade_grip(element)
 		var unit := reach / maxf(grip_y, 1.0)
 		var ang := direction.angle() + PI * 0.5
