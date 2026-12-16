@@ -31,26 +31,6 @@ const ICE_CAST_3: Texture2D = preload("res://art/skills/ice_cast_3.png")
 const ICE_SLASH_0: Texture2D = preload("res://art/skills/ice_slash_0.png")
 const ICE_SLASH_1: Texture2D = preload("res://art/skills/ice_slash_1.png")
 const ICE_SLASH_2: Texture2D = preload("res://art/skills/ice_slash_2.png")
-const FIRE_SELF_CAST: Array[Texture2D] = [
-	preload("res://art/skills/fire_self_cast_0.png"),
-	preload("res://art/skills/fire_self_cast_1.png"),
-	preload("res://art/skills/fire_self_cast_2.png"),
-	preload("res://art/skills/fire_self_cast_3.png"),
-	preload("res://art/skills/fire_self_cast_4.png"),
-	preload("res://art/skills/fire_self_cast_5.png"),
-	preload("res://art/skills/fire_self_cast_6.png"),
-	preload("res://art/skills/fire_self_cast_7.png"),
-]
-const FIRE_SELF_BOOM: Array[Texture2D] = [
-	preload("res://art/skills/fire_self_boom_0.png"),
-	preload("res://art/skills/fire_self_boom_1.png"),
-	preload("res://art/skills/fire_self_boom_2.png"),
-	preload("res://art/skills/fire_self_boom_3.png"),
-	preload("res://art/skills/fire_self_boom_4.png"),
-	preload("res://art/skills/fire_self_boom_5.png"),
-	preload("res://art/skills/fire_self_boom_6.png"),
-	preload("res://art/skills/fire_self_boom_7.png"),
-]
 const FIRE_DASH_CAST: Array[Texture2D] = [
 	preload("res://art/skills/fire_dash_cast_0.png"),
 	preload("res://art/skills/fire_dash_cast_1.png"),
@@ -3770,32 +3750,6 @@ static func _fire_fit(tex: Texture2D, wide: float, cap: float) -> Vector2:
 		wide *= cap / tall
 		tall = cap
 	return Vector2(wide, tall)
-
-
-static func paint_fire_cast(ci: CanvasItem, id: String, at: Vector2, along: float, side: int = 0) -> void:
-	var frames: Array[Texture2D] = []
-	var wides: Array[float] = []
-	if id != "fire_self":
-		return
-	frames = FIRE_SELF_CAST
-	wides = [160.0, 200.0, 250.0, 310.0, 370.0, 420.0, 470.0, 520.0]
-	var at_i := clampi(int(maxf(0.0, along) * 10.0), 0, frames.size() - 1)
-	var tex: Texture2D = frames[at_i]
-	var fit := _fire_fit(tex, wides[at_i], 420.0)
-	ci.draw_texture_rect(tex, Rect2(at.x - fit.x * 0.5, at.y - fit.y + 22.0, fit.x, fit.y), false)
-
-
-static func paint_self_boom(ci: CanvasItem, patch: Dictionary) -> void:
-	var age := float(patch.get("age", 0.0))
-	var step := int(maxf(0.0, age) * 10.0)
-	var frame := step
-	if step >= FIRE_SELF_BOOM.size():
-		frame = 4 + int(fposmod(age * 10.0, 4.0))
-	var wides: Array[float] = [240.0, 320.0, 400.0, 500.0, 460.0, 400.0, 360.0, 340.0]
-	var tex: Texture2D = FIRE_SELF_BOOM[frame]
-	var fit := _fire_fit(tex, wides[frame], 360.0)
-	var center := Vector2(float(patch.get("cx", 0.0)), float(patch.get("cy", 0.0)))
-	ci.draw_texture_rect(tex, Rect2(center.x - fit.x * 0.5, center.y - fit.y + 18.0, fit.x, fit.y), false)
 
 
 static func paint_dash_cast(ci: CanvasItem, at: Vector2, along: float, side: int) -> void:

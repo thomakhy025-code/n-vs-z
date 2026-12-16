@@ -78,8 +78,7 @@ static func draw_ground(ci: CanvasItem, hazards: Array) -> void:
 		var paint := str(patch.get("paint", ""))
 		if paint == "fire_length":
 			continue
-		if paint == "fire_self":
-			Painter.paint_self_boom(ci, patch)
+		if paint == "fire_self" or bool(patch.get("quiet", false)):
 			continue
 		if paint == "fire_dash":
 			var road_key := int(patch.get("lane", 0))

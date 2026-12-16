@@ -205,7 +205,7 @@ func _hits(foe) -> bool:
 func _drop_hazard(at: Vector2, road: int) -> void:
 	if hazard == "" or battle == null or not battle.has_method("lay_hazard"):
 		return
-	battle.lay_hazard(hazard, road, at, 3.0, hazard_dmg, shooter_side)
+	battle.lay_hazard(hazard, road, at, 3.0, hazard_dmg, shooter_side, hazard == "fire")
 
 
 func _hit_road() -> void:

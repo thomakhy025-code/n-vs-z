@@ -5,6 +5,8 @@ const Catalog = preload("res://scripts/unit_catalog.gd")
 const Painter = preload("res://scripts/painter.gd")
 const FireTornadoFx = preload("res://scripts/fire_tornado_fx.gd")
 const FireLengthFx = preload("res://scripts/fire_length_fx.gd")
+const FireNovaFx = preload("res://scripts/fire_nova_fx.gd")
+const FireAuraFx = preload("res://scripts/fire_aura_fx.gd")
 
 var field = null
 var zones: Array = []
@@ -18,6 +20,7 @@ var guard_who = null
 var dash_left: float = 0.0
 var tornado_fx: Node2D = null
 var length_fx: Dictionary = {}
+var self_charge: Node2D = null
 var dash_who = null
 var dash_amount: float = 0.0
 var dash_hit: Dictionary = {}
@@ -145,6 +148,7 @@ func tick(delta: float) -> void:
 		field.queue_redraw()
 	_sync_tornado()
 	_sync_length()
+	_sync_self()
 
 
 func nudge(body, delta: float) -> void:
@@ -530,6 +534,10 @@ func _self_burst(who, amount: float) -> void:
 	field._hurt_circle(who, who.position, radius, amount)
 	field._lay_fire_circle(who.position, radius, 3.0, field.ember_damage(), who, "fire_self")
 	field._note_burst_at(who.position, radius, false)
+	var nova := FireNovaFx.new()
+	nova.position = who.position
+	nova.setup(radius)
+	field.add_child(nova)
 
 
 func _start_dash(who, amount: float) -> void:
@@ -1131,15 +1139,10 @@ func _draw_winds(node: Node2D) -> void:
 		if not _living(who):
 			continue
 		var id := str(wind.get("id", ""))
-		if id == "fire_tornado" or id == "fire_length":
+		if id == "fire_tornado" or id == "fire_length" or id == "fire_self":
 			continue
-		if id == "fire_self" or id == "fire_dash":
-			var age := float(wind.get("age", 0.0))
-			var side := int(who.side)
-			if id == "fire_dash":
-				Painter.paint_dash_cast(node, who.position, age, side)
-			else:
-				Painter.paint_fire_cast(node, id, who.position, age, side)
+		if id == "fire_dash":
+			Painter.paint_dash_cast(node, who.position, float(wind.get("age", 0.0)), int(who.side))
 			continue
 		var tint := ArmoryScript.tint(ArmoryScript.element_of(id))
 		var age := float(wind.get("age", 0.0))
@@ -1169,6 +1172,34 @@ func _draw_zone(node: Node2D, zone: Dictionary) -> void:
 	var x0 := float(zone.get("x0", 0.0))
 	var x1 := float(zone.get("x1", 0.0))
 	node.draw_rect(Rect2(Vector2(minf(x0, x1), y - 18.0), Vector2(absf(x1 - x0), 36.0)), Color(tint.r, tint.g, tint.b, 0.22), true)
+
+
+func _sync_self() -> void:
+	if field == null:
+		return
+	var who = null
+	var wave := 0.0
+	for raw in field.skill_winds:
+		var wind: Dictionary = raw
+		if str(wind.get("id", "")) != "fire_self":
+			continue
+		var body = wind.get("who", null)
+		if not _living(body):
+			continue
+		who = body
+		wave = clampf(float(wind.get("age", 0.0)) / maxf(0.05, float(wind.get("span", 0.7))), 0.0, 1.0)
+	if who == null:
+		if self_charge != null and is_instance_valid(self_charge):
+			self_charge.queue_free()
+		self_charge = null
+		return
+	if self_charge == null or not is_instance_valid(self_charge):
+		self_charge = FireAuraFx.new()
+		self_charge.setup(34.0)
+		field.add_child(self_charge)
+	self_charge.position = who.position
+	var k := lerpf(0.35, 1.0, wave)
+	self_charge.scale = Vector2(k, k)
 
 
 func _lane_span(side: int) -> Vector2:

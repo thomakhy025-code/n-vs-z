@@ -17,6 +17,9 @@ const GateScript = preload("res://scripts/gate.gd")
 const UnitScript = preload("res://scripts/battle_unit.gd")
 const HeroScript = preload("res://scripts/hero.gd")
 const ArrowScript = preload("res://scripts/projectile.gd")
+const FireNovaFx = preload("res://scripts/fire_nova_fx.gd")
+const FireAuraFx = preload("res://scripts/fire_aura_fx.gd")
+const FireArrowRain = preload("res://scripts/fire_arrow_rain.gd")
 const FloatScript = preload("res://scripts/float_text.gd")
 const PoofScript = preload("res://scripts/poof.gd")
 const FieldScript = preload("res://scripts/field_input.gd")
@@ -4608,7 +4611,10 @@ func _lay_fire_circle(center: Vector2, radius: float, seconds: float, amount: fl
 		"spare": spare,
 		"side": int(spare.side) if spare != null and is_instance_valid(spare) and "side" in spare else -2,
 		"paint": paint,
+		"quiet": paint == "fire_self",
 	})
+	if paint == "fire_self":
+		_seat_fire(hazards[hazards.size() - 1], center, radius)
 	queue_redraw()
 	_redraw_fx()
 
@@ -4946,7 +4952,7 @@ func _tick_bursts(delta: float) -> void:
 	queue_redraw()
 
 
-func lay_hazard(kind: String, road: int, at: Vector2, seconds: float, amount: float, from_side: int = -2) -> void:
+func lay_hazard(kind: String, road: int, at: Vector2, seconds: float, amount: float, from_side: int = -2, volley: bool = false) -> void:
 	var origin := at.x
 	hazards.append({
 		"kind": kind,
@@ -4960,7 +4966,14 @@ func lay_hazard(kind: String, road: int, at: Vector2, seconds: float, amount: fl
 		"tick": 0.25,
 		"dmg": amount,
 		"side": from_side,
+		"quiet": kind == "fire",
 	})
+	if kind == "fire":
+		_seat_fire(hazards[hazards.size() - 1], at, 52.0)
+		if volley:
+			var rain := FireArrowRain.new()
+			rain.position = at
+			add_child(rain)
 	queue_redraw()
 
 
@@ -5361,6 +5374,7 @@ func _tick_hazards(delta: float) -> void:
 	for patch in hazards:
 		var left := float(patch.get("left", 0.0)) - delta
 		if left <= 0.0:
+			_drop_aura(patch)
 			continue
 		patch["left"] = left
 		patch["age"] = float(patch.get("age", 0.0)) + delta
@@ -5374,6 +5388,20 @@ func _tick_hazards(delta: float) -> void:
 	if write < hazards.size():
 		hazards.resize(write)
 	queue_redraw()
+
+
+func _seat_fire(patch: Dictionary, at: Vector2, reach: float) -> void:
+	var aura := FireAuraFx.new()
+	aura.position = at
+	aura.setup(reach)
+	add_child(aura)
+	patch["aura"] = aura
+
+
+func _drop_aura(patch: Dictionary) -> void:
+	var aura = patch.get("aura", null)
+	if aura != null and is_instance_valid(aura):
+		aura.queue_free()
 
 
 func _scorch(patch: Dictionary) -> void:
