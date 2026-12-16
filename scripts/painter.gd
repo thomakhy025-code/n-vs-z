@@ -38,6 +38,20 @@ const PEOPLE := {
 	"aria": preload("res://art/people/aria.png"),
 	"cow": preload("res://art/people/cow.png"),
 	"crow": preload("res://art/people/crow.png"),
+	"walker": preload("res://art/people/walker.png"),
+	"runner": preload("res://art/people/runner.png"),
+	"howler": preload("res://art/people/howler.png"),
+	"viper": preload("res://art/people/viper.png"),
+	"herald": preload("res://art/people/herald.png"),
+	"storm": preload("res://art/people/storm.png"),
+	"shell": preload("res://art/people/shell.png"),
+	"oni": preload("res://art/people/oni.png"),
+	"moth": preload("res://art/people/moth.png"),
+	"elder": preload("res://art/people/elder.png"),
+	"glut": preload("res://art/people/glut.png"),
+	"brood": preload("res://art/people/brood.png"),
+	"ling": preload("res://art/people/ling.png"),
+	"boss": preload("res://art/people/boss.png"),
 }
 
 
@@ -60,6 +74,20 @@ const PEOPLE_ANIM := {
 	"aria": preload("res://art/people/anim/aria.png"),
 	"cow": preload("res://art/people/anim/cow.png"),
 	"crow": preload("res://art/people/anim/crow.png"),
+	"walker": preload("res://art/people/anim/walker.png"),
+	"runner": preload("res://art/people/anim/runner.png"),
+	"howler": preload("res://art/people/anim/howler.png"),
+	"viper": preload("res://art/people/anim/viper.png"),
+	"herald": preload("res://art/people/anim/herald.png"),
+	"storm": preload("res://art/people/anim/storm.png"),
+	"shell": preload("res://art/people/anim/shell.png"),
+	"oni": preload("res://art/people/anim/oni.png"),
+	"moth": preload("res://art/people/anim/moth.png"),
+	"elder": preload("res://art/people/anim/elder.png"),
+	"glut": preload("res://art/people/anim/glut.png"),
+	"brood": preload("res://art/people/anim/brood.png"),
+	"ling": preload("res://art/people/anim/ling.png"),
+	"boss": preload("res://art/people/anim/boss.png"),
 }
 
 
@@ -3601,7 +3629,7 @@ static func person_region(phase: String, beat: int, along: float, clock: float, 
 
 
 static func _paint_people(ci: CanvasItem, paint: String, pose: Dictionary) -> void:
-	var lift := 36.0 if paint == "crow" else 0.0
+	var lift := 36.0 if paint == "crow" or paint == "moth" else 0.0
 	var tex := person_anim(paint)
 	var region := Rect2(0, 0, 460, 380)
 	if tex == null:

@@ -2035,7 +2035,7 @@ func _sync_person_art(paint: String) -> void:
 		_body_sprite.region_rect = region
 	# The painted frame is 460x380 with the feet at (190, 345). Crow hovers.
 	var lift := 0.0
-	if paint == "crow":
+	if paint == "crow" or paint == "moth":
 		lift = 36.0 * 380.0 / 168.0
 	var off := Vector2(-190.0, -304.286 - lift)
 	if _body_sprite.offset != off:
