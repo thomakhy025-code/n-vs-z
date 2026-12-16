@@ -66,6 +66,10 @@ var combo_window: float = 0.0
 var swing_hit: int = 0
 var sword_queued: bool = false
 var sword_was: bool = false
+var slot0_was: bool = false
+var slot1_was: bool = false
+var pending_slot: int = -1
+var bow_from: int = -1
 var combo_paid: float = 0.0
 var combo_locked: bool = false
 var combo_gate: bool = false
@@ -280,7 +284,7 @@ func _process(delta: float) -> void:
 	if slash > 0.0 or flash > 0.02:
 		queue_redraw()
 	if _slash_fx != null:
-		var sword_moving := alive and pending_kind == "sword" and act < 0.98
+		var sword_moving := alive and winding and pending_kind == "sword" and act > 0.0 and act < 0.98
 		if slash > 0.0 or sword_moving:
 			_slash_fx.visible = true
 			_slash_fx.queue_redraw()
@@ -410,29 +414,85 @@ func _combat(delta: float) -> void:
 		facing = -1.0 if foe.position.x < position.x else 1.0
 	else:
 		facing = 1.0 if side == 0 else -1.0
-	var want_shoot := pointer_shoot or bot_shoot or (not bot and Input.is_action_pressed("shoot"))
-	var sword_held := bot_sword if bot else (pointer_sword or Input.is_action_pressed("sword"))
-	if not bot:
-		if sword_held and not sword_was:
-			sword_queued = true
-		sword_was = sword_held
-	elif bot_sword:
-		sword_queued = true
+	var want_shoot := false
+	if not bot and battle != null and int(battle.local_side) == side:
+		_note_slot(0, pointer_sword or Input.is_action_pressed("sword"))
+		_note_slot(1, pointer_shoot or Input.is_action_pressed("shoot"))
+		want_shoot = bow_from >= 0
 	else:
-		sword_queued = false
+		want_shoot = pointer_shoot or bot_shoot or (not bot and Input.is_action_pressed("shoot"))
+		var sword_held := bot_sword if bot else (pointer_sword or Input.is_action_pressed("sword"))
+		if not bot:
+			if sword_held and not sword_was:
+				sword_queued = true
+			sword_was = sword_held
+		elif bot_sword:
+			sword_queued = true
+		else:
+			sword_queued = false
 	if winding:
 		return
 	if sword_queued and sword_cd <= 0.0:
+		if pending_slot >= 0:
+			_wear_slot(pending_slot)
+			pending_slot = -1
 		if not bot:
 			sword_queued = false
 		_begin_sword()
 	elif want_shoot and shoot_cd <= 0.0:
+		if bow_from >= 0:
+			_wear_slot(bow_from)
 		shoot_cd = shoot_interval
 		act = 1.0
 		winding = true
 		strike_sent = false
 		act_tool = "bow"
 		pending_kind = "shoot"
+
+
+func _worn_family(index: int) -> String:
+	if battle == null or not battle.has_method("_gear_at"):
+		return ""
+	return str(battle._gear_at(index).get("family", ""))
+
+
+func _wear_slot(index: int) -> void:
+	if battle == null or not battle.has_method("sync_hand"):
+		return
+	if int(battle.hand_slot) == index:
+		return
+	if not battle.has_method("_gear_ready") or not battle._gear_ready(index):
+		return
+	battle.hand_slot = index
+	battle.sync_hand()
+	battle.apply_blade()
+
+
+func _note_slot(index: int, down: bool) -> void:
+	var was := slot0_was if index == 0 else slot1_was
+	if index == 0:
+		slot0_was = down
+	else:
+		slot1_was = down
+	var family := _worn_family(index)
+	var edge := down and not was
+	if family == "bow":
+		if down:
+			bow_from = index
+		elif bow_from == index:
+			bow_from = -1
+		return
+	if bow_from == index:
+		bow_from = -1
+	if family == "wand" and edge and not winding:
+		_wear_slot(index)
+		return
+	if family == "sword" and edge:
+		pending_slot = index
+		sword_queued = true
+	elif family == "" and index == 0 and edge:
+		pending_slot = -1
+		sword_queued = true
 
 
 func _land_hero() -> void:
@@ -1223,7 +1283,7 @@ func _draw() -> void:
 func _paint_slash(ci: CanvasItem) -> void:
 	if not alive:
 		return
-	var moving := pending_kind == "sword" and act < 0.98
+	var moving := winding and pending_kind == "sword" and act > 0.0 and act < 0.98
 	var fading := slash > 0.0
 	if not moving and not fading:
 		return

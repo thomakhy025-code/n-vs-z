@@ -2095,6 +2095,8 @@ func _place_sprite() -> void:
 	var mag := sc
 	if _person_paint() != "":
 		mag = sc * (168.0 / 380.0)
+		if _person_paint() == "cow":
+			mag *= Painter.COW_FIT
 	var face := mag
 	if facing < 0.0:
 		face = -mag

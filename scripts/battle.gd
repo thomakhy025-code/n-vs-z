@@ -485,7 +485,7 @@ func _build_hud() -> void:
 	level_label = _plain("Level %d  ·  %s" % [level_no, str(rules["name"])], 18, Color("f3e6c8"))
 	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	level_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint = _plain("Press the field. The stick appears under that hand. Calls sit along the bottom. Sword and Shoot are on the right.", 16, Color("f3e6c8"))
+	hint = _plain("Press the field. The stick appears under that hand. Calls sit along the bottom. The two worn weapons are on the right.", 16, Color("f3e6c8"))
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	down_label = _plain("", 18, Color("ffb4a8"))
@@ -543,13 +543,14 @@ func _build_hud() -> void:
 		home_btn.pressed.connect(_go_home)
 		note_board.add_child(home_btn)
 	sword_btn = Button.new()
-	sword_btn.text = Tr.t("SWORD")
-	sword_btn.set_meta("en", "SWORD")
 	shoot_btn = Button.new()
-	shoot_btn.text = Tr.t("SHOOT")
-	shoot_btn.set_meta("en", "SHOOT")
+	sword_btn.clip_text = true
+	shoot_btn.clip_text = true
+	sword_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	shoot_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiSkin.apply(sword_btn, Color("c44536"), 28, Color("f3e6c8"))
 	UiSkin.apply(shoot_btn, Color("343e78"), 28, Color("f3e6c8"))
+	_show_weapon_buttons()
 	sword_btn.z_index = 8
 	shoot_btn.z_index = 8
 	sword_btn.button_down.connect(func() -> void: sword_hold = true)
@@ -776,8 +777,8 @@ func _layout_hud() -> void:
 		shoot_btn.custom_minimum_size = action
 		sword_btn.position = box["sword_pos"]
 		shoot_btn.position = box["shoot_pos"]
-		sword_btn.add_theme_font_size_override("font_size", 24)
-		shoot_btn.add_theme_font_size_override("font_size", 24)
+		sword_btn.add_theme_font_size_override("font_size", 16)
+		shoot_btn.add_theme_font_size_override("font_size", 16)
 	if swap_btn != null and sword_btn != null:
 		var swap_w := action.x * 2.0 + 14.0
 		swap_btn.size = Vector2(swap_w, 50.0)
@@ -3725,8 +3726,9 @@ func _on_pause_ask() -> void:
 func _send_hand() -> void:
 	if Net.role != "guest" or controlled == null or not controlled.alive:
 		return
-	var sword := sword_hold or Input.is_action_pressed("sword")
-	var shoot := shoot_hold or Input.is_action_pressed("shoot")
+	var flags := _attack_flags()
+	var sword := flags.x == 1
+	var shoot := flags.y == 1
 	var spot := _to_norm(controlled.position)
 	Net.announce_hand(spot.x, spot.y, controlled.stepping, sword, shoot)
 	for i in loadout.size():
@@ -4077,6 +4079,59 @@ func _gear_ready(index: int) -> bool:
 	return str(_gear_at(index).get("id", "")) != ""
 
 
+func _slot_pressed(index: int) -> bool:
+	if index == 0:
+		return sword_hold or Input.is_action_pressed("sword")
+	return shoot_hold or Input.is_action_pressed("shoot")
+
+
+func _attack_flags() -> Vector2i:
+	var sword := false
+	var shoot := false
+	for index in 2:
+		if not _slot_pressed(index):
+			continue
+		var family := str(_gear_at(index).get("family", ""))
+		if family == "bow":
+			shoot = true
+		elif family == "sword" or (family == "" and index == 0):
+			sword = true
+	return Vector2i(1 if sword else 0, 1 if shoot else 0)
+
+
+func _weapon_caption(index: int) -> String:
+	var key := "J" if index == 0 else "K"
+	var id := str(_gear_at(index).get("id", ""))
+	if id == "":
+		return key
+	return key + "\n" + Tr.t(ArmoryScript.weapon_name(id))
+
+
+func _show_weapon_buttons() -> void:
+	if sword_btn == null or shoot_btn == null:
+		return
+	var captions: Array = [_weapon_caption(0), _weapon_caption(1)]
+	var buttons: Array = [sword_btn, shoot_btn]
+	for index in 2:
+		var btn: Button = buttons[index]
+		var family := str(_gear_at(index).get("family", ""))
+		var ink := Color("6a6258")
+		if family == "sword":
+			ink = Color("c44536")
+		elif family == "bow":
+			ink = Color("343e78")
+		elif family == "wand":
+			ink = Color("5a3d78")
+		var mark := family + "|" + str(captions[index])
+		if str(btn.get_meta("mark", "")) == mark:
+			continue
+		btn.set_meta("mark", mark)
+		UiSkin.apply(btn, ink, 16, Color("f3e6c8"))
+		btn.text = str(captions[index])
+		btn.clip_text = true
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
 func sync_hand() -> void:
 	var hand := _gear_at(hand_slot)
 	var other := _gear_at(1 - hand_slot)
@@ -4110,6 +4165,7 @@ func sync_hand() -> void:
 		bow_element = str(hand.get("element", ""))
 	else:
 		bow_element = ""
+	_show_weapon_buttons()
 
 
 func _build_swap_button() -> void:

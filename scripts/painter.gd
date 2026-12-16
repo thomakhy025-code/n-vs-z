@@ -20,6 +20,7 @@ const SLASH_FIRE: Texture2D = preload("res://art/weapons/slash_fire.png")
 const SLASH_ICE: Texture2D = preload("res://art/weapons/slash_ice.png")
 const SLASH_LIGHTNING: Texture2D = preload("res://art/weapons/slash_lightning.png")
 const SLASH_DARK: Texture2D = preload("res://art/weapons/slash_dark.png")
+const COW_FIT := 0.82
 const PEOPLE := {
 	"shield": preload("res://art/people/shield.png"),
 	"saber": preload("res://art/people/saber.png"),
@@ -2130,18 +2131,6 @@ static func _blade_grip(_element: String) -> float:
 	return 738.0
 
 
-static func _blade_light(element: String) -> Color:
-	match element:
-		"ice":
-			return Color(0.55, 0.9, 1.0, 0.34)
-		"lightning":
-			return Color(1.0, 0.95, 0.55, 0.36)
-		"dark":
-			return Color(0.62, 0.35, 1.0, 0.34)
-		_:
-			return Color(1.0, 0.5, 0.18, 0.34)
-
-
 static func _slash_art(element: String) -> Texture2D:
 	match element:
 		"fire":
@@ -3537,10 +3526,6 @@ static func paint_equipped_weapon(ci: CanvasItem, family: String, element: Strin
 		var tex := _blade_art(element)
 		if tex == null:
 			return
-		var glow := _blade_light(element)
-		var along := direction.normalized()
-		ci.draw_circle(hand, reach * 0.28, glow)
-		ci.draw_circle(hand + along * reach * 0.62, reach * 0.2, Color(glow.r, glow.g, glow.b, glow.a * 0.7))
 		var grip_y := _blade_grip(element)
 		var unit := reach / maxf(grip_y, 1.0)
 		var ang := direction.angle() + PI * 0.5
@@ -3603,7 +3588,10 @@ static func person_region(phase: String, beat: int, along: float, clock: float, 
 			col = int(hit_at[clampi(slot - 4, 0, 3)])
 		else:
 			var u := clampf((float(clampi(beat, 0, 3)) + clampf(along, 0.0, 1.0)) / 4.0, 0.0, 0.999)
-			col = clampi(int(u * 6.0), 0, 5)
+			# The swing opens and closes on the standing photo.
+			if u < 0.08 or u >= 0.86:
+				return Rect2(0, 0, 460, 380)
+			col = clampi(int((u - 0.08) / 0.78 * 6.0), 0, 5)
 	elif phase == "march":
 		var stride := fposmod(clock * 8.0, TAU) / TAU
 		col = clampi(int(stride * 4.0), 0, 3)
@@ -3623,7 +3611,7 @@ static func _paint_people(ci: CanvasItem, paint: String, pose: Dictionary) -> vo
 		region = Rect2(0, 0, tex.get_width(), tex.get_height())
 	else:
 		region = person_region(str(pose.get("phase", "idle")), int(pose.get("beat", 0)), float(pose.get("t", 0.0)), float(pose.get("clock", 0.0)), int(pose.get("slot", -1)))
-	var dest_h := 168.0
+	var dest_h := 168.0 * (COW_FIT if paint == "cow" else 1.0)
 	var dest_w := dest_h * region.size.x / region.size.y
 	var feet := Vector2(190.0, 345.0) * (dest_h / 380.0)
 	var origin := Vector2(0.0, 18.0 - lift) - feet
