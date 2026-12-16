@@ -76,7 +76,7 @@ static func draw_ground(ci: CanvasItem, hazards: Array) -> void:
 	for raw in hazards:
 		var patch: Dictionary = raw
 		var paint := str(patch.get("paint", ""))
-		if paint == "fire_length":
+		if paint == "fire_length" or paint == "fire_shot":
 			continue
 		if paint == "fire_self" or bool(patch.get("quiet", false)):
 			continue
@@ -433,6 +433,8 @@ static func draw_casts(ci: CanvasItem, winds: Array) -> void:
 			continue
 		var id := str(wind.get("id", ""))
 		if id == "fire_self" or id == "fire_length" or id == "fire_dash" or id == "fire_tornado":
+			continue
+		if id != "ex" and id != "ls" and id != "fz" and id != "en":
 			continue
 		var span := maxf(0.001, float(wind.get("span", 1.0)))
 		var age := float(wind.get("age", 0.0))

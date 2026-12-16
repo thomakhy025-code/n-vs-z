@@ -7,6 +7,7 @@ const FireTornadoFx = preload("res://scripts/fire_tornado_fx.gd")
 const FireLengthFx = preload("res://scripts/fire_length_fx.gd")
 const FireNovaFx = preload("res://scripts/fire_nova_fx.gd")
 const FireAuraFx = preload("res://scripts/fire_aura_fx.gd")
+const SkillLive = preload("res://scripts/skill_live_fx.gd")
 
 var field = null
 var zones: Array = []
@@ -53,6 +54,8 @@ var pull_amount: float = 0.0
 var pull_dist: Dictionary = {}
 var pull_lane: Dictionary = {}
 var net_tag: int = 0
+var fx_serial: int = 0
+var live: Node2D = null
 
 
 func bind(battle) -> void:
@@ -149,6 +152,7 @@ func tick(delta: float) -> void:
 	_sync_tornado()
 	_sync_length()
 	_sync_self()
+	_sync_live()
 
 
 func nudge(body, delta: float) -> void:
@@ -281,24 +285,9 @@ func on_harm(owner, amount: float) -> void:
 
 func draw(node: Node2D) -> void:
 	_draw_winds(node)
-	for zone in zones:
-		_draw_zone(node, zone)
 	if dash_left > 0.0 and _living(dash_who):
 		var elapsed := maxf(0.0, 2.4 - dash_left)
 		Painter.paint_dash_streak(node, dash_who.position, elapsed, int(dash_who.side))
-	for wall in walls:
-		_draw_wall(node, wall)
-	if follow_left > 0.0 and follow_kind != "fire":
-		var ring: Color = _kind_color(follow_kind)
-		node.draw_arc(follow_at, float(field._blast_radius()), 0.0, TAU, 28, ring, 3.0)
-	if bolt_left > 0.0:
-		node.draw_circle(bolt_at, 16.0, Color(0.96, 0.9, 0.45, 0.9))
-		node.draw_arc(bolt_at, 26.0, 0.0, TAU, 18, Color(0.98, 0.95, 0.7, 0.7), 2.0)
-	if pull_on:
-		node.draw_circle(pull_at, 18.0, Color(0.28, 0.12, 0.4, 0.85))
-		node.draw_arc(pull_at, 34.0, 0.0, TAU, 20, Color(0.62, 0.38, 0.86, 0.8), 3.0)
-	if magnet_left > 0.0:
-		node.draw_arc(magnet_at, 20.0 + sin(magnet_left * 8.0) * 4.0, 0.0, TAU, 24, Color(0.45, 0.2, 0.62, 0.85), 3.0)
 
 
 func _tick_clocks(delta: float) -> void:
@@ -454,6 +443,7 @@ func _tick_bolts(delta: float) -> void:
 		if nearest != null:
 			_hit(bolt_who, nearest, bolt_amount, "lightning")
 			_numb(nearest, 1.0, true)
+			_fx().flash(nearest.position, "lightning")
 		road += 1
 
 
@@ -464,6 +454,7 @@ func _tick_magnet(delta: float) -> void:
 	magnet_gap -= delta
 	if magnet_gap <= 0.0:
 		magnet_gap = 1.0
+		_fx().flash(magnet_at, "dark")
 		for body in field._bodies():
 			if _living(body):
 				_hit(magnet_who, body, magnet_amount / 5.0, "dark")
@@ -598,6 +589,7 @@ func _summon_shadows(who) -> void:
 		var back := 48.0 + float(i) * 28.0
 		var at: Vector2 = who.position + Vector2(-back if side == 0 else back, 0.0)
 		field.spawn_shadow(copy, side, lane, at)
+		_fx().flash(at, "dark")
 		if id == "absorber":
 			taken = true
 		i += 1
@@ -616,10 +608,11 @@ func _turn_enemy(who) -> void:
 		foe.facing = 1.0 if int(who.side) == 0 else -1.0
 		field.paint_shadow(foe)
 		field.refresh_sides()
-		field.poof(foe.position, Color("6a3a8a"))
+		_fx().flash(foe.position, "dark")
 		return
 	var blood := float(who.hp)
 	_hit(who, foe, blood, "dark")
+	_fx().flash(foe.position, "dark")
 	if who.has_method("fall"):
 		who.fall()
 
@@ -697,6 +690,7 @@ func _cast_storm(who, amount: float) -> void:
 	for body in foes:
 		_hit(who, body, each, "lightning")
 		_numb(body, 1.5, true)
+		_fx().flash(body.position, "lightning")
 
 
 func _start_ball(who, amount: float) -> void:
@@ -719,6 +713,7 @@ func _loose_ball(who, amount: float) -> void:
 		var lane := int(pull_lane.get(key, int(body.lane)))
 		body.lane = lane
 		body.position = Vector2(_home_x(int(body.side)), field.lane_y(lane))
+	_fx().flash(pull_at, "dark")
 	pull_on = false
 	pull_dist.clear()
 	pull_lane.clear()
@@ -731,7 +726,6 @@ func _grant_blood(who, amount: float) -> void:
 			gain *= 2.0
 		_heal(body, gain)
 		leech[int(body.get_instance_id())] = 8.0
-		field.poof(body.position + Vector2(0, -20), Color("6a3a8a"))
 
 
 func _lane_shot(who, amount: float, kind: String) -> void:
@@ -742,7 +736,7 @@ func _lane_shot(who, amount: float, kind: String) -> void:
 	var x0 := minf(who.position.x, _home_x(1 if int(who.side) == 0 else 0))
 	var x1 := maxf(who.position.x, _home_x(1 if int(who.side) == 0 else 0))
 	if kind == "fire":
-		_lay_span(who, lane, x0, x1, 10.0, field.ember_damage())
+		_lay_span(who, lane, x0, x1, 10.0, field.ember_damage(), "fire_shot")
 	elif kind == "ice":
 		_add_zone({
 			"kind": "ice_road",
@@ -893,6 +887,8 @@ func _dash_touch(who) -> void:
 
 
 func _add_zone(zone: Dictionary) -> void:
+	fx_serial += 1
+	zone["fx"] = fx_serial
 	zone["age"] = 0.0
 	if not zone.has("tick"):
 		zone["tick"] = 0.5
@@ -973,10 +969,7 @@ func _set_rank(body, standing: bool) -> void:
 
 
 func _shards(at: Vector2) -> void:
-	var i := 0
-	while i < 6:
-		field.poof(at + Vector2(randf_range(-16.0, 16.0), randf_range(-22.0, 6.0)), Color("d7f4ff"))
-		i += 1
+	_fx().flash(at, "ice")
 
 
 func _foes(who) -> Array:
@@ -1139,19 +1132,8 @@ func _draw_winds(node: Node2D) -> void:
 		if not _living(who):
 			continue
 		var id := str(wind.get("id", ""))
-		if id == "fire_tornado" or id == "fire_length" or id == "fire_self":
-			continue
 		if id == "fire_dash":
 			Painter.paint_dash_cast(node, who.position, float(wind.get("age", 0.0)), int(who.side))
-			continue
-		var tint := ArmoryScript.tint(ArmoryScript.element_of(id))
-		var age := float(wind.get("age", 0.0))
-		var i := 0
-		while i < 8:
-			var ang := age * 7.0 + float(i) * TAU / 8.0
-			var at: Vector2 = who.position + Vector2(cos(ang), sin(ang) * 0.55) * (16.0 + float(i % 3) * 7.0)
-			node.draw_circle(at, 3.2, Color(tint.r, tint.g, tint.b, 0.85))
-			i += 1
 
 
 func _draw_zone(node: Node2D, zone: Dictionary) -> void:
@@ -1275,6 +1257,21 @@ func _sync_length() -> void:
 		gone.append(lane_key)
 	for lane_key in gone:
 		length_fx.erase(lane_key)
+
+
+func _fx() -> Node2D:
+	if live != null and is_instance_valid(live):
+		return live
+	live = SkillLive.new()
+	live.z_index = 500
+	field.add_child(live)
+	return live
+
+
+func _sync_live() -> void:
+	if field == null:
+		return
+	_fx().sync_from(self)
 
 
 func _sync_tornado() -> void:

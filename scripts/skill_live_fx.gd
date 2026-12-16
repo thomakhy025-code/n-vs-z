@@ -1,0 +1,408 @@
+extends Node2D
+
+# Live particle effects for the weapon skills that still used flat shapes.
+# The skill script still decides when damage happens. This node only follows that state.
+
+const FirePuff = preload("res://scripts/fire_puff.gd")
+
+var _bands: Dictionary = {}
+var _rings: Dictionary = {}
+var _pillars: Dictionary = {}
+var _leeches: Dictionary = {}
+var _fires: Dictionary = {}
+var _charge: GPUParticles2D = null
+var _bolt: GPUParticles2D = null
+var _pull: GPUParticles2D = null
+var _magnet: GPUParticles2D = null
+var _follow: GPUParticles2D = null
+var _follow_kind := ""
+var _motions: Dictionary = {}
+var _warmed := false
+var _ashes: Array = []
+
+
+func sync_from(skills) -> void:
+	_sweep()
+	if skills == null or skills.field == null:
+		return
+	_zones(skills)
+	_walls(skills)
+	_bolt_of(skills)
+	_pull_of(skills)
+	_magnet_of(skills)
+	_follow_of(skills)
+	_charge_of(skills)
+	_leech_of(skills)
+	_fire_lanes(skills)
+
+
+func flash(at: Vector2, element: String) -> void:
+	var puff := _emitter(element, 18, 0.55, 18.0, true)
+	puff.position = at
+	puff.z_index = 560
+	puff.set_meta("until", Time.get_ticks_msec() + 700)
+	add_child(puff)
+	_ashes.append(puff)
+
+
+func _zones(skills) -> void:
+	var want_band: Dictionary = {}
+	var want_ring: Dictionary = {}
+	for raw in skills.zones:
+		var zone: Dictionary = raw
+		var kind := str(zone.get("kind", ""))
+		var key := int(zone.get("fx", -1))
+		if key < 0 or kind == "tornado":
+			continue
+		var age := float(zone.get("age", 0.0))
+		var show := true
+		if kind == "spark" or kind == "net":
+			var on := float(zone.get("on", 1.0))
+			var off := float(zone.get("off", 1.0))
+			var span := maxf(0.2, on + off)
+			show = fmod(age, span) < on
+		if kind == "net" or float(zone.get("radius", 0.0)) > 0.0:
+			want_ring[key] = true
+			_place_ring(key, zone, show, _element(kind))
+		else:
+			want_band[key] = true
+			_place_band(skills, key, kind, zone, show)
+	_drop_missing(_bands, want_band)
+	_drop_missing(_rings, want_ring)
+
+
+func _place_band(skills, key: int, kind: String, zone: Dictionary, show: bool) -> void:
+	var element := _element(kind)
+	var node := _bands.get(key, null) as GPUParticles2D
+	if node == null or not is_instance_valid(node):
+		node = _emitter(element, 22, 1.1, 10.0, false)
+		node.z_index = 500
+		add_child(node)
+		_bands[key] = node
+	var y: float = float(skills.field.lane_y(int(zone.get("lane", 1))))
+	var x0 := float(zone.get("x0", 0.0))
+	var x1 := float(zone.get("x1", 0.0))
+	node.position = Vector2((x0 + x1) * 0.5, y)
+	var mat := node.process_material as ParticleProcessMaterial
+	if mat != null:
+		mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		mat.emission_box_extents = Vector3(maxf(12.0, absf(x1 - x0) * 0.5), 16.0, 1.0)
+	node.emitting = show
+
+
+func _place_ring(key: int, zone: Dictionary, show: bool, element: String) -> void:
+	var node := _rings.get(key, null) as GPUParticles2D
+	if node == null or not is_instance_valid(node):
+		node = _emitter(element, 26, 0.8, 20.0, false)
+		node.z_index = 530
+		_orbit(node, 0.6, 1.4)
+		add_child(node)
+		_rings[key] = node
+	node.position = Vector2(float(zone.get("cx", 0.0)), float(zone.get("cy", 0.0)))
+	var mat := node.process_material as ParticleProcessMaterial
+	if mat != null:
+		mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		mat.emission_sphere_radius = maxf(18.0, float(zone.get("radius", 40.0)))
+	node.emitting = show
+
+
+func _walls(skills) -> void:
+	var want: Dictionary = {}
+	for raw in skills.walls:
+		var wall: Dictionary = raw
+		var key := "%d:%d" % [int(wall.get("lane", 0)), int(float(wall.get("x", 0.0)))]
+		want[key] = true
+		var node := _pillars.get(key, null) as GPUParticles2D
+		if node == null or not is_instance_valid(node):
+			node = _emitter("ice", 16, 0.9, 8.0, false)
+			node.z_index = 490
+			var mat := node.process_material as ParticleProcessMaterial
+			if mat != null:
+				mat.gravity = Vector3(0, -70, 0)
+				mat.initial_velocity_min = 20.0
+				mat.initial_velocity_max = 55.0
+			add_child(node)
+			_pillars[key] = node
+		var y: float = skills.field.lane_y(int(wall.get("lane", 1)))
+		node.position = Vector2(float(wall.get("x", 0.0)), y)
+		var ratio := clampf(float(wall.get("hp", 1.0)) / maxf(1.0, float(wall.get("max_hp", 1.0))), 0.15, 1.0)
+		node.scale = Vector2(0.7 + ratio * 0.5, 0.4 + ratio * 1.3)
+		node.emitting = true
+	_drop_missing(_pillars, want)
+
+
+func _bolt_of(skills) -> void:
+	if skills.bolt_left <= 0.0:
+		_free_one(_bolt)
+		_bolt = null
+		return
+	if _bolt == null or not is_instance_valid(_bolt):
+		_bolt = _emitter("lightning", 28, 0.45, 22.0, false)
+		_bolt.z_index = 550
+		add_child(_bolt)
+	_bolt.position = skills.bolt_at
+	var pulse := 1.7 if skills.bolt_gap > 0.38 else 1.0
+	_bolt.scale = Vector2(pulse, pulse)
+
+
+func _pull_of(skills) -> void:
+	if not skills.pull_on:
+		_free_one(_pull)
+		_pull = null
+		return
+	if _pull == null or not is_instance_valid(_pull):
+		_pull = _emitter("dark", 30, 0.7, 36.0, false)
+		_pull.z_index = 540
+		_orbit(_pull, 1.2, 2.2)
+		add_child(_pull)
+	_pull.position = skills.pull_at
+
+
+func _magnet_of(skills) -> void:
+	if skills.magnet_left <= 0.0:
+		_free_one(_magnet)
+		_magnet = null
+		return
+	if _magnet == null or not is_instance_valid(_magnet):
+		_magnet = _emitter("dark", 24, 0.8, 48.0, false)
+		_magnet.z_index = 540
+		_orbit(_magnet, 0.4, 0.9)
+		add_child(_magnet)
+	_magnet.position = skills.magnet_at
+	var pulse := 1.45 if skills.magnet_gap > 0.85 else 1.0
+	_magnet.scale = Vector2(pulse, pulse * 0.72)
+
+
+func _follow_of(skills) -> void:
+	if skills.follow_left <= 0.0 or skills.follow_kind == "fire":
+		_free_one(_follow)
+		_follow = null
+		_follow_kind = ""
+		return
+	if _follow == null or not is_instance_valid(_follow) or _follow_kind != skills.follow_kind:
+		_free_one(_follow)
+		var element := "ice" if skills.follow_kind == "ice" else "lightning"
+		_follow = _emitter(element, 32, 0.7, 20.0, false)
+		_follow.z_index = 530
+		add_child(_follow)
+		_follow_kind = skills.follow_kind
+	_follow.position = skills.follow_at
+	var mat := _follow.process_material as ParticleProcessMaterial
+	if mat != null:
+		mat.emission_sphere_radius = float(skills.field._blast_radius())
+
+
+func _charge_of(skills) -> void:
+	var who = null
+	var element := ""
+	var wave := 0.0
+	for raw in skills.field.skill_winds:
+		var wind: Dictionary = raw
+		var id := str(wind.get("id", ""))
+		if _owns_cast(id):
+			continue
+		var body = wind.get("who", null)
+		if body == null or not is_instance_valid(body):
+			continue
+		who = body
+		element = _element(id)
+		wave = clampf(float(wind.get("age", 0.0)) / maxf(0.05, float(wind.get("span", 0.7))), 0.0, 1.0)
+	if who == null:
+		_free_one(_charge)
+		_charge = null
+		return
+	if _charge == null or not is_instance_valid(_charge) or str(_charge.get_meta("element", "")) != element:
+		_free_one(_charge)
+		_charge = _emitter(element, 20, 0.6, 16.0, false)
+		_charge.z_index = 540
+		_charge.set_meta("element", element)
+		_orbit(_charge, 0.8, 1.6)
+		add_child(_charge)
+	_charge.position = who.position
+	var k := lerpf(0.45, 1.15, wave)
+	_charge.scale = Vector2(k, k)
+
+
+func _leech_of(skills) -> void:
+	var want: Dictionary = {}
+	for body in skills.field._bodies():
+		if body == null or not is_instance_valid(body):
+			continue
+		var key := int(body.get_instance_id())
+		if float(skills.leech.get(key, 0.0)) <= 0.0:
+			continue
+		want[key] = true
+		var node := _leeches.get(key, null) as GPUParticles2D
+		if node == null or not is_instance_valid(node):
+			node = _emitter("dark", 10, 0.8, 14.0, false)
+			node.z_index = 520
+			add_child(node)
+			_leeches[key] = node
+		node.position = body.position + Vector2(0, -18)
+		node.emitting = true
+	_drop_missing(_leeches, want)
+
+
+func _fire_lanes(skills) -> void:
+	var want: Dictionary = {}
+	var hazards: Array = skills.field.hazards
+	var i := 0
+	while i < hazards.size():
+		var patch: Dictionary = hazards[i]
+		if str(patch.get("paint", "")) != "fire_shot":
+			i += 1
+			continue
+		var key := "%d:%d" % [int(patch.get("lane", 0)), int(float(patch.get("x0", 0.0)))]
+		want[key] = true
+		var node := _fires.get(key, null) as GPUParticles2D
+		if node == null or not is_instance_valid(node):
+			node = _emitter("fire", 26, 0.9, 12.0, false)
+			node.z_index = 500
+			var mat := node.process_material as ParticleProcessMaterial
+			if mat != null:
+				mat.gravity = Vector3(0, -36, 0)
+			add_child(node)
+			_fires[key] = node
+		var x0 := float(patch.get("x0", 0.0))
+		var x1 := float(patch.get("x1", 0.0))
+		node.position = Vector2((x0 + x1) * 0.5, float(patch.get("y", 0.0)))
+		var mat2 := node.process_material as ParticleProcessMaterial
+		if mat2 != null:
+			mat2.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+			mat2.emission_box_extents = Vector3(maxf(16.0, absf(x1 - x0) * 0.5), 14.0, 1.0)
+		node.emitting = true
+		i += 1
+	_drop_missing(_fires, want)
+
+
+func _owns_cast(id: String) -> bool:
+	return id == "fire_tornado" or id == "fire_length" or id == "fire_self" or id == "fire_dash" or id == "dark_ball" or id == "ex" or id == "ls" or id == "fz" or id == "en"
+
+
+func _element(kind: String) -> String:
+	if kind == "snow" or kind == "ice_road" or kind == "ice" or kind == "fz" or kind == "blizzard" or kind == "ice_castle" or kind == "ice_shot" or kind == "ice_rain" or kind == "ice_blade":
+		return "ice"
+	if kind == "spark" or kind == "net" or kind == "lightning" or kind == "storm" or kind == "lightning_ball" or kind == "lightning_shot" or kind == "lightning_field" or kind == "lightning_guard" or kind == "ls":
+		return "lightning"
+	if kind == "fire" or kind == "fire_shot":
+		return "fire"
+	if kind.find("dark") >= 0 or kind == "pull":
+		return "dark"
+	return "dark"
+
+
+func _emitter(element: String, count: int, life: float, radius: float, once: bool) -> GPUParticles2D:
+	_warm()
+	var p := GPUParticles2D.new()
+	p.process_material = _motion(element, radius)
+	p.texture = FirePuff.flame_tex
+	p.amount = count
+	p.lifetime = life
+	p.one_shot = once
+	p.explosiveness = 0.9 if once else 0.0
+	p.preprocess = 0.0 if once else 0.25
+	p.emitting = not once
+	p.local_coords = true
+	p.visibility_rect = Rect2(-420, -180, 840, 320)
+	p.z_as_relative = false
+	if element == "lightning":
+		var add := CanvasItemMaterial.new()
+		add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		p.material = add
+	if once:
+		p.restart()
+		p.emitting = true
+	return p
+
+
+func _motion(element: String, radius: float) -> ParticleProcessMaterial:
+	if not _motions.has(element):
+		var mat := ParticleProcessMaterial.new()
+		mat.particle_flag_disable_z = true
+		mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		mat.direction = Vector3(0, -1, 0)
+		mat.spread = 28.0
+		mat.initial_velocity_min = 12.0
+		mat.initial_velocity_max = 36.0
+		mat.gravity = _gravity(element)
+		mat.scale_min = 0.45
+		mat.scale_max = 1.05
+		mat.color_ramp = _ramp(element)
+		_motions[element] = mat
+	var copied := (_motions[element] as ParticleProcessMaterial).duplicate() as ParticleProcessMaterial
+	copied.emission_sphere_radius = radius
+	return copied
+
+
+func _gravity(element: String) -> Vector3:
+	if element == "ice":
+		return Vector3(0, 40, 0)
+	if element == "lightning":
+		return Vector3(0, -10, 0)
+	if element == "dark":
+		return Vector3(0, -16, 0)
+	return Vector3(0, -28, 0)
+
+
+func _ramp(element: String) -> GradientTexture1D:
+	var grad := Gradient.new()
+	if element == "ice":
+		grad.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		grad.colors = PackedColorArray([Color(0.95, 0.98, 1, 1), Color(0.55, 0.82, 1, 0.9), Color(0.7, 0.85, 1, 0)])
+	elif element == "lightning":
+		grad.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+		grad.colors = PackedColorArray([Color(1, 1, 0.85, 1), Color(1, 0.86, 0.2, 0.9), Color(1, 0.7, 0.1, 0)])
+	elif element == "dark":
+		grad.offsets = PackedFloat32Array([0.0, 0.4, 1.0])
+		grad.colors = PackedColorArray([Color(0.72, 0.45, 0.95, 1), Color(0.28, 0.08, 0.4, 0.85), Color(0.08, 0.02, 0.12, 0)])
+	else:
+		grad.offsets = PackedFloat32Array([0.0, 0.4, 1.0])
+		grad.colors = PackedColorArray([Color(1, 0.95, 0.7, 1), Color(1, 0.4, 0.05, 0.9), Color(0.4, 0.08, 0.02, 0)])
+	var tex := GradientTexture1D.new()
+	tex.gradient = grad
+	return tex
+
+
+func _orbit(p: GPUParticles2D, a: float, b: float) -> void:
+	var mat := p.process_material as ParticleProcessMaterial
+	if mat == null:
+		return
+	mat.orbit_velocity_min = a
+	mat.orbit_velocity_max = b
+
+
+func _sweep() -> void:
+	var now := Time.get_ticks_msec()
+	var keep: Array = []
+	for puff in _ashes:
+		if puff == null or not is_instance_valid(puff):
+			continue
+		if now >= int(puff.get_meta("until", 0)):
+			puff.queue_free()
+		else:
+			keep.append(puff)
+	_ashes = keep
+
+
+func _warm() -> void:
+	if _warmed:
+		return
+	var puff := FirePuff.flame(1, 0.2, 1.0)
+	puff.queue_free()
+	_warmed = true
+
+
+func _drop_missing(bag: Dictionary, want: Dictionary) -> void:
+	var gone: Array = []
+	for key in bag.keys():
+		if want.has(key):
+			continue
+		_free_one(bag[key])
+		gone.append(key)
+	for key in gone:
+		bag.erase(key)
+
+
+func _free_one(node) -> void:
+	if node != null and is_instance_valid(node):
+		node.queue_free()
