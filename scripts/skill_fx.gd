@@ -73,6 +73,7 @@ static func blit(ci: CanvasItem, kind: String, frame: int, rect: Rect2, flip_h: 
 
 static func draw_ground(ci: CanvasItem, hazards: Array) -> void:
 	var roads := {}
+	var dashes := {}
 	for raw in hazards:
 		var patch: Dictionary = raw
 		var paint := str(patch.get("paint", ""))
@@ -84,11 +85,26 @@ static func draw_ground(ci: CanvasItem, hazards: Array) -> void:
 		if paint == "fire_self":
 			Painter.paint_self_boom(ci, patch)
 			continue
+		if paint == "fire_dash":
+			var road_key := int(patch.get("lane", 0))
+			if not dashes.has(road_key):
+				dashes[road_key] = patch.duplicate()
+			else:
+				var have: Dictionary = dashes[road_key]
+				have["x0"] = minf(float(have.get("x0", 0.0)), float(patch.get("x0", 0.0)))
+				have["x1"] = maxf(float(have.get("x1", 0.0)), float(patch.get("x1", 0.0)))
+				if float(patch.get("age", 0.0)) > float(have.get("age", 0.0)):
+					have["age"] = patch.get("age", 0.0)
+					have["y"] = patch.get("y", have.get("y", 0.0))
+				dashes[road_key] = have
+			continue
 		var kind: String = str(patch.get("kind", ""))
 		if kind == "fire":
 			_draw_fire(ci, patch)
 	for road in roads:
 		Painter.paint_length_fire(ci, roads[road])
+	for road_key in dashes:
+		Painter.paint_dash_path(ci, dashes[road_key])
 
 
 static func draw_glow(ci: CanvasItem, bursts: Array, _slashes: Array, hazards: Array) -> void:
@@ -423,7 +439,7 @@ static func draw_casts(ci: CanvasItem, winds: Array) -> void:
 		if not is_instance_valid(caster) or not caster.visible:
 			continue
 		var id := str(wind.get("id", ""))
-		if id == "fire_self" or id == "fire_length":
+		if id == "fire_self" or id == "fire_length" or id == "fire_dash" or id == "fire_tornado":
 			continue
 		var span := maxf(0.001, float(wind.get("span", 1.0)))
 		var age := float(wind.get("age", 0.0))

@@ -31,22 +31,80 @@ const ICE_CAST_3: Texture2D = preload("res://art/skills/ice_cast_3.png")
 const ICE_SLASH_0: Texture2D = preload("res://art/skills/ice_slash_0.png")
 const ICE_SLASH_1: Texture2D = preload("res://art/skills/ice_slash_1.png")
 const ICE_SLASH_2: Texture2D = preload("res://art/skills/ice_slash_2.png")
-const FIRE_SELF_CAST_0: Texture2D = preload("res://art/skills/fire_self_cast_0.png")
-const FIRE_SELF_CAST_1: Texture2D = preload("res://art/skills/fire_self_cast_1.png")
-const FIRE_SELF_CAST_2: Texture2D = preload("res://art/skills/fire_self_cast_2.png")
-const FIRE_SELF_CAST_3: Texture2D = preload("res://art/skills/fire_self_cast_3.png")
-const FIRE_SELF_BOOM_0: Texture2D = preload("res://art/skills/fire_self_boom_0.png")
-const FIRE_SELF_BOOM_1: Texture2D = preload("res://art/skills/fire_self_boom_1.png")
-const FIRE_SELF_BOOM_2: Texture2D = preload("res://art/skills/fire_self_boom_2.png")
-const FIRE_SELF_BOOM_3: Texture2D = preload("res://art/skills/fire_self_boom_3.png")
-const FIRE_LEN_CAST_0: Texture2D = preload("res://art/skills/fire_len_cast_0.png")
-const FIRE_LEN_CAST_1: Texture2D = preload("res://art/skills/fire_len_cast_1.png")
-const FIRE_LEN_CAST_2: Texture2D = preload("res://art/skills/fire_len_cast_2.png")
-const FIRE_LEN_CAST_3: Texture2D = preload("res://art/skills/fire_len_cast_3.png")
-const FIRE_LEN_ROAD_0: Texture2D = preload("res://art/skills/fire_len_road_0.png")
-const FIRE_LEN_ROAD_1: Texture2D = preload("res://art/skills/fire_len_road_1.png")
-const FIRE_LEN_ROAD_2: Texture2D = preload("res://art/skills/fire_len_road_2.png")
-const FIRE_LEN_ROAD_3: Texture2D = preload("res://art/skills/fire_len_road_3.png")
+const FIRE_SELF_CAST: Array[Texture2D] = [
+	preload("res://art/skills/fire_self_cast_0.png"),
+	preload("res://art/skills/fire_self_cast_1.png"),
+	preload("res://art/skills/fire_self_cast_2.png"),
+	preload("res://art/skills/fire_self_cast_3.png"),
+	preload("res://art/skills/fire_self_cast_4.png"),
+	preload("res://art/skills/fire_self_cast_5.png"),
+	preload("res://art/skills/fire_self_cast_6.png"),
+	preload("res://art/skills/fire_self_cast_7.png"),
+]
+const FIRE_SELF_BOOM: Array[Texture2D] = [
+	preload("res://art/skills/fire_self_boom_0.png"),
+	preload("res://art/skills/fire_self_boom_1.png"),
+	preload("res://art/skills/fire_self_boom_2.png"),
+	preload("res://art/skills/fire_self_boom_3.png"),
+	preload("res://art/skills/fire_self_boom_4.png"),
+	preload("res://art/skills/fire_self_boom_5.png"),
+	preload("res://art/skills/fire_self_boom_6.png"),
+	preload("res://art/skills/fire_self_boom_7.png"),
+]
+const FIRE_LEN_CAST: Array[Texture2D] = [
+	preload("res://art/skills/fire_len_cast_0.png"),
+	preload("res://art/skills/fire_len_cast_1.png"),
+	preload("res://art/skills/fire_len_cast_2.png"),
+	preload("res://art/skills/fire_len_cast_3.png"),
+	preload("res://art/skills/fire_len_cast_4.png"),
+	preload("res://art/skills/fire_len_cast_5.png"),
+	preload("res://art/skills/fire_len_cast_6.png"),
+	preload("res://art/skills/fire_len_cast_7.png"),
+]
+const FIRE_LEN_ROAD: Array[Texture2D] = [
+	preload("res://art/skills/fire_len_road_0.png"),
+	preload("res://art/skills/fire_len_road_1.png"),
+	preload("res://art/skills/fire_len_road_2.png"),
+	preload("res://art/skills/fire_len_road_3.png"),
+	preload("res://art/skills/fire_len_road_4.png"),
+	preload("res://art/skills/fire_len_road_5.png"),
+	preload("res://art/skills/fire_len_road_6.png"),
+	preload("res://art/skills/fire_len_road_7.png"),
+]
+const FIRE_TORNADO_CAST: Array[Texture2D] = [
+	preload("res://art/skills/fire_tornado_cast_0.png"),
+	preload("res://art/skills/fire_tornado_cast_1.png"),
+	preload("res://art/skills/fire_tornado_cast_2.png"),
+	preload("res://art/skills/fire_tornado_cast_3.png"),
+]
+const FIRE_TORNADO: Array[Texture2D] = [
+	preload("res://art/skills/fire_tornado_0.png"),
+	preload("res://art/skills/fire_tornado_1.png"),
+	preload("res://art/skills/fire_tornado_2.png"),
+	preload("res://art/skills/fire_tornado_3.png"),
+	preload("res://art/skills/fire_tornado_4.png"),
+	preload("res://art/skills/fire_tornado_5.png"),
+	preload("res://art/skills/fire_tornado_6.png"),
+	preload("res://art/skills/fire_tornado_7.png"),
+]
+const FIRE_DASH_CAST: Array[Texture2D] = [
+	preload("res://art/skills/fire_dash_cast_0.png"),
+	preload("res://art/skills/fire_dash_cast_1.png"),
+	preload("res://art/skills/fire_dash_cast_2.png"),
+	preload("res://art/skills/fire_dash_cast_3.png"),
+]
+const FIRE_DASH: Array[Texture2D] = [
+	preload("res://art/skills/fire_dash_0.png"),
+	preload("res://art/skills/fire_dash_1.png"),
+	preload("res://art/skills/fire_dash_2.png"),
+	preload("res://art/skills/fire_dash_3.png"),
+]
+const FIRE_DASH_PATH: Array[Texture2D] = [
+	preload("res://art/skills/fire_dash_path_0.png"),
+	preload("res://art/skills/fire_dash_path_1.png"),
+	preload("res://art/skills/fire_dash_path_2.png"),
+	preload("res://art/skills/fire_dash_path_3.png"),
+]
 const SLASH_FIRE: Texture2D = preload("res://art/weapons/slash_fire.png")
 const SLASH_ICE: Texture2D = preload("res://art/weapons/slash_ice.png")
 const SLASH_LIGHTNING: Texture2D = preload("res://art/weapons/slash_lightning.png")
@@ -3742,56 +3800,56 @@ static func paint_ice_skill(ci: CanvasItem, hand: Vector2, direction: Vector2, p
 	]), tex)
 
 
-static func paint_fire_cast(ci: CanvasItem, id: String, at: Vector2, along: float) -> void:
+static func _fire_fit(tex: Texture2D, wide: float, cap: float) -> Vector2:
+	var tall := wide * float(tex.get_height()) / maxf(1.0, float(tex.get_width()))
+	if tall > cap:
+		wide *= cap / tall
+		tall = cap
+	return Vector2(wide, tall)
+
+
+static func paint_fire_cast(ci: CanvasItem, id: String, at: Vector2, along: float, side: int = 0) -> void:
 	var frames: Array[Texture2D] = []
 	var wides: Array[float] = []
 	if id == "fire_self":
-		frames = [FIRE_SELF_CAST_0, FIRE_SELF_CAST_1, FIRE_SELF_CAST_2, FIRE_SELF_CAST_3]
-		wides = [180.0, 250.0, 330.0, 430.0]
+		frames = FIRE_SELF_CAST
+		wides = [160.0, 200.0, 250.0, 310.0, 370.0, 420.0, 470.0, 520.0]
 	elif id == "fire_length":
-		frames = [FIRE_LEN_CAST_0, FIRE_LEN_CAST_1, FIRE_LEN_CAST_2, FIRE_LEN_CAST_3]
-		wides = [160.0, 300.0, 360.0, 280.0]
+		frames = FIRE_LEN_CAST
+		wides = [220.0, 300.0, 380.0, 460.0, 540.0, 620.0, 700.0, 760.0]
 	else:
 		return
-	var at_i := clampi(int(clampf(along, 0.0, 0.999) * 4.0), 0, 3)
+	var at_i := clampi(int(clampf(along, 0.0, 0.999) * float(frames.size())), 0, frames.size() - 1)
 	var tex: Texture2D = frames[at_i]
-	var wide: float = wides[at_i]
-	var tall := wide * float(tex.get_height()) / maxf(1.0, float(tex.get_width()))
-	ci.draw_texture_rect(tex, Rect2(at.x - wide * 0.5, at.y - tall + 22.0, wide, tall), false)
+	var fit := _fire_fit(tex, wides[at_i], 170.0 if id == "fire_length" else 420.0)
+	if id == "fire_length":
+		var dir := 1.0 if side == 0 else -1.0
+		ci.draw_set_transform(at, 0.0, Vector2(dir, 1.0))
+		ci.draw_texture_rect(tex, Rect2(0.0, -fit.y + 18.0, fit.x, fit.y), false)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+	ci.draw_texture_rect(tex, Rect2(at.x - fit.x * 0.5, at.y - fit.y + 22.0, fit.x, fit.y), false)
 
 
 static func paint_self_boom(ci: CanvasItem, patch: Dictionary) -> void:
 	var age := float(patch.get("age", 0.0))
-	var frame := 3
-	if age < 0.22:
-		frame = 0
-	elif age < 0.65:
-		frame = 1
-	elif age < 1.25:
-		frame = 2
-	var frames: Array[Texture2D] = [FIRE_SELF_BOOM_0, FIRE_SELF_BOOM_1, FIRE_SELF_BOOM_2, FIRE_SELF_BOOM_3]
-	var wides: Array[float] = [300.0, 460.0, 540.0, 360.0]
-	var tex: Texture2D = frames[frame]
-	var wide: float = wides[frame]
-	var tall := wide * float(tex.get_height()) / maxf(1.0, float(tex.get_width()))
+	var cuts: Array[float] = [0.16, 0.36, 0.6, 0.95, 1.35, 1.8, 2.3]
+	var frame := cuts.size()
+	var i := 0
+	while i < cuts.size():
+		if age < cuts[i]:
+			frame = i
+			break
+		i += 1
+	var wides: Array[float] = [240.0, 320.0, 400.0, 500.0, 460.0, 400.0, 360.0, 340.0]
+	var tex: Texture2D = FIRE_SELF_BOOM[frame]
+	var fit := _fire_fit(tex, wides[frame], 360.0)
 	var center := Vector2(float(patch.get("cx", 0.0)), float(patch.get("cy", 0.0)))
-	if frame == 3:
-		ci.draw_texture_rect(tex, Rect2(center.x - wide * 0.5, center.y - tall + 18.0, wide, tall), false)
-		return
-	ci.draw_texture_rect(tex, Rect2(center.x - wide * 0.5, center.y - tall * 0.62, wide, tall), false)
+	ci.draw_texture_rect(tex, Rect2(center.x - fit.x * 0.5, center.y - fit.y + 18.0, fit.x, fit.y), false)
 
 
 static func paint_length_fire(ci: CanvasItem, patch: Dictionary) -> void:
 	var age := float(patch.get("age", 0.0))
-	var frame := 3
-	if age < 0.45:
-		frame = 0
-	elif age < 0.9:
-		frame = 1
-	elif age < 1.35:
-		frame = 2
-	var frames: Array[Texture2D] = [FIRE_LEN_ROAD_0, FIRE_LEN_ROAD_1, FIRE_LEN_ROAD_2, FIRE_LEN_ROAD_3]
-	var tex: Texture2D = frames[frame]
 	var x0 := float(patch.get("x0", 0.0))
 	var x1 := float(patch.get("x1", 0.0))
 	var who = patch.get("spare", null)
@@ -3803,21 +3861,75 @@ static func paint_length_fire(ci: CanvasItem, patch: Dictionary) -> void:
 		y = float(who.position.y)
 		if int(who.get("side")) != 0:
 			dir = -1.0
-	if frame >= 3:
-		var span := maxf(80.0, absf(x1 - x0))
-		var low := 130.0
-		ci.draw_texture_rect(tex, Rect2(minf(x0, x1), y - low + 20.0, span, low), false)
+	if age < 1.2:
+		var frame := clampi(int(age / 1.2 * 8.0), 0, 7)
+		var tex: Texture2D = FIRE_LEN_CAST[frame]
+		var front := x1 if dir > 0.0 else x0
+		var room := maxf(100.0, absf(front - origin_x))
+		var portions: Array[float] = [0.16, 0.28, 0.4, 0.52, 0.64, 0.76, 0.88, 1.0]
+		var fit := _fire_fit(tex, room * portions[frame], 160.0)
+		ci.draw_set_transform(Vector2(origin_x, y), 0.0, Vector2(dir, 1.0))
+		ci.draw_texture_rect(tex, Rect2(0.0, -fit.y + 18.0, fit.x, fit.y), false)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
-	var front := x1 if dir > 0.0 else x0
-	var room := maxf(100.0, absf(front - origin_x))
-	var portions: Array[float] = [0.34, 0.62, 1.0]
-	var wide := room * portions[frame]
-	var tall := wide * float(tex.get_height()) / maxf(1.0, float(tex.get_width()))
-	if tall > 200.0:
-		tall = 200.0
-	ci.draw_set_transform(Vector2(origin_x, y), 0.0, Vector2(dir, 1.0))
-	ci.draw_texture_rect(tex, Rect2(0.0, -tall + 18.0, wide, tall), false)
+	var flicker := int(fmod(age * 6.0, 8.0))
+	var road: Texture2D = FIRE_LEN_ROAD[flicker]
+	var span := maxf(80.0, absf(x1 - x0))
+	var low := 120.0
+	ci.draw_texture_rect(road, Rect2(minf(x0, x1), y - low + 20.0, span, low), false)
+
+
+static func paint_tornado_cast(ci: CanvasItem, at: Vector2, along: float) -> void:
+	var frame := clampi(int(clampf(along, 0.0, 0.999) * 4.0), 0, 3)
+	var wides: Array[float] = [150.0, 200.0, 250.0, 290.0]
+	var tex: Texture2D = FIRE_TORNADO_CAST[frame]
+	var fit := _fire_fit(tex, wides[frame], 420.0)
+	ci.draw_texture_rect(tex, Rect2(at.x - fit.x * 0.5, at.y - fit.y + 20.0, fit.x, fit.y), false)
+
+
+static func paint_tornado(ci: CanvasItem, at: Vector2, age: float) -> void:
+	var frame := 0
+	if age < 1.0:
+		frame = clampi(int(age / 1.0 * 4.0), 0, 3)
+	else:
+		frame = 4 + (int(age * 5.0) % 4)
+	var tex: Texture2D = FIRE_TORNADO[frame]
+	var wide := 250.0 + float(mini(frame, 3)) * 16.0
+	var fit := _fire_fit(tex, wide, 460.0)
+	ci.draw_texture_rect(tex, Rect2(at.x - fit.x * 0.5, at.y - fit.y + 24.0, fit.x, fit.y), false)
+
+
+static func paint_dash_cast(ci: CanvasItem, at: Vector2, along: float, side: int) -> void:
+	var frame := clampi(int(clampf(along, 0.0, 0.999) * 4.0), 0, 3)
+	var wides: Array[float] = [120.0, 180.0, 230.0, 270.0]
+	var tex: Texture2D = FIRE_DASH_CAST[frame]
+	var fit := _fire_fit(tex, wides[frame], 220.0)
+	var dir := 1.0 if side == 0 else -1.0
+	ci.draw_set_transform(at, 0.0, Vector2(dir, 1.0))
+	ci.draw_texture_rect(tex, Rect2(-18.0, -fit.y + 16.0, fit.x, fit.y), false)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+static func paint_dash_streak(ci: CanvasItem, at: Vector2, along: float, side: int) -> void:
+	var frame := clampi(int(clampf(along, 0.0, 0.999) * 4.0), 0, 3)
+	var wides: Array[float] = [200.0, 320.0, 380.0, 300.0]
+	var tex: Texture2D = FIRE_DASH[frame]
+	var fit := _fire_fit(tex, wides[frame], 150.0)
+	var dir := 1.0 if side == 0 else -1.0
+	ci.draw_set_transform(at, 0.0, Vector2(dir, 1.0))
+	ci.draw_texture_rect(tex, Rect2(-24.0, -fit.y + 18.0, fit.x, fit.y), false)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+static func paint_dash_path(ci: CanvasItem, patch: Dictionary) -> void:
+	var age := float(patch.get("age", 0.0))
+	var tex: Texture2D = FIRE_DASH_PATH[int(fmod(age * 6.0, 4.0))]
+	var x0 := float(patch.get("x0", 0.0))
+	var x1 := float(patch.get("x1", 0.0))
+	var y := float(patch.get("y", 0.0))
+	var span := maxf(70.0, absf(x1 - x0))
+	var low := 72.0
+	ci.draw_texture_rect(tex, Rect2(minf(x0, x1), y - low + 16.0, span, low), false)
 
 
 const RONIN_ART = [

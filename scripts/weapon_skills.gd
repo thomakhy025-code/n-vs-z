@@ -273,6 +273,9 @@ func draw(node: Node2D) -> void:
 	_draw_winds(node)
 	for zone in zones:
 		_draw_zone(node, zone)
+	if dash_left > 0.0 and _living(dash_who):
+		var along := clampf(1.0 - dash_left / 2.4, 0.0, 0.999)
+		Painter.paint_dash_streak(node, dash_who.position, along, int(dash_who.side))
 	for wall in walls:
 		_draw_wall(node, wall)
 	if follow_left > 0.0:
@@ -859,7 +862,7 @@ func _slash_near(who, amount: float) -> void:
 
 func _crumb(who) -> void:
 	var x: float = who.position.x
-	_lay_span(who, int(who.lane), x - 18.0, x + 18.0, 5.0, field.ember_damage())
+	_lay_span(who, int(who.lane), x - 18.0, x + 18.0, 5.0, field.ember_damage(), "fire_dash")
 
 
 func _dash_touch(who) -> void:
@@ -1122,10 +1125,16 @@ func _draw_winds(node: Node2D) -> void:
 		if not _living(who):
 			continue
 		var id := str(wind.get("id", ""))
-		if id == "fire_self" or id == "fire_length":
+		if id == "fire_self" or id == "fire_length" or id == "fire_dash" or id == "fire_tornado":
 			var span := maxf(0.05, float(wind.get("span", 1.0)))
 			var along := clampf(float(wind.get("age", 0.0)) / span, 0.0, 0.999)
-			Painter.paint_fire_cast(node, id, who.position, along)
+			var side := int(who.side)
+			if id == "fire_dash":
+				Painter.paint_dash_cast(node, who.position, along, side)
+			elif id == "fire_tornado":
+				Painter.paint_tornado_cast(node, _field_center(), along)
+			else:
+				Painter.paint_fire_cast(node, id, who.position, along, side)
 			continue
 		var tint := ArmoryScript.tint(ArmoryScript.element_of(id))
 		var age := float(wind.get("age", 0.0))
@@ -1139,6 +1148,10 @@ func _draw_winds(node: Node2D) -> void:
 
 func _draw_zone(node: Node2D, zone: Dictionary) -> void:
 	var kind := str(zone.get("kind", ""))
+	if kind == "tornado":
+		var at := Vector2(float(zone.get("cx", 0.0)), float(zone.get("cy", 0.0)))
+		Painter.paint_tornado(node, at, float(zone.get("age", 0.0)))
+		return
 	var tint := _kind_color(kind)
 	var radius := float(zone.get("radius", 0.0))
 	if radius > 0.0:
