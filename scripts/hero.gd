@@ -1197,13 +1197,14 @@ func _hero_frame_index() -> int:
 		var u := 1.0 - clampf(act, 0.0, 1.0)
 		var frame := mini(3, int(u * 4.0))
 		return 8 + swing_hit * 4 + frame
-	# A bow stays in front of the chest, the way the archer and the firebow
-	# shoot. It does not lift the weapon over the head.
+	# A bow stays in the forward hand, the way the archer and the firebow
+	# hold one. It does not drop back against the hip or lift over the head.
+	var bow := str(Painter._seat_item(look, "hand").get("family", "")) == "bow"
 	if act > 0.0 and alive and pending_kind == "shoot":
 		var shot := 1.0 - clampf(act, 0.0, 1.0)
 		if shot < 0.28 or shot > 0.72:
-			return 0
-		return 2
+			return 2
+		return 1
 	# A wand stands up, then the head comes forward.
 	if act > 0.0 and alive and pending_kind == "cast":
 		var wind := 1.0 - clampf(act, 0.0, 1.0)
@@ -1216,7 +1217,12 @@ func _hero_frame_index() -> int:
 		return 0
 	if stepping and alive:
 		var stride := fposmod(bob_time * 8.0, TAU) / TAU
-		return clampi(int(stride * 4.0), 0, 3)
+		var step := clampi(int(stride * 4.0), 0, 3)
+		if bow and (step == 0 or step == 3):
+			return 2
+		return step
+	if bow:
+		return 2
 	return 0
 
 
@@ -1526,7 +1532,6 @@ func _sync_held_blade() -> void:
 		return
 	var ice := _ice_blade_view()
 	var item := Painter._seat_item(look, "hand")
-	var back := Painter._seat_item(look, "back")
 	var frame := _hero_frame_index()
 	var grip: Dictionary = Painter.hero_grip(frame)
 	var posing := ""
@@ -1566,25 +1571,8 @@ func _sync_held_blade() -> void:
 				fist_mat.set_shader_parameter("hand_px", at)
 				fist_mat.set_shader_parameter("radius", 18.0)
 			_fist.visible = true
-	if _stowed == null:
-		return
-	if back.is_empty():
+	if _stowed != null:
 		_stowed.visible = false
-		return
-	var shoulder: Vector2 = Painter.hero_back(frame)
-	_stowed.family = str(back.get("family", ""))
-	_stowed.element = str(back.get("element", ""))
-	_stowed.hand = Vector2(shoulder.x - 190.0, shoulder.y - 304.286)
-	_stowed.direction = Vector2(-0.18, -0.98)
-	_stowed.reach = 42.0 if str(back.get("family", "")) == "sword" else 30.0
-	_stowed.posing = ""
-	_stowed.pose_u = -1.0
-	_stowed.ice_phase = ""
-	_stowed.position = _body.position
-	_stowed.scale = _body.scale
-	_stowed.modulate = _body.modulate
-	_stowed.visible = true
-	_stowed.queue_redraw()
 
 
 class HeldBlade extends Node2D:

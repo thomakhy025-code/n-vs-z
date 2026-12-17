@@ -1808,18 +1808,17 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		_ellipse(ci, Vector2(0.0, 22.0), 14.0, 3.6, Color(0, 0, 0, 0.28))
 		var slot := _sword_slot(pose, phase, beat, clock)
 		var hand_item := _seat_item(look, "hand")
-		var back_item := _seat_item(look, "back")
 		# The painted frames already hold the fire sword. Every other weapon
 		# uses the bare body, with its hilt placed in that same fist.
+		# A bow uses the frame where the arm reaches forward, so the bow
+		# sits in the hand instead of through the hip.
 		var baked_sword: bool = str(hand_item.get("family", "")) == "sword" and str(hand_item.get("element", "")) == "fire"
+		if str(hand_item.get("family", "")) == "bow":
+			slot = _bow_hand_slot(slot)
 		if hand_item.is_empty() or baked_sword:
 			_paint_hero_art(ci, slot)
-			if not back_item.is_empty():
-				_paint_hero_back(ci, slot, back_item)
 		else:
 			_paint_hero_bare(ci, slot)
-			if not back_item.is_empty():
-				_paint_hero_back(ci, slot, back_item)
 			_paint_hero_weapon(ci, slot, hand_item)
 		_tilt = 0.0
 		return
@@ -3691,7 +3690,7 @@ static func gear_reach(family: String, _grip_reach: float) -> float:
 	# Distance from the fist to the top of the weapon art, in the same
 	# pixels as the hero frame. The grip stays in the fist.
 	if family == "bow":
-		return 64.0
+		return 56.0
 	if family == "wand":
 		return 73.0
 	return 85.0
@@ -3753,7 +3752,7 @@ static func paint_equipped_weapon(ci: CanvasItem, family: String, element: Strin
 	# holds the curve toward the enemy, so that side is mirrored.
 	var side := -1.0 if family == "bow" else 1.0
 	if family == "bow":
-		hand += Vector2(16.0 * reach / 64.0, 0.0)
+		hand += Vector2(14.0 * reach / 56.0, 0.0)
 	var locals: Array[Vector2] = [
 		Vector2(-pivot.x * side, -pivot.y) * unit,
 		Vector2((wide - pivot.x) * side, -pivot.y) * unit,
@@ -3939,6 +3938,15 @@ static func _paint_ronin_art(ci: CanvasItem, slot: int) -> void:
 	var feet := Vector2(190.0, 345.0) * (dest_h / 380.0)
 	var origin := Vector2(0.0, 18.0) - feet
 	ci.draw_texture_rect(tex, Rect2(origin, Vector2(dest_w, dest_h)), false)
+
+
+static func _bow_hand_slot(slot: int) -> int:
+	# The fist on frames 0 and 3 rests against the hip. A bow there is
+	# stuck through the body, so those steps use the forward hand.
+	var at := clampi(slot, 0, 7)
+	if at == 0 or at == 3 or at >= 4:
+		return 2
+	return at
 
 
 static func _sword_slot(pose: Dictionary, phase: String, beat: int, clock: float) -> int:
