@@ -1193,10 +1193,20 @@ func _hero_frame_index() -> int:
 	return 0
 
 
+func _show_baked_sword() -> bool:
+	# The painted frames already close the fist on the fire sword.
+	# Any other weapon, and the ice blade, use the bare body plus an overlay.
+	if not _ice_blade_view().is_empty():
+		return false
+	var item: Dictionary = Painter._seat_item(look, "hand")
+	return str(item.get("family", "")) == "sword" and str(item.get("element", "")) == "fire"
+
+
 func _paint_tex() -> Texture2D:
-	var armed := not Painter._seat_item(look, "hand").is_empty()
+	var item: Dictionary = Painter._seat_item(look, "hand")
+	var armed: bool = not item.is_empty() or not _ice_blade_view().is_empty()
 	var index := _hero_frame_index()
-	if armed:
+	if armed and not _show_baked_sword():
 		return Painter.hero_bare_frame(index)
 	return Painter.hero_frame(index)
 
@@ -1493,17 +1503,20 @@ func _sync_held_blade() -> void:
 	if act > 0.0 and (act_tool == "wand" or act_tool == "bow"):
 		posing = act_tool
 		pose_u = 1.0 - clampf(act, 0.0, 1.0)
-	if item.is_empty() and ice.is_empty():
+	if (item.is_empty() and ice.is_empty()) or _show_baked_sword():
 		_held.visible = false
 	else:
 		var at: Vector2 = grip["at"]
-		_held.family = str(item.get("family", ""))
+		var family := str(item.get("family", ""))
+		_held.family = family
 		_held.element = str(item.get("element", ""))
 		_held.hand = Vector2(at.x - 190.0, at.y - 304.286)
 		_held.direction = grip["dir"]
 		var reach := float(grip["reach"])
-		if str(item.get("family", "")) == "bow":
-			reach = 78.0
+		if family == "bow":
+			reach = 60.0
+		elif family == "wand":
+			reach = 70.0
 		_held.reach = reach
 		_held.posing = posing
 		_held.pose_u = pose_u

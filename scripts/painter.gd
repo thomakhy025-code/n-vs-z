@@ -1729,7 +1729,10 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		trim = trim.lerp(Color.WHITE, wash)
 	var beast := str(look.get("paint", ""))
 	var person := _people_tex(beast)
-	if person != null and str(look.get("dress", "")) == "" and not bool(look.get("sheet", false)):
+	# Suicide and the healer keep the painted sheets even when a recolor is worn.
+	# A school coat or a night coat still replaces the picture.
+	var painted_person: bool = beast == "suicide" or beast == "heal"
+	if person != null and str(look.get("dress", "")) == "" and (not bool(look.get("sheet", false)) or painted_person):
 		_tilt = 0.0
 		_ellipse(ci, Vector2(0.0, 22.0), 16.0, 4.0, Color(0, 0, 0, 0.28))
 		_paint_people(ci, beast, pose)
@@ -1805,11 +1808,16 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		_ellipse(ci, Vector2(0.0, 22.0), 14.0, 3.6, Color(0, 0, 0, 0.28))
 		var slot := _sword_slot(pose, phase, beat, clock)
 		var hand_item := _seat_item(look, "hand")
-		if hand_item.is_empty():
+		var back_item := _seat_item(look, "back")
+		# The painted frames already hold the fire sword. Every other weapon
+		# uses the bare body, with its hilt placed in that same fist.
+		var baked_sword: bool = str(hand_item.get("family", "")) == "sword" and str(hand_item.get("element", "")) == "fire"
+		if hand_item.is_empty() or baked_sword:
 			_paint_hero_art(ci, slot)
+			if not back_item.is_empty():
+				_paint_hero_back(ci, slot, back_item)
 		else:
 			_paint_hero_bare(ci, slot)
-			var back_item := _seat_item(look, "back")
 			if not back_item.is_empty():
 				_paint_hero_back(ci, slot, back_item)
 			_paint_hero_weapon(ci, slot, hand_item)
@@ -3607,28 +3615,29 @@ const HERO_BARE_SWING = [
 	preload("res://art/hero/bare/s23.png"),
 ]
 
-# Texture-pixel hand for f0-f7, then the twelve swing frames. x, y, dir x, dir y, blade length.
+# Texture-pixel fist for f0-f7, then the twelve swing frames.
+# x, y, blade dir x, blade dir y, blade length. Measured from the painted hilt.
 static var HERO_HAND := PackedFloat32Array([
-	211.73, 286.82, 0.6205, 0.7842, 96.00,
-	223.18, 277.74, 0.7544, -0.6564, 96.00,
-	229.88, 284.35, 0.8652, 0.5014, 96.00,
-	197.08, 302.28, 0.4923, 0.8704, 96.00,
-	268.08, 277.07, 0.9803, -0.1974, 96.00,
-	193.64, 311.62, 0.9445, 0.3285, 96.00,
-	219.15, 305.12, -0.2517, -0.9678, 150.00,
-	165.67, 290.21, 0.4270, 0.9042, 96.00,
-	155.40, 222.11, -0.6211, -0.7837, 96.00,
+	195.87, 308.43, 0.9726, 0.2326, 78.00,
+	225.75, 281.36, 0.5356, -0.8445, 78.00,
+	222.32, 295.15, 0.9997, -0.0264, 78.00,
+	177.90, 305.49, 0.9326, 0.3610, 78.00,
+	256.39, 277.18, 0.9355, 0.3535, 78.00,
+	182.45, 303.93, 0.8871, 0.4615, 78.00,
+	195.96, 249.12, -0.1277, -0.9918, 99.58,
+	156.59, 290.95, 0.2943, 0.9557, 78.00,
+	158.01, 228.52, -0.7725, -0.6350, 78.00,
 	261.39, 277.45, 0.9847, -0.1741, 96.00,
-	254.08, 277.07, 0.9803, -0.1974, 96.00,
-	249.32, 302.78, 0.9919, 0.1272, 96.00,
-	179.12, 305.58, -0.1134, -0.9936, 150.00,
-	253.98, 294.05, 0.7039, 0.7103, 96.00,
-	248.64, 311.62, 0.9445, 0.3285, 96.00,
-	206.25, 289.00, -0.4150, 0.9098, 96.00,
-	229.00, 243.09, 0.6046, -0.7965, 96.00,
-	199.15, 305.12, -0.2517, -0.9678, 150.00,
-	225.86, 280.93, 0.3657, 0.9308, 96.00,
-	219.67, 290.21, 0.4270, 0.9042, 96.00,
+	242.39, 277.18, 0.9355, 0.3535, 78.00,
+	242.10, 298.46, 0.7288, 0.6847, 78.00,
+	190.60, 230.23, -0.5738, -0.8190, 78.00,
+	246.57, 303.79, 0.8007, 0.5991, 78.00,
+	237.45, 303.93, 0.8871, 0.4615, 78.00,
+	165.83, 285.20, 0.8894, 0.4572, 78.00,
+	229.81, 253.29, 0.0615, -0.9981, 78.00,
+	175.96, 249.12, -0.1277, -0.9918, 99.58,
+	228.67, 284.31, -0.8207, 0.5714, 78.00,
+	210.59, 290.95, 0.2943, 0.9557, 78.00,
 ])
 
 
@@ -3680,7 +3689,12 @@ static func hero_grip(index: int) -> Dictionary:
 
 static func gear_pose(family: String, along: float) -> Vector2:
 	# x is the extra tilt. y is how far the weapon lifts, from 0 to 1.
+	# A wand or a bow at rest leans forward out of the fist instead of standing through the face.
 	if along < 0.0:
+		if family == "wand":
+			return Vector2(0.45, 0.0)
+		if family == "bow":
+			return Vector2(0.6, 0.0)
 		return Vector2.ZERO
 	if family == "wand":
 		if along < 0.45:
@@ -3859,20 +3873,24 @@ static func person_anim(paint: String) -> Texture2D:
 # Four walk photos, then six strike photos. A live attack samples all six.
 # The baked sheet only has four strike slots, so those land on the windup,
 # the reach, the hit, and the recovery.
-static func person_region(phase: String, beat: int, along: float, clock: float, slot: int) -> Rect2:
+static func person_region(phase: String, beat: int, along: float, clock: float, slot: int, paint: String = "") -> Rect2:
 	var col := 0
 	var row := 0
+	# Suicide and the healer have eight strike photos. Everyone else has six.
+	var strikes := 8 if paint == "suicide" or paint == "heal" else 6
 	if phase == "act" or slot >= 4:
 		row = 1
 		if slot >= 4 and slot <= 7:
 			var hit_at: Array = [0, 1, 3, 4]
 			col = int(hit_at[clampi(slot - 4, 0, 3)])
+			if strikes > 6:
+				col = clampi(int(float(slot - 4) / 3.0 * float(strikes - 1)), 0, strikes - 1)
 		else:
 			var u := clampf((float(clampi(beat, 0, 3)) + clampf(along, 0.0, 1.0)) / 4.0, 0.0, 0.999)
 			# The swing opens and closes on the standing photo.
 			if u < 0.08 or u >= 0.86:
 				return Rect2(0, 0, 460, 380)
-			col = clampi(int((u - 0.08) / 0.78 * 6.0), 0, 5)
+			col = clampi(int((u - 0.08) / 0.78 * float(strikes)), 0, strikes - 1)
 	elif phase == "march":
 		var stride := fposmod(clock * 8.0, TAU) / TAU
 		col = clampi(int(stride * 4.0), 0, 3)
@@ -3891,7 +3909,7 @@ static func _paint_people(ci: CanvasItem, paint: String, pose: Dictionary) -> vo
 			return
 		region = Rect2(0, 0, tex.get_width(), tex.get_height())
 	else:
-		region = person_region(str(pose.get("phase", "idle")), int(pose.get("beat", 0)), float(pose.get("t", 0.0)), float(pose.get("clock", 0.0)), int(pose.get("slot", -1)))
+		region = person_region(str(pose.get("phase", "idle")), int(pose.get("beat", 0)), float(pose.get("t", 0.0)), float(pose.get("clock", 0.0)), int(pose.get("slot", -1)), paint)
 	var dest_h := 168.0 * (COW_FIT if paint == "cow" else 1.0)
 	var dest_w := dest_h * region.size.x / region.size.y
 	var feet := Vector2(190.0, 345.0) * (dest_h / 380.0)
@@ -3944,7 +3962,11 @@ static func _paint_hero_weapon(ci: CanvasItem, slot: int, item: Dictionary) -> v
 	var px := place.size.y / 380.0
 	var hand: Vector2 = place.position + grip["at"] * px
 	var family := str(item.get("family", ""))
-	var reach := 78.0 if family == "bow" else float(grip["reach"])
+	var reach := float(grip["reach"])
+	if family == "bow":
+		reach = 60.0
+	elif family == "wand":
+		reach = 70.0
 	var carry := gear_pose(family, -1.0)
 	hand += Vector2(carry.y * 10.0, -48.0 * carry.y) * px
 	paint_equipped_weapon(ci, family, str(item.get("element", "")), hand, grip["dir"], reach * px, carry.x)

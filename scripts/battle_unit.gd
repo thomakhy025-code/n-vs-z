@@ -8,6 +8,10 @@ const SuperFight = preload("res://scripts/super_fight.gd")
 
 const BERSERK_TOP := -22.0
 const BERSERK_BOTTOM := 20.0
+# Head and feet inside the 380-tall painted frame. The sprite anchor is y 304.
+const BERSERK_HEAD_PX := 188.0
+const BERSERK_FEET_PX := 346.0
+const BERSERK_ANCHOR_Y := 304.286
 
 var data: Dictionary = {}
 var look: Dictionary = {}
@@ -353,6 +357,7 @@ func flinch() -> void:
 
 
 func _draw() -> void:
+	_draw_berserk_stance()
 	if flash <= 0.05 or not alive:
 		return
 	var ring := clampf(flash / 0.26, 0.0, 1.0)
@@ -1998,6 +2003,10 @@ func _road_span() -> float:
 	return float(battle.lane_ys[battle.lane_ys.size() - 1]) - float(battle.lane_ys[0])
 
 
+func _berserk_mag(sc: float) -> float:
+	return sc * (168.0 / 380.0)
+
+
 func _body_scale() -> float:
 	var sc := float(data.get("scale", 1.2))
 	if not _spans_roads():
@@ -2005,13 +2014,48 @@ func _body_scale() -> float:
 	var span := _road_span()
 	if span <= 1.0:
 		return sc
-	return span / (BERSERK_BOTTOM - BERSERK_TOP)
+	if not _is_berserker():
+		return span / (BERSERK_BOTTOM - BERSERK_TOP)
+	# One scale unit is this many world pixels of painted body.
+	# Fit the head on the top road and the feet on the bottom road.
+	var art := (BERSERK_FEET_PX - BERSERK_HEAD_PX) * (168.0 / 380.0)
+	return span / art
 
 
 func _body_shift(sc: float) -> float:
 	if not _spans_roads():
 		return 0.0
-	return -0.5 * (BERSERK_TOP + BERSERK_BOTTOM) * sc
+	if not _is_berserker():
+		return -0.5 * (BERSERK_TOP + BERSERK_BOTTOM) * sc
+	if battle == null or battle.lane_ys.size() < 2:
+		return 0.0
+	var bot := float(battle.lane_ys[battle.lane_ys.size() - 1])
+	var feet := (BERSERK_FEET_PX - BERSERK_ANCHOR_Y) * _berserk_mag(sc)
+	return (bot - position.y) - feet
+
+
+# Drawn behind the sprite. A boot on every road, so the stance is not one lane.
+func _draw_berserk_stance() -> void:
+	if not _is_berserker() or not alive or battle == null:
+		return
+	var sc := _body_scale()
+	var shift := _body_shift(sc)
+	var mag := _berserk_mag(sc)
+	var head := (BERSERK_HEAD_PX - BERSERK_ANCHOR_Y) * mag + shift
+	var feet := (BERSERK_FEET_PX - BERSERK_ANCHOR_Y) * mag + shift
+	var hip := lerpf(head, feet, 0.62)
+	for road_y in battle.lane_ys:
+		var y := float(road_y) - position.y
+		var shadow := PackedVector2Array()
+		for i in 12:
+			var ang := float(i) / 12.0 * TAU
+			shadow.append(Vector2(cos(ang) * 18.0, y + sin(ang) * 5.5))
+		draw_colored_polygon(shadow, Color(0, 0, 0, 0.32))
+		if absf(y - feet) > 16.0:
+			draw_line(Vector2(-4.0, hip), Vector2(-6.0, y), Color(0.45, 0.14, 0.1), 7.0)
+			draw_line(Vector2(6.0, hip), Vector2(8.0, y), Color(0.32, 0.1, 0.08), 6.0)
+			draw_rect(Rect2(-14.0, y - 3.0, 16.0, 6.0), Color(0.24, 0.1, 0.07, 0.95))
+			draw_rect(Rect2(2.0, y - 3.0, 16.0, 6.0), Color(0.18, 0.08, 0.06, 0.95))
 
 
 # The body is a shared baked frame. Blood, support lines, and bolts redraw without it.
@@ -2037,7 +2081,7 @@ func _person_paint() -> String:
 func _sync_person_art(paint: String) -> void:
 	_read_phase()
 	var tex := Painter.person_anim(paint)
-	var region := Painter.person_region(_phase_name, _phase_beat, _phase_t, bob_time, -1)
+	var region := Painter.person_region(_phase_name, _phase_beat, _phase_t, bob_time, -1, paint)
 	if _body_sprite.texture != tex:
 		_body_sprite.texture = tex
 	if not _body_sprite.region_enabled:
@@ -2115,6 +2159,8 @@ func _place_sprite() -> void:
 	var scl := Vector2(face * (1.0 + punch * 0.14), mag * (1.0 - punch * 0.1))
 	if _body_sprite.scale != scl:
 		_body_sprite.scale = scl
+	if _is_berserker():
+		queue_redraw()
 
 
 func _tint_sprite() -> void:
@@ -2250,6 +2296,9 @@ func _sync_bars() -> void:
 		bits |= 256
 	if _is_berserker() and lunge > 0.12 and alive:
 		bits |= 512
+	# The bar sits on the head, and the head moves with the roads, so it redraws every frame.
+	if _is_berserker() and alive:
+		bits |= 8192
 	var linked := false
 	if alive and support_target != null and is_instance_valid(support_target) and support_target.alive:
 		linked = true
@@ -2261,7 +2310,7 @@ func _sync_bars() -> void:
 		bits |= 2048
 	if heal_flash > 0.02 or cast_t > 0.02:
 		bits |= 4096
-	var motion := bits & (1 | 2 | 4 | 8 | 64 | 128 | 256 | 512 | 1024 | 4096)
+	var motion := bits & (1 | 2 | 4 | 8 | 64 | 128 | 256 | 512 | 1024 | 4096 | 8192)
 	if hp_i == _bar_hp and max_i == _bar_max and level_stacks == _bar_stacks and bits == _bar_bits and motion == 0:
 		return
 	_bar_hp = hp_i
@@ -2286,10 +2335,17 @@ func draw_bars(ci: Node2D) -> void:
 	var shift := _body_shift(sc)
 	var ratio := clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
 	var bar_y := -58.0 * sc
-	if _spans_roads():
-		bar_y = shift + BERSERK_TOP * sc - 14.0
 	var bar_w := 36.0 * sc
-	var bar_h := 8.0 if _spans_roads() else 5.0
+	var bar_h := 5.0
+	if _is_berserker():
+		var head := (BERSERK_HEAD_PX - BERSERK_ANCHOR_Y) * _berserk_mag(sc) + shift
+		bar_y = head - 18.0
+		bar_w = 64.0
+		bar_h = 7.0
+	elif _spans_roads():
+		bar_y = shift + BERSERK_TOP * sc - 14.0
+		bar_w = 36.0 * sc
+		bar_h = 8.0
 	ci.draw_rect(Rect2(-bar_w * 0.5, bar_y, bar_w, bar_h), Color(0, 0, 0, 0.65))
 	var fill := Color("7dce6a") if ratio > 0.35 else Color("e24b3b")
 	ci.draw_rect(Rect2(-bar_w * 0.5, bar_y, bar_w * ratio, bar_h), fill)
