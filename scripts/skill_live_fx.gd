@@ -22,9 +22,15 @@ var _warmed := false
 var _ashes: Array = []
 var _blizzard: Node2D = null
 var _blocks: Dictionary = {}
+var _skills = null
 
 
 func sync_from(skills) -> void:
+	_skills = skills
+	if z_index < 600:
+		z_as_relative = false
+		z_index = 680
+	queue_redraw()
 	_sweep()
 	if skills == null or skills.field == null:
 		return
@@ -414,6 +420,49 @@ func _orbit(p: GPUParticles2D, a: float, b: float) -> void:
 		return
 	mat.orbit_velocity_min = a
 	mat.orbit_velocity_max = b
+
+
+func _draw() -> void:
+	if _skills == null:
+		return
+	var life: float = float(_skills.glow_life)
+	if life > 0.02:
+		var at: Vector2 = _skills.glow_at
+		var glow := clampf(life / 0.9, 0.0, 1.0)
+		draw_circle(at, 10.0 + (1.0 - glow) * 8.0, Color(1, 0.95, 0.7, 0.35 * glow))
+		draw_arc(at, 22.0, 0, TAU, 16, Color(0.75, 0.9, 1, 0.9 * glow), 3.0)
+	for raw in _skills.arcs:
+		var arc: Dictionary = raw
+		var left: float = float(arc.get("life", 0.0))
+		var span: float = maxf(0.05, float(arc.get("max", 0.5)))
+		var fade := clampf(left / span, 0.0, 1.0)
+		var a: Vector2 = arc.get("a", Vector2.ZERO) as Vector2
+		var b: Vector2 = arc.get("b", Vector2.ZERO) as Vector2
+		_jagged(a, b, fade)
+
+
+func _jagged(a: Vector2, b: Vector2, fade: float) -> void:
+	if a.distance_squared_to(b) < 4.0:
+		return
+	var pts := PackedVector2Array()
+	pts.append(a)
+	var dir := b - a
+	var n := Vector2(-dir.y, dir.x).normalized()
+	var seed := float(Time.get_ticks_msec() % 1000) * 0.02
+	var step := 1
+	while step < 6:
+		var u := float(step) / 6.0
+		var wobble := sin(seed + float(step) * 1.7) * 14.0
+		pts.append(a.lerp(b, u) + n * wobble)
+		step += 1
+	pts.append(b)
+	var i := 0
+	while i < pts.size() - 1:
+		draw_line(pts[i], pts[i + 1], Color(0.45, 0.75, 1, 0.55 * fade), 7.0)
+		draw_line(pts[i], pts[i + 1], Color(0.85, 0.95, 1, fade), 3.0)
+		draw_line(pts[i], pts[i + 1], Color(1, 1, 0.9, fade), 1.3)
+		i += 1
+	draw_circle(b, 5.0, Color(1, 0.98, 0.8, 0.9 * fade))
 
 
 func _sweep() -> void:

@@ -2,8 +2,13 @@ extends Node2D
 
 var _gather: Dictionary = {}
 var _storms: Dictionary = {}
+var _grounds: Array = []
+var _frosts: Array = []
 var _dot: Texture2D
+var _puff: Texture2D
 var _streak: Texture2D
+var _carpet: Carpet
+var _shells: Shells
 
 
 func sync(skills) -> void:
@@ -24,6 +29,7 @@ func sync(skills) -> void:
 			want_gather[key] = true
 			_seat_gather(skills, key, int(road), band, wave)
 	_drop(_gather, want_gather)
+	_mark_frost(skills)
 	var want_storm: Dictionary = {}
 	for raw_zone in skills.zones:
 		var zone: Dictionary = raw_zone
@@ -72,9 +78,11 @@ func _seat_storm(skills, id: int, zone: Dictionary) -> void:
 	if node == null or not is_instance_valid(node):
 		node = Node2D.new()
 		node.z_as_relative = false
-		node.add_child(_cloud())
+		node.add_child(_cloud(false))
+		node.add_child(_cloud(true))
 		node.add_child(_snow())
 		node.add_child(_rain())
+		node.add_child(_ground())
 		add_child(node)
 		_storms[id] = node
 	var road := int(zone.get("lane", 1))
@@ -90,26 +98,63 @@ func _seat_storm(skills, id: int, zone: Dictionary) -> void:
 		var mat := p.process_material as ParticleProcessMaterial
 		if mat == null:
 			continue
-		mat.emission_box_extents = Vector3(half, 14.0, 1.0)
+		var role := str(p.get_meta("role", ""))
+		var tall := 14.0
+		if role == "cloud":
+			tall = 36.0
+		elif role == "ground":
+			tall = 7.0
+		mat.emission_box_extents = Vector3(half, tall, 1.0)
 		p.emitting = true
 
 
-func _cloud() -> GPUParticles2D:
-	var p := _particles(_dot, 42, 1.8, false)
+func _cloud(back: bool) -> GPUParticles2D:
+	var count := 48
+	var puff := _particles(_puff, count, 2.4, false)
+	if not back:
+		count = 84
+		puff.amount = count
+	var mat := puff.process_material as ParticleProcessMaterial
+	mat.direction = Vector3(0.15, -0.04, 0)
+	mat.spread = 36.0
+	mat.initial_velocity_min = 2.0
+	mat.initial_velocity_max = 12.0
+	mat.gravity = Vector3(0, -4, 0)
+	mat.orbit_velocity_min = 0.04
+	mat.orbit_velocity_max = 0.18
+	mat.damping_min = 0.8
+	mat.damping_max = 1.6
+	puff.set_meta("role", "cloud")
+	puff.z_index = 500
+	if back:
+		mat.scale_min = 3.4
+		mat.scale_max = 5.6
+		mat.color_ramp = _ramp(Color(0.45, 0.62, 0.82, 0.92), Color(0.62, 0.78, 0.92, 0.75), Color(0.8, 0.9, 1, 0.2))
+		puff.position = Vector2(0, 10)
+		puff.z_index = 490
+	else:
+		mat.scale_min = 2.4
+		mat.scale_max = 4.4
+		mat.color_ramp = _ramp(Color(0.9, 0.95, 1, 0.96), Color(1, 1, 1, 0.82), Color(0.86, 0.93, 1, 0.25))
+	return puff
+
+
+func _ground() -> GPUParticles2D:
+	var p := _particles(_dot, 150, 1.5, false)
 	var mat := p.process_material as ParticleProcessMaterial
-	mat.direction = Vector3(0.2, -0.05, 0)
-	mat.spread = 30.0
+	mat.direction = Vector3(0.05, 1, 0)
+	mat.spread = 12.0
 	mat.initial_velocity_min = 4.0
 	mat.initial_velocity_max = 16.0
-	mat.gravity = Vector3(0, -6, 0)
-	mat.orbit_velocity_min = 0.05
-	mat.orbit_velocity_max = 0.2
-	mat.scale_min = 1.4
-	mat.scale_max = 2.6
-	mat.damping_min = 0.6
-	mat.damping_max = 1.4
-	mat.color_ramp = _ramp(Color(0.82, 0.9, 0.96, 0.55), Color(0.95, 0.97, 1, 0.35), Color(1, 1, 1, 0))
-	p.z_index = 500
+	mat.gravity = Vector3(0, 12, 0)
+	mat.scale_min = 0.35
+	mat.scale_max = 1.05
+	mat.damping_min = 0.4
+	mat.damping_max = 1.0
+	mat.color_ramp = _ramp(Color(1, 1, 1, 1), Color(0.94, 0.98, 1, 0.95), Color(0.85, 0.93, 1, 0.4))
+	p.position = Vector2(0, 108)
+	p.z_index = 200
+	p.set_meta("role", "ground")
 	return p
 
 
@@ -180,7 +225,18 @@ func _ensure() -> void:
 	if _dot != null:
 		return
 	_dot = _disc(12)
+	_puff = _disc(40)
 	_streak = _line()
+	_carpet = Carpet.new()
+	_carpet.fx = self
+	_carpet.z_index = 160
+	_carpet.z_as_relative = false
+	add_child(_carpet)
+	_shells = Shells.new()
+	_shells.fx = self
+	_shells.z_index = 720
+	_shells.z_as_relative = false
+	add_child(_shells)
 
 
 func _disc(n: int) -> Texture2D:
@@ -210,6 +266,80 @@ func _line() -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
+func _mark_frost(skills) -> void:
+	_grounds.clear()
+	_frosts.clear()
+	var held: Dictionary = {}
+	if skills.field == null:
+		_redraw_marks()
+		return
+	for raw_zone in skills.zones:
+		var zone: Dictionary = raw_zone
+		if str(zone.get("kind", "")) != "snow":
+			continue
+		var road := int(zone.get("lane", 1))
+		_grounds.append({
+			"x0": float(zone.get("x0", 0.0)),
+			"x1": float(zone.get("x1", 0.0)),
+			"y": float(skills.field.lane_y(road)),
+		})
+		for body in skills.field._bodies():
+			if not skills._inside(body, zone):
+				continue
+			held[int(body.get_instance_id())] = body
+	for body in skills.field._bodies():
+		if body == null or not is_instance_valid(body):
+			continue
+		var key := int(body.get_instance_id())
+		if held.has(key):
+			body.set_meta("frost", 1.0)
+			_frosts.append((body as Node2D).position)
+		elif body.has_meta("frost"):
+			body.set_meta("frost", 0.0)
+	_redraw_marks()
+
+
+func _redraw_marks() -> void:
+	if _carpet != null and is_instance_valid(_carpet):
+		_carpet.queue_redraw()
+	if _shells != null and is_instance_valid(_shells):
+		_shells.queue_redraw()
+
+
+func _paint_carpet(ci: CanvasItem) -> void:
+	for raw in _grounds:
+		var band: Dictionary = raw
+		var x0: float = float(band["x0"])
+		var x1: float = float(band["x1"])
+		var y: float = float(band["y"])
+		var span := maxf(8.0, x1 - x0)
+		ci.draw_rect(Rect2(x0, y - 7.0, span, 16.0), Color(0.86, 0.94, 1, 0.72))
+		ci.draw_rect(Rect2(x0, y - 10.0, span, 5.0), Color(1, 1, 1, 0.95))
+		var x := x0 + 8.0
+		while x < x1:
+			ci.draw_circle(Vector2(x, y + 1.0), 6.0, Color(1, 1, 1, 0.55))
+			x += 22.0
+
+
+func _paint_ice(ci: CanvasItem) -> void:
+	var clock := float(Time.get_ticks_msec()) * 0.001
+	for raw in _frosts:
+		var feet: Vector2 = raw as Vector2
+		var body := feet + Vector2(0, -28)
+		ci.draw_circle(body, 18.0, Color(0.62, 0.88, 1, 0.28))
+		var s := 0
+		while s < 7:
+			var ang := -2.6 + float(s) * 0.55 + sin(clock * 1.4 + float(s)) * 0.06
+			var reach := 16.0 + float(s % 3) * 7.0
+			var tip := body + Vector2(cos(ang), sin(ang)) * reach
+			var side := Vector2(-sin(ang), cos(ang)) * 4.2
+			var root := body + Vector2(cos(ang), sin(ang)) * 7.0
+			ci.draw_colored_polygon(PackedVector2Array([root - side, tip, root + side]), Color(0.78, 0.94, 1, 0.94))
+			ci.draw_line(root, tip, Color(1, 1, 1, 0.85), 1.5)
+			s += 1
+		ci.draw_arc(body, 15.0, 0.4, PI - 0.4, 10, Color(0.9, 0.98, 1, 0.7), 2.0)
+
+
 func _drop(bag: Dictionary, want: Dictionary) -> void:
 	var gone: Array = []
 	for key in bag.keys():
@@ -221,3 +351,19 @@ func _drop(bag: Dictionary, want: Dictionary) -> void:
 		gone.append(key)
 	for key in gone:
 		bag.erase(key)
+
+
+class Carpet extends Node2D:
+	var fx: Node = null
+
+	func _draw() -> void:
+		if fx != null:
+			fx.call("_paint_carpet", self)
+
+
+class Shells extends Node2D:
+	var fx: Node = null
+
+	func _draw() -> void:
+		if fx != null:
+			fx.call("_paint_ice", self)

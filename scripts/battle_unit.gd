@@ -2171,6 +2171,8 @@ func _tint_sprite() -> void:
 		tint = Color(1.0, 0.58, 0.54, 1.0)
 	if zap_t > 0.02:
 		tint = tint.lerp(Color(0.72, 0.9, 1.0, 1.0), clampf(zap_t / 0.48, 0.0, 1.0))
+	if float(get_meta("frost", 0.0)) > 0.5:
+		tint = Color(0.55, 0.84, 1.0, 1.0)
 	if _body_sprite.modulate != tint:
 		_body_sprite.modulate = tint
 	var wash := 0.0

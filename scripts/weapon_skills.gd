@@ -38,6 +38,9 @@ var bolt_gap: float = 0.0
 var bolt_who = null
 var bolt_amount: float = 0.0
 var bolt_at: Vector2 = Vector2.ZERO
+var arcs: Array = []
+var glow_at: Vector2 = Vector2.ZERO
+var glow_life: float = 0.0
 var magnet_left: float = 0.0
 var magnet_gap: float = 0.0
 var magnet_who = null
@@ -150,6 +153,7 @@ func tick(delta: float) -> void:
 	_tick_walls(delta)
 	_tick_length(delta)
 	_tick_bolts(delta)
+	_tick_arcs(delta)
 	_tick_magnet(delta)
 	_tick_follow(delta)
 	_tick_blade(delta)
@@ -526,6 +530,7 @@ func _tick_bolts(delta: float) -> void:
 			_hit(bolt_who, nearest, bolt_amount, "lightning")
 			_numb(nearest, 1.0, true)
 			_fx().flash(nearest.position, "lightning")
+			_arc(bolt_at, nearest.position + Vector2(0, -24.0), 0.48)
 		road += 1
 
 
@@ -769,11 +774,20 @@ func _cast_storm(who, amount: float) -> void:
 	var foes := _foes(who)
 	if foes.is_empty():
 		return
+	var origin: Vector2 = who.position + Vector2(0, -34.0)
+	glow_at = origin
+	glow_life = 0.9
+	var ray := 0
+	while ray < 6:
+		var ang := TAU * float(ray) / 6.0
+		_arc(origin, origin + Vector2(cos(ang), sin(ang)) * 46.0, 0.9)
+		ray += 1
 	var each := amount / float(foes.size())
 	for body in foes:
 		_hit(who, body, each, "lightning")
 		_numb(body, 1.5, true)
 		_fx().flash(body.position, "lightning")
+		_arc(origin, body.position + Vector2(0, -24.0), 0.75)
 
 
 func _start_ball(who, amount: float) -> void:
@@ -783,6 +797,25 @@ func _start_ball(who, amount: float) -> void:
 	bolt_gap = 0.15
 	var home := _home_x(1 if int(who.side) == 0 else 0)
 	bolt_at = Vector2((who.position.x + home) * 0.5, field.lane_y(int(who.lane)))
+
+
+func _tick_arcs(delta: float) -> void:
+	var write := 0
+	var i := 0
+	while i < arcs.size():
+		var arc: Dictionary = arcs[i]
+		arc["life"] = float(arc.get("life", 0.0)) - delta
+		if float(arc["life"]) > 0.0:
+			arcs[write] = arc
+			write += 1
+		i += 1
+	if write < arcs.size():
+		arcs.resize(write)
+	glow_life = maxf(0.0, glow_life - delta)
+
+
+func _arc(a: Vector2, b: Vector2, life: float) -> void:
+	arcs.append({"a": a, "b": b, "life": life, "max": life})
 
 
 func _loose_ball(who, amount: float) -> void:

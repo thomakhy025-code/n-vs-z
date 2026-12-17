@@ -1280,6 +1280,8 @@ func _sync_body() -> void:
 		tint = Color(1.0, 0.58, 0.54, 1.0)
 	if alive and zap_t > 0.02:
 		tint = tint.lerp(Color(0.72, 0.9, 1.0, 1.0), clampf(zap_t / 0.48, 0.0, 1.0))
+	if alive and float(get_meta("frost", 0.0)) > 0.5:
+		tint = Color(0.55, 0.84, 1.0, 1.0)
 	if _body.modulate != tint:
 		_body.modulate = tint
 	var wash := 0.0
