@@ -1197,9 +1197,15 @@ func _hero_frame_index() -> int:
 		var u := 1.0 - clampf(act, 0.0, 1.0)
 		var frame := mini(3, int(u * 4.0))
 		return 8 + swing_hit * 4 + frame
-	# A wand or a bow uses the same body photos as a step, in attack order:
-	# stand with the weapon up, raise it, then thrust it at the enemy.
-	if act > 0.0 and alive and (pending_kind == "cast" or pending_kind == "shoot"):
+	# A bow stays in front of the chest, the way the archer and the firebow
+	# shoot. It does not lift the weapon over the head.
+	if act > 0.0 and alive and pending_kind == "shoot":
+		var shot := 1.0 - clampf(act, 0.0, 1.0)
+		if shot < 0.28 or shot > 0.72:
+			return 0
+		return 2
+	# A wand stands up, then the head comes forward.
+	if act > 0.0 and alive and pending_kind == "cast":
 		var wind := 1.0 - clampf(act, 0.0, 1.0)
 		if wind < 0.22:
 			return 0

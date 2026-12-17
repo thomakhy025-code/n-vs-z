@@ -3691,7 +3691,7 @@ static func gear_reach(family: String, _grip_reach: float) -> float:
 	# Distance from the fist to the top of the weapon art, in the same
 	# pixels as the hero frame. The grip stays in the fist.
 	if family == "bow":
-		return 58.0
+		return 64.0
 	if family == "wand":
 		return 73.0
 	return 85.0
@@ -3724,8 +3724,8 @@ static func _hold_aim(family: String, direction: Vector2, along: float) -> float
 		if along >= 0.0:
 			cock = lerpf(0.55, 0.10, clampf(along, 0.0, 1.0))
 		return arm - cock
-	# The bow stands in the fist on every frame. Turning it with the arm
-	# lays the string across the body.
+	# The bow stands in the fist, the same way the archer and the firebow
+	# hold one: upright, curve toward the enemy, string toward the body.
 	return -PI * 0.5
 
 
@@ -3749,11 +3749,16 @@ static func paint_equipped_weapon(ci: CanvasItem, family: String, element: Strin
 	var turn_s := sin(ang)
 	var wide := float(tex.get_width())
 	var tall := float(tex.get_height())
+	# The painted bow has its string on the right of the picture. The archer
+	# holds the curve toward the enemy, so that side is mirrored.
+	var side := -1.0 if family == "bow" else 1.0
+	if family == "bow":
+		hand += Vector2(16.0 * reach / 64.0, 0.0)
 	var locals: Array[Vector2] = [
-		Vector2(-pivot.x, -pivot.y) * unit,
-		Vector2(wide - pivot.x, -pivot.y) * unit,
-		Vector2(wide - pivot.x, tall - pivot.y) * unit,
-		Vector2(-pivot.x, tall - pivot.y) * unit,
+		Vector2(-pivot.x * side, -pivot.y) * unit,
+		Vector2((wide - pivot.x) * side, -pivot.y) * unit,
+		Vector2((wide - pivot.x) * side, tall - pivot.y) * unit,
+		Vector2(-pivot.x * side, tall - pivot.y) * unit,
 	]
 	var corners := PackedVector2Array()
 	for local in locals:
