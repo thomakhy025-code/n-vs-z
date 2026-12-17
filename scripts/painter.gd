@@ -4174,7 +4174,7 @@ static func paint_plain_hero(ci: CanvasItem, phase: String, clock: float, act_u:
 			along = clampf(act_u, 0.0, 1.0)
 		var reach := gear_reach(family, 0.0) * view
 		paint_equipped_weapon(ci, family, element, at, direction, reach, along)
-	PlainModel.paint_weapon_arm(ci, pose, origin, view)
+	PlainModel.paint_hands(ci, pose, origin, view)
 
 
 static func _paint_hero_cloth(ci: CanvasItem, slot: int, cloth: String, bare: bool) -> void:
