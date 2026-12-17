@@ -410,11 +410,12 @@ func _process(delta: float) -> void:
 		_keep_picture()
 		return
 	gust_lock = maxf(0.0, gust_lock - delta)
+	var iced := float(get_meta("frost", 0.0)) > 0.5
 	if gust_lock > 0.0:
 		winding = false
 		act = 0.0
 		hurt = maxf(hurt, 0.45)
-	elif winding and not strike_sent and numb <= 0.0:
+	elif winding and not strike_sent and numb <= 0.0 and not iced:
 		var weapon := str(look.get("weapon", "katana"))
 		var clock := _act_clock()
 		if Painter.strike_due(weapon, int(clock.x), clock.y):
@@ -427,7 +428,7 @@ func _process(delta: float) -> void:
 	if lunge <= 0.0:
 		show_strike = false
 	if battle != null and not battle.puppet and not battle.finished and not battle.paused:
-		if role == "storm" or storm_pending != null or not storm_chain.is_empty():
+		if not iced and (role == "storm" or storm_pending != null or not storm_chain.is_empty()):
 			_tick_storm(delta)
 	if not alive:
 		fall_t += delta
@@ -474,7 +475,7 @@ func _process(delta: float) -> void:
 	if not perched:
 		hang = move_toward(hang, 0.0, delta * 4.0)
 	_tick_super(delta)
-	if numb > 0.0:
+	if numb > 0.0 or iced:
 		winding = false
 		act = 0.0
 		strike_sent = true
@@ -483,7 +484,7 @@ func _process(delta: float) -> void:
 		moving = false
 		winding = false
 		act = 0.0
-	elif gust_lock > 0.0 or numb > 0.0:
+	elif gust_lock > 0.0 or numb > 0.0 or iced:
 		moving = false
 	elif (role == "crow" or role == "cow") and roost > 0.0:
 		roost -= delta
@@ -502,7 +503,7 @@ func _process(delta: float) -> void:
 		_absorb_march(delta)
 	else:
 		_fight(delta)
-	if role == "herald" and numb <= 0.0 and gust_lock <= 0.0:
+	if role == "herald" and numb <= 0.0 and gust_lock <= 0.0 and float(get_meta("frost", 0.0)) <= 0.5:
 		_herald(delta)
 	if diving:
 		z_index = 480
@@ -941,7 +942,7 @@ func _try_strike(foe, gate, hit_wall: bool = false) -> void:
 		return
 	if super_phase != "" or super_wait > 0.0:
 		return
-	if attack_timer > 0.0 or winding or gust_lock > 0.0 or numb > 0.0 or loading > 0.0:
+	if attack_timer > 0.0 or winding or gust_lock > 0.0 or numb > 0.0 or loading > 0.0 or float(get_meta("frost", 0.0)) > 0.5:
 		return
 	attack_timer = float(data["interval"])
 	act = 1.0

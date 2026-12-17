@@ -194,7 +194,7 @@ func _magnet_of(skills) -> void:
 
 
 func _follow_of(skills) -> void:
-	if skills.follow_left <= 0.0 or skills.follow_kind == "fire":
+	if skills.follow_left <= 0.0 or skills.follow_kind == "fire" or skills.follow_kind == "spark":
 		_free_one(_follow)
 		_follow = null
 		_follow_kind = ""
@@ -419,6 +419,12 @@ func _orbit(p: GPUParticles2D, a: float, b: float) -> void:
 func _draw() -> void:
 	if _skills == null:
 		return
+	if str(_skills.follow_kind) == "ice" and float(_skills.follow_left) > 0.0 and _skills.field != null:
+		var ice_at: Vector2 = _skills.follow_at
+		var reach: float = float(_skills.field._blast_radius())
+		draw_circle(ice_at, reach, Color(0.82, 0.94, 1.0, 0.16))
+		draw_arc(ice_at, reach, 0.0, TAU, 48, Color(0.96, 0.99, 1.0, 0.95), 4.0)
+		draw_arc(ice_at, reach * 0.62, 0.0, TAU, 32, Color(0.75, 0.9, 1.0, 0.4), 2.0)
 	var life: float = float(_skills.glow_life)
 	if life > 0.02:
 		var at: Vector2 = _skills.glow_at

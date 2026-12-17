@@ -333,7 +333,7 @@ func _process(delta: float) -> void:
 		return
 	_tick_blaze(delta)
 	_sync_aura()
-	if numb > 0.0 or gust_lock > 0.0:
+	if numb > 0.0 or gust_lock > 0.0 or float(get_meta("frost", 0.0)) > 0.5:
 		dragging = false
 		winding = false
 		act = 0.0

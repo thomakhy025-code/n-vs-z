@@ -10,6 +10,8 @@ const FireAuraFx = preload("res://scripts/fire_aura_fx.gd")
 const SkillLive = preload("res://scripts/skill_live_fx.gd")
 const FireDashFx = preload("res://scripts/fire_dash_fx.gd")
 const FireArrowRain = preload("res://scripts/fire_arrow_rain.gd")
+const ShotArrowFx = preload("res://scripts/shot_arrow_fx.gd")
+const LightningFieldFx = preload("res://scripts/lightning_field_fx.gd")
 
 var field = null
 var zones: Array = []
@@ -63,6 +65,7 @@ var fx_serial: int = 0
 var live: Node2D = null
 var burst_aura: Node2D = null
 var burst_rain: Node2D = null
+var spark_fx: Node2D = null
 var burst_burn: Dictionary = {}
 var dash_fx: Node2D = null
 
@@ -163,6 +166,7 @@ func tick(delta: float) -> void:
 	_sync_length()
 	_sync_self()
 	_sync_burst()
+	_sync_spark()
 	_sync_dash()
 	_sync_live()
 
@@ -849,8 +853,10 @@ func _lane_shot(who, amount: float, kind: String) -> void:
 	for body in _foes(who):
 		if int(body.lane) == lane or field.is_boss(body):
 			_hit(who, body, amount, kind)
-	var x0 := minf(who.position.x, _home_x(1 if int(who.side) == 0 else 0))
-	var x1 := maxf(who.position.x, _home_x(1 if int(who.side) == 0 else 0))
+	var home := _home_x(1 if int(who.side) == 0 else 0)
+	var x0 := minf(who.position.x, home)
+	var x1 := maxf(who.position.x, home)
+	_fly_shot(who, lane, home, kind)
 	if kind == "fire":
 		_lay_span(who, lane, x0, x1, 10.0, field.ember_damage(), "fire_shot")
 	elif kind == "ice":
@@ -888,6 +894,19 @@ func _lane_shot(who, amount: float, kind: String) -> void:
 			"owner": who,
 			"heal": amount / 20.0,
 		})
+
+
+func _fly_shot(who, lane: int, home: float, kind: String) -> void:
+	if field == null or who == null or not is_instance_valid(who):
+		return
+	var y: float = float(field.lane_y(lane)) - 18.0
+	var start := Vector2(float(who.position.x), y)
+	var end := Vector2(home, y)
+	if start.distance_to(end) < 24.0:
+		return
+	var arrow := ShotArrowFx.new()
+	field.add_child(arrow)
+	arrow.launch(start, end, kind)
 
 
 func _start_follow(who, amount: float, kind: String, wind: Dictionary) -> void:
@@ -1381,6 +1400,21 @@ func steer_burst(at: Vector2) -> void:
 	if follow_kind != "fire" or follow_left <= 0.0:
 		return
 	follow_at = at
+
+
+func _sync_spark() -> void:
+	var going := follow_kind == "spark" and follow_left > 0.0 and _living(follow_who)
+	if not going:
+		if spark_fx != null and is_instance_valid(spark_fx):
+			spark_fx.queue_free()
+		spark_fx = null
+		return
+	if spark_fx == null or not is_instance_valid(spark_fx):
+		var made := LightningFieldFx.new()
+		made.setup(field._blast_radius())
+		field.add_child(made)
+		spark_fx = made
+	spark_fx.position = follow_at
 
 
 func _sync_burst() -> void:

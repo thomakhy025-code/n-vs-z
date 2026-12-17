@@ -293,6 +293,17 @@ func _mark_frost(skills) -> void:
 			if not skills._inside(body, zone):
 				continue
 			held[int(body.get_instance_id())] = body
+	if float(skills.follow_left) > 0.0 and str(skills.follow_kind) == "ice":
+		var reach: float = float(skills.field._blast_radius())
+		var center: Vector2 = skills.follow_at
+		for body in skills.field._bodies():
+			if body == null or not is_instance_valid(body):
+				continue
+			if not ("alive" in body) or not body.alive:
+				continue
+			if body.position.distance_to(center) > reach:
+				continue
+			held[int(body.get_instance_id())] = body
 	for body in skills.field._bodies():
 		if body == null or not is_instance_valid(body):
 			continue

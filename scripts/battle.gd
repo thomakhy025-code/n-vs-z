@@ -4274,6 +4274,8 @@ func cast_skill(id: String, side: int, aim: Vector2 = Vector2(-99999, -99999)) -
 	var who = _hero_for(side)
 	if who == null:
 		return false
+	if float(who.get_meta("frost", 0.0)) > 0.5:
+		return false
 	var rank_f := skill_factor(id, side)
 	var scale := float(weapon_power.get(id, 1.0))
 	var amount := ArmoryScript.power_of(id) * rank_f * scale
