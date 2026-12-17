@@ -76,7 +76,7 @@ static func draw_ground(ci: CanvasItem, hazards: Array) -> void:
 	for raw in hazards:
 		var patch: Dictionary = raw
 		var paint := str(patch.get("paint", ""))
-		if paint == "fire_length" or paint == "fire_shot":
+		if paint == "fire_length" or paint == "fire_shot" or paint == "fire_dash":
 			continue
 		if paint == "fire_self" or bool(patch.get("quiet", false)):
 			continue

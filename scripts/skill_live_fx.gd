@@ -245,38 +245,63 @@ func _leech_of(skills) -> void:
 
 func _fire_lanes(skills) -> void:
 	var want: Dictionary = {}
+	var dashes: Dictionary = {}
 	var hazards: Array = skills.field.hazards
 	var i := 0
 	while i < hazards.size():
 		var patch: Dictionary = hazards[i]
-		if str(patch.get("paint", "")) != "fire_shot":
+		var paint := str(patch.get("paint", ""))
+		if paint == "fire_dash":
+			var lane := int(patch.get("lane", 0))
+			var x0 := float(patch.get("x0", 0.0))
+			var x1 := float(patch.get("x1", 0.0))
+			if not dashes.has(lane):
+				dashes[lane] = {"x0": x0, "x1": x1, "y": float(patch.get("y", 0.0))}
+			else:
+				var span := dashes[lane] as Dictionary
+				span["x0"] = minf(float(span.get("x0", x0)), x0)
+				span["x1"] = maxf(float(span.get("x1", x1)), x1)
 			i += 1
 			continue
-		var key := "%d:%d" % [int(patch.get("lane", 0)), int(float(patch.get("x0", 0.0)))]
-		want[key] = true
-		var node := _fires.get(key, null) as GPUParticles2D
-		if node == null or not is_instance_valid(node):
-			node = _emitter("fire", 26, 0.9, 12.0, false)
-			node.z_index = 500
-			var mat := node.process_material as ParticleProcessMaterial
-			if mat != null:
-				mat.gravity = Vector3(0, -36, 0)
-			add_child(node)
-			_fires[key] = node
-		var x0 := float(patch.get("x0", 0.0))
-		var x1 := float(patch.get("x1", 0.0))
-		node.position = Vector2((x0 + x1) * 0.5, float(patch.get("y", 0.0)))
-		var mat2 := node.process_material as ParticleProcessMaterial
-		if mat2 != null:
-			mat2.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-			mat2.emission_box_extents = Vector3(maxf(16.0, absf(x1 - x0) * 0.5), 14.0, 1.0)
-		node.emitting = true
+		if paint != "fire_shot":
+			i += 1
+			continue
+		var shot_key := "lane:%d:%d" % [int(patch.get("lane", 0)), int(float(patch.get("x0", 0.0)))]
+		want[shot_key] = true
+		_seat_lane(shot_key, float(patch.get("x0", 0.0)), float(patch.get("x1", 0.0)), float(patch.get("y", 0.0)), 26)
 		i += 1
+	for lane in dashes.keys():
+		var road := dashes[lane] as Dictionary
+		var dash_key := "dash:%d" % int(lane)
+		want[dash_key] = true
+		var from_x := float(road.get("x0", 0.0))
+		var to_x := float(road.get("x1", 0.0))
+		var count := clampi(int(absf(to_x - from_x) / 14.0), 12, 56)
+		_seat_lane(dash_key, from_x, to_x, float(road.get("y", 0.0)), count)
 	_drop_missing(_fires, want)
 
 
+func _seat_lane(key: String, x0: float, x1: float, y: float, count: int) -> void:
+	var node := _fires.get(key, null) as GPUParticles2D
+	if node == null or not is_instance_valid(node):
+		node = _emitter("fire", count, 0.9, 12.0, false)
+		node.z_index = 500
+		var mat := node.process_material as ParticleProcessMaterial
+		if mat != null:
+			mat.gravity = Vector3(0, -36, 0)
+		add_child(node)
+		_fires[key] = node
+	node.amount = count
+	node.position = Vector2((x0 + x1) * 0.5, y)
+	var mat2 := node.process_material as ParticleProcessMaterial
+	if mat2 != null:
+		mat2.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		mat2.emission_box_extents = Vector3(maxf(16.0, absf(x1 - x0) * 0.5), 16.0, 1.0)
+	node.emitting = true
+
+
 func _owns_cast(id: String) -> bool:
-	return id == "fire_tornado" or id == "fire_length" or id == "fire_self" or id == "fire_dash" or id == "dark_ball" or id == "ex" or id == "ls" or id == "fz" or id == "en"
+	return id == "fire_tornado" or id == "fire_length" or id == "fire_self" or id == "dark_ball" or id == "ex" or id == "ls" or id == "fz" or id == "en"
 
 
 func _element(kind: String) -> String:
@@ -284,7 +309,7 @@ func _element(kind: String) -> String:
 		return "ice"
 	if kind == "spark" or kind == "net" or kind == "lightning" or kind == "storm" or kind == "lightning_ball" or kind == "lightning_shot" or kind == "lightning_field" or kind == "lightning_guard" or kind == "ls":
 		return "lightning"
-	if kind == "fire" or kind == "fire_shot":
+	if kind == "fire" or kind.begins_with("fire"):
 		return "fire"
 	if kind.find("dark") >= 0 or kind == "pull":
 		return "dark"

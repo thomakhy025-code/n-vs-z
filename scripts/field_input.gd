@@ -22,15 +22,27 @@ func _gui_input(event: InputEvent) -> void:
 		hand.dragging = event.pressed
 		if event.pressed:
 			hand.set_target(event.position)
+			_steer_burst(event.position)
 		accept_event()
 	elif event is InputEventMouseMotion and hand.dragging:
 		hand.set_target(event.position)
+		_steer_burst(event.position)
 		accept_event()
 	elif event is InputEventScreenTouch:
 		hand.dragging = event.pressed
 		if event.pressed:
 			hand.set_target(event.position)
+			_steer_burst(event.position)
 		accept_event()
 	elif event is InputEventScreenDrag:
 		hand.set_target(event.position)
+		_steer_burst(event.position)
 		accept_event()
+
+
+func _steer_burst(at: Vector2) -> void:
+	if battle == null or battle.weapons == null:
+		return
+	if bool(battle.puppet):
+		return
+	battle.weapons.steer_burst(at)

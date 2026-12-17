@@ -8,6 +8,8 @@ const FireLengthFx = preload("res://scripts/fire_length_fx.gd")
 const FireNovaFx = preload("res://scripts/fire_nova_fx.gd")
 const FireAuraFx = preload("res://scripts/fire_aura_fx.gd")
 const SkillLive = preload("res://scripts/skill_live_fx.gd")
+const FireDashFx = preload("res://scripts/fire_dash_fx.gd")
+const FireArrowRain = preload("res://scripts/fire_arrow_rain.gd")
 
 var field = null
 var zones: Array = []
@@ -56,6 +58,10 @@ var pull_lane: Dictionary = {}
 var net_tag: int = 0
 var fx_serial: int = 0
 var live: Node2D = null
+var burst_aura: Node2D = null
+var burst_rain: Node2D = null
+var burst_burn: Dictionary = {}
+var dash_fx: Node2D = null
 
 
 func bind(battle) -> void:
@@ -152,6 +158,8 @@ func tick(delta: float) -> void:
 	_sync_tornado()
 	_sync_length()
 	_sync_self()
+	_sync_burst()
+	_sync_dash()
 	_sync_live()
 
 
@@ -236,6 +244,8 @@ func drive(body, delta: float) -> bool:
 	dash_left = maxf(0.0, dash_left - delta)
 	if absf(body.position.x - goal) <= 6.0:
 		dash_left = 0.0
+	if dash_left <= 0.0:
+		_finish_dash(body)
 	return true
 
 
@@ -285,9 +295,6 @@ func on_harm(owner, amount: float) -> void:
 
 func draw(node: Node2D) -> void:
 	_draw_winds(node)
-	if dash_left > 0.0 and _living(dash_who):
-		var elapsed := maxf(0.0, 2.4 - dash_left)
-		Painter.paint_dash_streak(node, dash_who.position, elapsed, int(dash_who.side))
 
 
 func _tick_clocks(delta: float) -> void:
@@ -478,7 +485,7 @@ func _tick_follow(delta: float) -> void:
 		follow_left = 0.0
 		return
 	follow_left -= delta
-	if field.get_viewport() != null and not field.puppet:
+	if follow_kind != "fire" and field.get_viewport() != null and not field.puppet:
 		follow_at = field.get_viewport().get_mouse_position()
 	var radius: float = field._blast_radius()
 	if follow_kind == "spark":
@@ -493,9 +500,7 @@ func _tick_follow(delta: float) -> void:
 	for body in _foes(follow_who):
 		if body.position.distance_to(follow_at) <= radius:
 			_hit(follow_who, body, follow_amount * 0.5, follow_kind)
-	if follow_kind == "fire":
-		field._lay_fire_circle(follow_at, radius, 5.0, field.ember_damage(), follow_who, "fire_burst")
-	elif follow_kind == "ice":
+	if follow_kind == "ice":
 		_add_zone({
 			"kind": "ice_road",
 			"lane": -1,
@@ -1125,15 +1130,8 @@ func _kind_color(kind: String) -> Color:
 			return ArmoryScript.tint("dark")
 
 
-func _draw_winds(node: Node2D) -> void:
-	for raw in field.skill_winds:
-		var wind: Dictionary = raw
-		var who = wind.get("who", null)
-		if not _living(who):
-			continue
-		var id := str(wind.get("id", ""))
-		if id == "fire_dash":
-			Painter.paint_dash_cast(node, who.position, float(wind.get("age", 0.0)), int(who.side))
+func _draw_winds(_node: Node2D) -> void:
+	return
 
 
 func _draw_zone(node: Node2D, zone: Dictionary) -> void:
@@ -1266,6 +1264,100 @@ func _fx() -> Node2D:
 	live.z_index = 500
 	field.add_child(live)
 	return live
+
+
+func steer_burst(at: Vector2) -> void:
+	if follow_kind != "fire" or follow_left <= 0.0:
+		return
+	follow_at = at
+
+
+func _sync_burst() -> void:
+	var going := follow_kind == "fire" and follow_left > 0.0 and _living(follow_who)
+	if not going:
+		_drop_burst()
+		return
+	var radius := float(field._blast_radius())
+	if burst_aura == null or not is_instance_valid(burst_aura):
+		var aura := FireAuraFx.new()
+		aura.setup(radius)
+		field.add_child(aura)
+		burst_aura = aura
+	burst_aura.position = follow_at
+	if burst_rain == null or not is_instance_valid(burst_rain):
+		var rain := FireArrowRain.new()
+		rain.setup(radius)
+		rain.hold()
+		field.add_child(rain)
+		burst_rain = rain
+	burst_rain.position = follow_at
+	_place_burst_burn(radius)
+
+
+func _place_burst_burn(radius: float) -> void:
+	if burst_burn.is_empty():
+		burst_burn = {
+			"kind": "fire",
+			"lane": -1,
+			"round": true,
+			"cx": follow_at.x,
+			"cy": follow_at.y,
+			"radius": radius,
+			"origin": follow_at.x,
+			"from_x": follow_at.x,
+			"x0": follow_at.x - radius,
+			"x1": follow_at.x + radius,
+			"y": follow_at.y,
+			"left": follow_left,
+			"age": 0.0,
+			"tick": 0.25,
+			"dmg": field.ember_damage(),
+			"spare": follow_who,
+			"side": int(follow_who.side),
+			"paint": "fire_burst",
+			"quiet": true,
+		}
+		field.hazards.append(burst_burn)
+	burst_burn["cx"] = follow_at.x
+	burst_burn["cy"] = follow_at.y
+	burst_burn["radius"] = radius
+	burst_burn["x0"] = follow_at.x - radius
+	burst_burn["x1"] = follow_at.x + radius
+	burst_burn["y"] = follow_at.y
+	burst_burn["left"] = maxf(follow_left, 0.05)
+
+
+func _drop_burst() -> void:
+	if burst_aura != null and is_instance_valid(burst_aura):
+		burst_aura.queue_free()
+	burst_aura = null
+	if burst_rain != null and is_instance_valid(burst_rain):
+		burst_rain.queue_free()
+	burst_rain = null
+	if not burst_burn.is_empty():
+		burst_burn["left"] = 0.0
+		burst_burn = {}
+
+
+func _sync_dash() -> void:
+	if dash_left <= 0.0 or not _living(dash_who):
+		if dash_fx != null and is_instance_valid(dash_fx):
+			dash_fx.finish()
+		dash_fx = null
+		return
+	if dash_fx == null or not is_instance_valid(dash_fx):
+		dash_fx = FireDashFx.new()
+		field.add_child(dash_fx)
+	var elapsed := maxf(0.0, 2.4 - dash_left)
+	dash_fx.follow(dash_who.position, float(dash_who.facing), elapsed)
+
+
+func _finish_dash(who) -> void:
+	if dash_fx != null and is_instance_valid(dash_fx):
+		dash_fx.finish()
+	dash_fx = null
+	if _living(who):
+		_fx().flash(who.position, "fire")
 
 
 func _sync_live() -> void:
