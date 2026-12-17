@@ -7931,6 +7931,10 @@ class CharacterStage:
 			head_y = -56.0
 			foot_y = 32.0
 			span_x = 120.0
+		if kind == "suicide" or kind == "heal":
+			head_y = -72.0
+			foot_y = 26.0
+			span_x = 150.0
 		if kind == "hero" and not sheet and (dress == "festival" or dress == "river" or dress == "gold" or dress == "moon" or dress == "eclipse"):
 			head_y = -88.0
 			foot_y = 26.0
@@ -8018,6 +8022,10 @@ class Portrait:
 			head_y = -52.0
 			foot_y = 28.0
 			span_x = 104.0
+		if kind == "suicide" or kind == "heal":
+			head_y = -72.0
+			foot_y = 26.0
+			span_x = 150.0
 		if kind == "hero" and not sheet and (dress == "festival" or dress == "river" or dress == "gold" or dress == "moon" or dress == "eclipse"):
 			head_y = -88.0
 			foot_y = 26.0

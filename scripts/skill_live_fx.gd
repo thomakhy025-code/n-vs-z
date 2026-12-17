@@ -158,17 +158,11 @@ func _blizzard_of(skills) -> void:
 
 
 func _bolt_of(skills) -> void:
+	# The ball is drawn as crackling bolts. The old flame puff hid that shape.
+	_free_one(_bolt)
+	_bolt = null
 	if skills.bolt_left <= 0.0:
-		_free_one(_bolt)
-		_bolt = null
 		return
-	if _bolt == null or not is_instance_valid(_bolt):
-		_bolt = _emitter("lightning", 28, 0.45, 22.0, false)
-		_bolt.z_index = 550
-		add_child(_bolt)
-	_bolt.position = skills.bolt_at
-	var pulse := 1.7 if skills.bolt_gap > 0.38 else 1.0
-	_bolt.scale = Vector2(pulse, pulse)
 
 
 func _pull_of(skills) -> void:
@@ -431,6 +425,11 @@ func _draw() -> void:
 		var glow := clampf(life / 0.9, 0.0, 1.0)
 		draw_circle(at, 10.0 + (1.0 - glow) * 8.0, Color(1, 0.95, 0.7, 0.35 * glow))
 		draw_arc(at, 22.0, 0, TAU, 16, Color(0.75, 0.9, 1, 0.9 * glow), 3.0)
+	var ball_on := float(_skills.bolt_left) > 0.0
+	var ball := Vector2.ZERO
+	if ball_on:
+		ball = _skills.bolt_at + Vector2(0, -42.0)
+		_spark_ball(ball)
 	for raw in _skills.arcs:
 		var arc: Dictionary = raw
 		var left: float = float(arc.get("life", 0.0))
@@ -438,31 +437,63 @@ func _draw() -> void:
 		var fade := clampf(left / span, 0.0, 1.0)
 		var a: Vector2 = arc.get("a", Vector2.ZERO) as Vector2
 		var b: Vector2 = arc.get("b", Vector2.ZERO) as Vector2
-		_jagged(a, b, fade)
+		if ball_on and a.distance_squared_to(_skills.bolt_at) < 64.0:
+			a = ball
+		_jagged(a, b, fade, true)
 
 
-func _jagged(a: Vector2, b: Vector2, fade: float) -> void:
+func _spark_ball(at: Vector2) -> void:
+	var tick := int(Time.get_ticks_msec() / 45)
+	draw_circle(at, 24.0, Color(0.4, 0.65, 1.0, 0.22))
+	draw_circle(at, 12.0, Color(0.75, 0.9, 1.0, 0.5))
+	draw_circle(at, 5.0, Color(1.0, 1.0, 0.92, 0.95))
+	var i := 0
+	while i < 12:
+		var ang := float(tick % 8) * 0.18 + float(i) * TAU / 12.0
+		var long := 16.0 + float((i * 5 + tick) % 6) * 7.0
+		var tip := at + Vector2(cos(ang), sin(ang)) * long
+		_jagged(at, tip, 0.92, false)
+		if i % 2 == 0:
+			var mid := at.lerp(tip, 0.58)
+			var fork := ang + (0.65 if (i + tick) % 4 < 2 else -0.65)
+			_jagged(mid, mid + Vector2(cos(fork), sin(fork)) * (long * 0.5), 0.7, false)
+		i += 1
+	var ring := float(tick) * 0.35
+	draw_arc(at, 16.0, ring, ring + 2.1, 8, Color(0.9, 0.97, 1.0, 0.85), 1.6)
+	draw_arc(at, 16.0, ring + 3.4, ring + 5.0, 6, Color(1.0, 1.0, 0.85, 0.7), 1.2)
+
+
+func _jagged(a: Vector2, b: Vector2, fade: float, branch: bool = true) -> void:
 	if a.distance_squared_to(b) < 4.0:
 		return
-	var pts := PackedVector2Array()
-	pts.append(a)
 	var dir := b - a
 	var n := Vector2(-dir.y, dir.x).normalized()
-	var seed := float(Time.get_ticks_msec() % 1000) * 0.02
+	var tick := int(Time.get_ticks_msec() / 50)
+	var seed := float((tick * 17 + int(a.x) + int(b.y) * 3) % 360) * 0.02
+	var pts := PackedVector2Array()
+	pts.append(a)
+	var steps := 7
 	var step := 1
-	while step < 6:
-		var u := float(step) / 6.0
-		var wobble := sin(seed + float(step) * 1.7) * 14.0
+	while step < steps:
+		var u := float(step) / float(steps)
+		var wave := sin(u * PI)
+		var wobble := sin(seed + float(step) * 2.1) * 16.0 * wave
+		wobble += cos(seed * 1.3 + float(step) * 0.9) * 7.0 * wave
 		pts.append(a.lerp(b, u) + n * wobble)
 		step += 1
 	pts.append(b)
 	var i := 0
 	while i < pts.size() - 1:
-		draw_line(pts[i], pts[i + 1], Color(0.45, 0.75, 1, 0.55 * fade), 7.0)
-		draw_line(pts[i], pts[i + 1], Color(0.85, 0.95, 1, fade), 3.0)
-		draw_line(pts[i], pts[i + 1], Color(1, 1, 0.9, fade), 1.3)
+		draw_line(pts[i], pts[i + 1], Color(0.35, 0.6, 1.0, 0.45 * fade), 7.0)
+		draw_line(pts[i], pts[i + 1], Color(0.75, 0.9, 1.0, fade), 2.6)
+		draw_line(pts[i], pts[i + 1], Color(1.0, 1.0, 0.92, fade), 1.1)
 		i += 1
-	draw_circle(b, 5.0, Color(1, 0.98, 0.8, 0.9 * fade))
+	draw_circle(b, 4.0, Color(1.0, 0.98, 0.85, 0.9 * fade))
+	if branch and a.distance_squared_to(b) > 2300.0 and pts.size() > 4:
+		var mid: Vector2 = pts[3]
+		var side := 1.0 if sin(seed * 4.0) >= 0.0 else -1.0
+		var bud := mid + n * side * 26.0 + dir.normalized() * 12.0
+		_jagged(mid, bud, fade * 0.75, false)
 
 
 func _sweep() -> void:

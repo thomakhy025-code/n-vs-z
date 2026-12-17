@@ -1187,6 +1187,17 @@ func _hero_frame_index() -> int:
 		var u := 1.0 - clampf(act, 0.0, 1.0)
 		var frame := mini(3, int(u * 4.0))
 		return 8 + swing_hit * 4 + frame
+	# A wand or a bow uses the same body photos as a step, in attack order:
+	# stand with the weapon up, raise it, then thrust it at the enemy.
+	if act > 0.0 and alive and (pending_kind == "cast" or pending_kind == "shoot"):
+		var wind := 1.0 - clampf(act, 0.0, 1.0)
+		if wind < 0.22:
+			return 0
+		if wind < 0.48:
+			return 6
+		if wind < 0.74:
+			return 2
+		return 0
 	if stepping and alive:
 		var stride := fposmod(bob_time * 8.0, TAU) / TAU
 		return clampi(int(stride * 4.0), 0, 3)
@@ -1514,12 +1525,7 @@ func _sync_held_blade() -> void:
 		_held.element = str(item.get("element", ""))
 		_held.hand = Vector2(at.x - 190.0, at.y - 304.286)
 		_held.direction = grip["dir"]
-		var reach := float(grip["reach"])
-		if family == "bow":
-			reach = 60.0
-		elif family == "wand":
-			reach = 70.0
-		_held.reach = reach
+		_held.reach = Painter.gear_reach(family, float(grip["reach"]))
 		_held.posing = posing
 		_held.pose_u = pose_u
 		_held.ice_phase = str(ice.get("phase", ""))

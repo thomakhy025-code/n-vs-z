@@ -60,11 +60,12 @@ func _seat_gather(skills, key: String, road: int, band: Vector2, wave: float) ->
 		mat.scale_min = 0.28
 		mat.scale_max = 0.7
 		mat.color_ramp = _ramp(Color(1, 1, 1, 1), Color(0.9, 0.96, 1, 0.8), Color(0.85, 0.93, 1, 0))
-		node.z_index = 540
+		node.z_index = 24
 		add_child(node)
 		_gather[key] = node
-	var y: float = float(skills.field.lane_y(road)) - 108.0
+	var y: float = float(skills.field.lane_y(road)) - 188.0
 	node.position = Vector2((band.x + band.y) * 0.5, y)
+	node.z_index = 24
 	var mat_now := node.process_material as ParticleProcessMaterial
 	var half := maxf(18.0, absf(band.y - band.x) * 0.5 * (1.0 - wave * 0.72))
 	mat_now.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
@@ -101,7 +102,7 @@ func _seat_storm(skills, id: int, zone: Dictionary) -> void:
 		var role := str(p.get_meta("role", ""))
 		var tall := 14.0
 		if role == "cloud":
-			tall = 36.0
+			tall = 16.0
 		elif role == "ground":
 			tall = 7.0
 		mat.emission_box_extents = Vector3(half, tall, 1.0)
@@ -109,33 +110,36 @@ func _seat_storm(skills, id: int, zone: Dictionary) -> void:
 
 
 func _cloud(back: bool) -> GPUParticles2D:
-	var count := 48
-	var puff := _particles(_puff, count, 2.4, false)
+	# The storm node sits just above the road. These banks sit higher still,
+	# so the cloud marks the range without covering the fighters.
+	var count := 40
+	var puff := _particles(_puff, count, 2.6, false)
 	if not back:
-		count = 84
+		count = 64
 		puff.amount = count
 	var mat := puff.process_material as ParticleProcessMaterial
-	mat.direction = Vector3(0.15, -0.04, 0)
-	mat.spread = 36.0
+	mat.direction = Vector3(0.12, -0.2, 0)
+	mat.spread = 28.0
 	mat.initial_velocity_min = 2.0
-	mat.initial_velocity_max = 12.0
-	mat.gravity = Vector3(0, -4, 0)
+	mat.initial_velocity_max = 10.0
+	mat.gravity = Vector3(0, -10, 0)
 	mat.orbit_velocity_min = 0.04
-	mat.orbit_velocity_max = 0.18
+	mat.orbit_velocity_max = 0.16
 	mat.damping_min = 0.8
 	mat.damping_max = 1.6
 	puff.set_meta("role", "cloud")
-	puff.z_index = 500
+	puff.z_index = 22
 	if back:
-		mat.scale_min = 3.4
-		mat.scale_max = 5.6
-		mat.color_ramp = _ramp(Color(0.45, 0.62, 0.82, 0.92), Color(0.62, 0.78, 0.92, 0.75), Color(0.8, 0.9, 1, 0.2))
-		puff.position = Vector2(0, 10)
-		puff.z_index = 490
+		mat.scale_min = 1.5
+		mat.scale_max = 2.4
+		mat.color_ramp = _ramp(Color(0.55, 0.7, 0.88, 0.85), Color(0.7, 0.82, 0.94, 0.6), Color(0.85, 0.92, 1, 0.15))
+		puff.position = Vector2(0, -96)
+		puff.z_index = 18
 	else:
-		mat.scale_min = 2.4
-		mat.scale_max = 4.4
-		mat.color_ramp = _ramp(Color(0.9, 0.95, 1, 0.96), Color(1, 1, 1, 0.82), Color(0.86, 0.93, 1, 0.25))
+		mat.scale_min = 1.15
+		mat.scale_max = 1.9
+		mat.color_ramp = _ramp(Color(0.94, 0.97, 1, 0.9), Color(1, 1, 1, 0.72), Color(0.88, 0.94, 1, 0.2))
+		puff.position = Vector2(0, -74)
 	return puff
 
 
@@ -171,7 +175,8 @@ func _snow() -> GPUParticles2D:
 	mat.damping_min = 0.05
 	mat.damping_max = 0.25
 	mat.color_ramp = _ramp(Color(1, 1, 1, 1), Color(0.92, 0.97, 1, 0.9), Color(0.8, 0.9, 1, 0))
-	p.z_index = 560
+	p.position = Vector2(0, -70)
+	p.z_index = 200
 	return p
 
 
@@ -186,7 +191,8 @@ func _rain() -> GPUParticles2D:
 	mat.scale_min = 0.7
 	mat.scale_max = 1.15
 	mat.color_ramp = _ramp(Color(0.82, 0.92, 1, 0.95), Color(0.7, 0.84, 1, 0.7), Color(0.6, 0.78, 1, 0))
-	p.z_index = 570
+	p.position = Vector2(0, -64)
+	p.z_index = 210
 	return p
 
 

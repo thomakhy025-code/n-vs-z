@@ -2071,6 +2071,11 @@ func _keep_picture() -> void:
 
 func _person_paint() -> String:
 	var paint := str(look.get("paint", ""))
+	# The bomb and the healer are the painted sheets in every skin.
+	# A recolor used to bake the old hood back over those pictures.
+	if paint == "suicide" or paint == "heal":
+		if Painter.person_anim(paint) != null:
+			return paint
 	if paint == "" or str(look.get("dress", "")) != "" or bool(look.get("sheet", false)):
 		return ""
 	if Painter.person_anim(paint) == null:

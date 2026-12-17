@@ -3687,32 +3687,45 @@ static func hero_grip(index: int) -> Dictionary:
 	}
 
 
+static func gear_reach(family: String, grip_reach: float) -> float:
+	# Long enough that the painted head of the wand, the bow, and the
+	# gem of the sword read during a normal hit. The fist stays the pivot.
+	if family == "bow":
+		return 74.0
+	if family == "wand":
+		return 100.0
+	return maxf(grip_reach, 96.0)
+
+
 static func gear_pose(family: String, along: float) -> Vector2:
 	# x is the extra tilt. y is how far the weapon lifts, from 0 to 1.
-	# A wand or a bow at rest leans forward out of the fist instead of standing through the face.
+	# At rest the wand and the bow stand up and forward, the way the
+	# painted weapons are held, clear of the face. A normal hit raises
+	# them and then aims the head at the enemy.
 	if along < 0.0:
 		if family == "wand":
-			return Vector2(0.45, 0.0)
+			return Vector2(0.55, 0.0)
 		if family == "bow":
-			return Vector2(0.6, 0.0)
+			return Vector2(0.4, 0.0)
 		return Vector2.ZERO
 	if family == "wand":
-		if along < 0.45:
-			var u := along / 0.45
-			return Vector2(lerpf(0.0, 1.2, u), lerpf(0.0, 1.0, u))
-		var u2 := clampf((along - 0.45) / 0.55, 0.0, 1.0)
-		return Vector2(lerpf(1.2, 0.0, u2), lerpf(1.0, 0.0, u2))
+		if along < 0.35:
+			var u := along / 0.35
+			return Vector2(lerpf(0.55, 0.2, u), lerpf(0.0, 0.35, u))
+		if along < 0.72:
+			var u2 := (along - 0.35) / 0.37
+			return Vector2(lerpf(0.2, 1.15, u2), lerpf(0.35, 0.05, u2))
+		var u3 := clampf((along - 0.72) / 0.28, 0.0, 1.0)
+		return Vector2(lerpf(1.15, 0.55, u3), lerpf(0.05, 0.0, u3))
 	if family == "bow":
-		if along < 0.0:
-			return Vector2(0.15, 0.75)
-		if along < 0.45:
-			var rise := along / 0.45
-			return Vector2(lerpf(0.15, 0.0, rise), lerpf(0.75, 1.0, rise))
-		if along < 0.77:
-			return Vector2(0.0, 1.0)
-		if along < 0.9:
-			return Vector2(lerpf(0.0, -0.4, (along - 0.77) / 0.13), 1.0)
-		return Vector2(lerpf(-0.4, 0.0, (along - 0.9) / 0.1), lerpf(1.0, 0.0, (along - 0.9) / 0.1))
+		if along < 0.35:
+			var rise := along / 0.35
+			return Vector2(lerpf(0.4, 0.1, rise), lerpf(0.0, 0.4, rise))
+		if along < 0.72:
+			var loose := (along - 0.35) / 0.37
+			return Vector2(lerpf(0.1, 1.25, loose), lerpf(0.4, 0.05, loose))
+		var back := clampf((along - 0.72) / 0.28, 0.0, 1.0)
+		return Vector2(lerpf(1.25, 0.4, back), lerpf(0.05, 0.0, back))
 	return Vector2.ZERO
 
 
@@ -3962,11 +3975,7 @@ static func _paint_hero_weapon(ci: CanvasItem, slot: int, item: Dictionary) -> v
 	var px := place.size.y / 380.0
 	var hand: Vector2 = place.position + grip["at"] * px
 	var family := str(item.get("family", ""))
-	var reach := float(grip["reach"])
-	if family == "bow":
-		reach = 60.0
-	elif family == "wand":
-		reach = 70.0
+	var reach := gear_reach(family, float(grip["reach"]))
 	var carry := gear_pose(family, -1.0)
 	hand += Vector2(carry.y * 10.0, -48.0 * carry.y) * px
 	paint_equipped_weapon(ci, family, str(item.get("element", "")), hand, grip["dir"], reach * px, carry.x)
