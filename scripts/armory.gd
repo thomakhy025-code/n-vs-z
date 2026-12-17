@@ -71,6 +71,27 @@ static func weapon_ids() -> Array:
 	return ids
 
 
+static func coming_later(id: String) -> bool:
+	return id == "dark_sword" or id == "dark_wand" or id == "dark_bow"
+
+
+static func drawable_ids() -> Array:
+	var ids: Array = []
+	for raw in weapon_ids():
+		var id := str(raw)
+		if not coming_later(id):
+			ids.append(id)
+	return ids
+
+
+static func _clear_later(bag: Dictionary) -> Dictionary:
+	for raw in weapon_ids():
+		var id := str(raw)
+		if coming_later(id):
+			bag[id] = {"level": 0, "low": 0, "mid": 0, "high": 0}
+	return bag
+
+
 static func weapon_row(id: String) -> Dictionary:
 	for row in WEAPONS:
 		if str(row["id"]) == id:
@@ -299,7 +320,7 @@ static func unpack_weapons(text: String) -> Dictionary:
 			"mid": maxi(0, int(bits[3])),
 			"high": maxi(0, int(bits[4])),
 		}
-	return bag
+	return _clear_later(bag)
 
 
 static func merge_weapons(local: Dictionary, text: String) -> Dictionary:
@@ -314,7 +335,7 @@ static func merge_weapons(local: Dictionary, text: String) -> Dictionary:
 			"mid": maxi(int(here.get("mid", 0)), int(there.get("mid", 0))),
 			"high": maxi(int(here.get("high", 0)), int(there.get("high", 0))),
 		}
-	return bag
+	return _clear_later(bag)
 
 
 static func pack_worn(slots: Array) -> String:
@@ -498,7 +519,7 @@ static func _coins() -> Dictionary:
 
 
 static func _shards(bank: String, low: int, high: int) -> Dictionary:
-	var ids := weapon_ids()
+	var ids := drawable_ids()
 	return {
 		"kind": "shards",
 		"id": str(ids[randi() % ids.size()]),
@@ -518,7 +539,7 @@ static func prize_lines(table: String, band: String) -> PackedStringArray:
 			lines.append("2 to 3 absorber collections.")
 		else:
 			lines.append("1000, 5000, 10000, or 100000 coins.")
-			lines.append("2 to 3 Low collections of any weapon.")
+			lines.append("2 to 3 Low collections of a weapon that is already out.")
 			lines.append("A normal skin: New skin, School uniform, or Night coat.")
 	elif table == "character":
 		if band == "s":
@@ -529,18 +550,18 @@ static func prize_lines(table: String, band: String) -> PackedStringArray:
 			lines.append("A normal skin: New skin, School uniform, or Night coat.")
 		else:
 			lines.append("1000, 5000, 10000, or 100000 coins.")
-			lines.append("2 to 3 Low collections of any weapon.")
+			lines.append("2 to 3 Low collections of a weapon that is already out.")
 			lines.append("A normal skin: New skin, School uniform, or Night coat.")
 	else:
 		if band == "s":
-			lines.append("4 to 6 Level 8 collections of any weapon.")
+			lines.append("4 to 6 Level 8 collections of a weapon that is already out.")
 		elif band == "a":
-			lines.append("3 to 5 Mid collections of any weapon.")
+			lines.append("3 to 5 Mid collections of a weapon that is already out.")
 			lines.append("1000, 5000, 10000, or 100000 coins.")
 			lines.append("A normal skin: New skin, School uniform, or Night coat.")
 		else:
 			lines.append("1000, 5000, 10000, or 100000 coins.")
-			lines.append("2 to 3 Low collections of any weapon.")
+			lines.append("2 to 3 Low collections of a weapon that is already out.")
 	return lines
 
 

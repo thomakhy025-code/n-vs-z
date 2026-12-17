@@ -1729,9 +1729,9 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		trim = trim.lerp(Color.WHITE, wash)
 	var beast := str(look.get("paint", ""))
 	var person := _people_tex(beast)
-	# Suicide and the healer keep the painted sheets even when a recolor is worn.
+	# These five keep the latest painted sheets even when a recolor is worn.
 	# A school coat or a night coat still replaces the picture.
-	var painted_person: bool = beast == "suicide" or beast == "heal"
+	var painted_person: bool = beast == "berserker" or beast == "horse" or beast == "suicide" or beast == "heal" or beast == "level"
 	if person != null and str(look.get("dress", "")) == "" and (not bool(look.get("sheet", false)) or painted_person):
 		_tilt = 0.0
 		_ellipse(ci, Vector2(0.0, 22.0), 16.0, 4.0, Color(0, 0, 0, 0.28))

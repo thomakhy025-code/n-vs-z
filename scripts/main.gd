@@ -47,7 +47,7 @@ The shop sells one new skin for the hero and one for each soldier. A skin costs 
 
 On the website, progress follows your Google account. Sign in and the levels you have opened, your diamonds, your coins, your ranks, and your skins stay with that account, so a phone, a tablet, and a computer can share them. The first sign-in asks for a name. Ranking lists signed-in players: a higher level cleared ranks above a lower one, and the same level ranks the shorter clear time first. A profile shows that name, the best tag, the hero, and a favourite character.
 
-1 vs 1 is on the home screen. It opens after level 20, and until then the button wears a lock. The first time it opens, a present arrives and a key turns in that lock. It is two clans. Each side chooses 6 of the 11. Both have the same value, the same calls, the same roads, the same wind, and a hero. Before the search, choose Your ranks or Maximum. Your ranks uses the ranks saved on each account. Maximum locks both sides at rank 20. The host's choice is what the match uses, and the other ninja can leave. On this page, press Find opponent. The game looks for one other ninja and connects. The match runs until a gate falls. A 1 vs 1 pays no coins. You do not type an address or a code. On a computer build, Host opens port 3001 and the other ninja joins the address.
+1 vs 1 is on the home screen. It is locked, and it will appear in the future. It is two clans. Each side chooses 6 of the 11. Both have the same value, the same calls, the same roads, the same wind, and a hero. Before the search, choose Your ranks or Maximum. Your ranks uses the ranks saved on each account. Maximum locks both sides at rank 20. The host's choice is what the match uses, and the other ninja can leave. On this page, press Find opponent. The game looks for one other ninja and connects. The match runs until a gate falls. A 1 vs 1 pays no coins. You do not type an address or a code. On a computer build, Host opens port 3001 and the other ninja joins the address.
 
 Escape or Back returns to the title."
 
@@ -859,18 +859,15 @@ func _fight_group() -> PanelContainer:
 	tray.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tray.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tray.add_theme_stylebox_override("panel", UiSkin.tray())
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
-	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_home_button("Invasion", Color("8d3a4a"), _show_invasion))
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_child(_home_button("Invasion", Color("8d3a4a"), _show_invasion))
 	var duel := _duel_button()
-	duel.custom_minimum_size = Vector2(0, 40)
 	duel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	duel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	duel.add_theme_font_size_override("font_size", 16)
-	row.add_child(duel)
-	tray.add_child(row)
+	column.add_child(duel)
+	tray.add_child(column)
 	return tray
 
 
@@ -1216,7 +1213,7 @@ func _accept_tester(note: Label) -> bool:
 		if _accept_vip(VIP_CODE, note):
 			gift_line = note.text
 	_save_progress()
-	note.text = Tr.t("This save is a tester. 1 vs 1 is open.")
+	note.text = Tr.t("This save is a tester.")
 	if gift_line != "":
 		note.text += " " + gift_line
 	note.add_theme_color_override("font_color", Color("1c140e"))
@@ -6254,7 +6251,7 @@ func _collect_buttons(node: Node) -> Array:
 
 
 func _duel_is_open() -> bool:
-	return tester or Story.duel_open(cleared)
+	return false
 
 
 func _duel_gift_pending() -> bool:
@@ -6298,22 +6295,21 @@ func _reveal_duel_button(button: Button) -> void:
 
 
 func _duel_button() -> Button:
-	var open := _duel_is_open()
-	var showing := open and not _duel_gift_pending()
 	var button := LockButton.new()
 	button.text = Tr.t("1 vs 1")
 	button.set_meta("en", "1 vs 1")
-	button.locked = not showing
-	button.custom_minimum_size = Vector2(420, 52)
-	var color := Color("7d9a6a") if showing else Color("d9d0c3")
-	var lum := color.r * 0.3 + color.g * 0.59 + color.b * 0.11
-	UiSkin.apply(button, color, 22, Color("1c140e") if lum > 0.62 else Color("f3e6c8"))
-	if not open:
-		button.set_meta("duel_locked", true)
+	button.locked = true
+	button.future = true
+	button.custom_minimum_size = Vector2(0, 96)
+	button.focus_mode = Control.FOCUS_NONE
+	button.set_meta("duel_locked", true)
+	button.add_theme_color_override("font_color", Color(0, 0, 0, 0))
+	button.add_theme_color_override("font_hover_color", Color(0, 0, 0, 0))
+	button.add_theme_color_override("font_pressed_color", Color(0, 0, 0, 0))
+	button.add_theme_color_override("font_focus_color", Color(0, 0, 0, 0))
+	UiSkin.apply(button, Color("d9d0c3"), 16, Color(0, 0, 0, 0))
 	button.pressed.connect(func() -> void:
 		Sfx.play("click", 1.0, -6.0)
-		if _duel_is_open() and not _duel_gift_pending():
-			_show_duel()
 	)
 	return button
 
@@ -6449,7 +6445,7 @@ func _add_coins(amount: int) -> void:
 
 func _add_shards(id: String, bank: String, count: int) -> void:
 	_ensure_armory()
-	if count <= 0 or not weapons.has(id):
+	if count <= 0 or not weapons.has(id) or Armory.coming_later(id):
 		return
 	if bank != "low" and bank != "mid" and bank != "high":
 		return
@@ -6817,14 +6813,16 @@ func _weapon_cell(id: String) -> Control:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	shell.add_child(column)
-	var worn_here := str(worn_slots[0].get("id", "")) == id or str(worn_slots[1].get("id", "")) == id
+	var later := Armory.coming_later(id)
+	var worn_here := not later and (str(worn_slots[0].get("id", "")) == id or str(worn_slots[1].get("id", "")) == id)
 	var card := WeaponShow.new()
 	card.family = Armory.family_of(id)
 	card.element = Armory.element_of_weapon(id)
 	card.caption = Armory.weapon_name(id)
-	card.level = level
+	card.level = 0 if later else level
 	card.marked = worn_here
-	card.locked = level < 1
+	card.locked = later or level < 1
+	card.future = later
 	var shown := ""
 	if str(worn_slots[0].get("id", "")) == id:
 		shown = str(worn_slots[0].get("skill", ""))
@@ -6834,16 +6832,20 @@ func _weapon_cell(id: String) -> Control:
 		var skills: Array = Armory.skills_of(id)
 		if not skills.is_empty():
 			shown = str(skills[0])
-	if shown != "":
+	if later:
+		card.skill_line = Tr.t("This will appear in the future.")
+	elif shown != "":
 		card.skill_line = Tr.t("Skill") + "  " + Tr.t(Armory.skill_name(shown))
-	card.custom_minimum_size = Vector2(0, 148)
+	card.custom_minimum_size = Vector2(0, 168.0 if later else 148.0)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var cloth := Color("d7ebf6") if level >= 1 else Color("e4ddd2")
 	card.ink = Color("1c140e")
 	UiSkin.apply(card, cloth, 14, card.ink)
-	if level >= 1:
+	if not later and level >= 1:
 		card.pressed.connect(_wear_weapon.bind(id))
 	column.add_child(card)
+	if later:
+		return shell
 	var banks := HBoxContainer.new()
 	banks.alignment = BoxContainer.ALIGNMENT_CENTER
 	banks.add_theme_constant_override("separation", 8)
@@ -6877,7 +6879,7 @@ func _focus_slot(index: int) -> void:
 
 func _wear_weapon(id: String) -> void:
 	_ensure_armory()
-	if int(weapons.get(id, {}).get("level", 0)) < 1:
+	if Armory.coming_later(id) or int(weapons.get(id, {}).get("level", 0)) < 1:
 		return
 	var other: Dictionary = worn_slots[1 - weapon_focus]
 	if str(other.get("id", "")) == id:
@@ -6919,6 +6921,8 @@ func _clear_slot(index: int) -> void:
 
 func _raise_weapon(id: String) -> void:
 	_ensure_armory()
+	if Armory.coming_later(id):
+		return
 	var row: Dictionary = weapons.get(id, {})
 	var level := int(row.get("level", 0))
 	if not Armory.can_raise(level):
@@ -7283,11 +7287,23 @@ class LockButton:
 	extends Button
 
 	var locked: bool = false
+	var future: bool = false
 
 	func _ready() -> void:
 		resized.connect(queue_redraw)
 
 	func _draw() -> void:
+		if future:
+			var font := ThemeDB.fallback_font
+			var ink := Color("1c140e")
+			var cx := 48.0
+			var cy := size.y * 0.5
+			draw_arc(Vector2(cx, cy - 18.0), 16.0, PI, TAU, 18, ink, 5.0, true)
+			draw_rect(Rect2(cx - 20.0, cy - 8.0, 40.0, 32.0), ink, true)
+			draw_circle(Vector2(cx, cy + 6.0), 3.6, Color("d9d0c3"))
+			draw_string(font, Vector2(86.0, cy - 4.0), Tr.t("1 vs 1"), HORIZONTAL_ALIGNMENT_LEFT, size.x - 104.0, 22, ink)
+			draw_string(font, Vector2(86.0, cy + 20.0), Tr.t("This will appear in the future."), HORIZONTAL_ALIGNMENT_LEFT, size.x - 104.0, 15, Color("5c4636"))
+			return
 		if not locked:
 			return
 		var ink := Color("1c140e")
@@ -7850,6 +7866,7 @@ class WeaponShow:
 	var marked: bool = false
 	var chosen: bool = false
 	var locked: bool = false
+	var future: bool = false
 	var ink: Color = Color("1c140e")
 	var clock: float = 0.0
 
@@ -7886,7 +7903,15 @@ class WeaponShow:
 		if marked or chosen:
 			var ring := Color("2e8b57") if marked else Color("e6c36a")
 			draw_rect(Rect2(4.0, 4.0, size.x - 8.0, size.y - 8.0), ring, false, 3.0)
-		if locked:
+		if future:
+			var lock_ink := Color("1c140e")
+			var cx := size.x * 0.5
+			var cy := art_h * 0.42
+			draw_rect(Rect2(6.0, 4.0, size.x - 12.0, art_h - 6.0), Color(0.93, 0.9, 0.84, 0.55))
+			draw_arc(Vector2(cx, cy - 20.0), 20.0, PI, TAU, 20, lock_ink, 6.0, true)
+			draw_rect(Rect2(cx - 24.0, cy - 6.0, 48.0, 36.0), lock_ink, true)
+			draw_circle(Vector2(cx, cy + 10.0), 4.0, Color("e4ddd2"))
+		elif locked:
 			var lock_ink := Color("1c140e")
 			var cx := size.x - 22.0
 			var cy := 24.0
@@ -7924,17 +7949,13 @@ class CharacterStage:
 		var foot_y := 24.0
 		var span_x := 78.0
 		if kind == "horse":
-			head_y = -42.0
+			head_y = -36.0
 			foot_y = 26.0
-			span_x = 104.0
-		elif kind == "moth" or kind == "glut" or kind == "brood" or kind == "oni" or kind == "crow" or kind == "cow" or kind == "elder" or kind == "shell" or kind == "berserker" or kind == "boss":
+			span_x = 92.0
+		elif kind == "moth" or kind == "glut" or kind == "brood" or kind == "oni" or kind == "crow" or kind == "cow" or kind == "elder" or kind == "shell" or kind == "boss":
 			head_y = -56.0
 			foot_y = 32.0
 			span_x = 120.0
-		if kind == "suicide" or kind == "heal":
-			head_y = -72.0
-			foot_y = 26.0
-			span_x = 150.0
 		if kind == "hero" and not sheet and (dress == "festival" or dress == "river" or dress == "gold" or dress == "moon" or dress == "eclipse"):
 			head_y = -88.0
 			foot_y = 26.0
@@ -8022,10 +8043,6 @@ class Portrait:
 			head_y = -52.0
 			foot_y = 28.0
 			span_x = 104.0
-		if kind == "suicide" or kind == "heal":
-			head_y = -72.0
-			foot_y = 26.0
-			span_x = 150.0
 		if kind == "hero" and not sheet and (dress == "festival" or dress == "river" or dress == "gold" or dress == "moon" or dress == "eclipse"):
 			head_y = -88.0
 			foot_y = 26.0
