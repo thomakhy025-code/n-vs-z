@@ -1239,9 +1239,11 @@ func _hero_frame_index() -> int:
 
 
 func _show_baked_sword() -> bool:
-	# The fire sword uses the same painted blade as the other swords.
-	# The body frames are the clothes, and the weapon is drawn in the fist.
-	return false
+	# The fire sword is part of the illustrated frame, the same way the new skin draws it.
+	if not _ice_blade_view().is_empty():
+		return false
+	var item: Dictionary = Painter._seat_item(look, "hand")
+	return str(item.get("family", "")) == "sword" and str(item.get("element", "")) == "fire"
 
 
 func _paint_tex() -> Texture2D:

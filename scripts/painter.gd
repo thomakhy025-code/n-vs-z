@@ -1784,9 +1784,8 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	if phase == "act":
 		snap = tip.x - chest.x
 	if paint == "hero" and (worn == "" or worn == "school" or worn == "night"):
-		# Nothing is the shirt and jeans. New skin keeps the cape and leather.
-		# School is the dark uniform. Night is the long coat. The weapon
-		# is the painted art, held in the fist, on every one of them.
+		# Nothing, the school uniform, and the night coat are the new-skin
+		# drawing with the cloth recolored. The fire sword stays in the frame.
 		_tilt = 0.0
 		_ellipse(ci, Vector2(0.0, 22.0), 14.0, 3.6, Color(0, 0, 0, 0.28))
 		var outfit := "plain"
@@ -1800,10 +1799,13 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		var hand_item := _seat_item(look, "hand")
 		if str(hand_item.get("family", "")) == "bow":
 			slot = _bow_hand_slot(slot)
-		# Every weapon, including the fire sword, is the painted weapon art
-		# held in the fist. The body frames stay the clothes only.
-		_paint_hero_cloth(ci, slot, outfit, true)
-		if not hand_item.is_empty():
+		# The fire sword is drawn into the frame, the same way as the new skin.
+		# Every other weapon is the painted weapon art on the bare body.
+		var baked_sword: bool = str(hand_item.get("family", "")) == "sword" and str(hand_item.get("element", "")) == "fire"
+		if hand_item.is_empty() or baked_sword:
+			_paint_hero_cloth(ci, slot, outfit, false)
+		else:
+			_paint_hero_cloth(ci, slot, outfit, true)
 			_paint_hero_weapon(ci, slot, hand_item, outfit)
 		_tilt = 0.0
 		return
