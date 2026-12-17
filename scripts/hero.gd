@@ -1239,12 +1239,9 @@ func _hero_frame_index() -> int:
 
 
 func _show_baked_sword() -> bool:
-	# The painted frames already close the fist on the fire sword.
-	# Any other weapon, and the ice blade, use the bare body plus an overlay.
-	if not _ice_blade_view().is_empty():
-		return false
-	var item: Dictionary = Painter._seat_item(look, "hand")
-	return str(item.get("family", "")) == "sword" and str(item.get("element", "")) == "fire"
+	# The fire sword uses the same painted blade as the other swords.
+	# The body frames are the clothes, and the weapon is drawn in the fist.
+	return false
 
 
 func _paint_tex() -> Texture2D:
