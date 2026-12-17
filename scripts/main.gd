@@ -6568,6 +6568,7 @@ func _hero_preview() -> Control:
 	elif bool(sheet_worn.get("hero", false)):
 		stage.sheet = true
 	stage.held = _held_weapons()
+	stage.motion = stage.dress == "" and not stage.sheet
 	return _preview_well(stage, 220, 160)
 
 
@@ -7960,6 +7961,10 @@ class CharacterStage:
 			head_y = -88.0
 			foot_y = 26.0
 			span_x = 168.0
+		if kind == "hero" and not sheet and dress == "":
+			head_y = -64.0
+			foot_y = 26.0
+			span_x = 96.0
 		var span_y := foot_y - head_y
 		var zoom := minf((size.x - 12.0) / span_x, (size.y - 16.0) / span_y)
 		zoom = clampf(zoom, 0.35, 4.2)
@@ -8047,6 +8052,10 @@ class Portrait:
 			head_y = -88.0
 			foot_y = 26.0
 			span_x = 168.0
+		if kind == "hero" and not sheet and dress == "":
+			head_y = -64.0
+			foot_y = 26.0
+			span_x = 96.0
 		var span_y := foot_y - head_y
 		var zoom := minf((size.x - 12.0) / span_x, (size.y - 8.0) / span_y)
 		if fit:

@@ -1783,9 +1783,33 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	var snap := 0.0
 	if phase == "act":
 		snap = tip.x - chest.x
+	if paint == "hero" and worn == "" and not bool(look.get("sheet", false)):
+		# Nothing is the painted boy. His limbs move, and the weapon is separate.
+		_tilt = 0.0
+		var plain_item := _seat_item(look, "hand")
+		var plain_family := str(plain_item.get("family", ""))
+		var plain_attack := ""
+		var plain_u := 0.0
+		if phase == "act":
+			plain_u = (float(beat) + t) / 4.0
+			if plain_family == "bow":
+				plain_attack = "bow"
+			elif plain_family == "wand":
+				plain_attack = "wand"
+			elif plain_family == "sword":
+				plain_attack = "sword"
+			else:
+				plain_attack = "punch"
+		var plain_phase := phase
+		if phase == "model":
+			plain_phase = "idle"
+		var plain_px := 168.0 / 380.0
+		var plain_origin := Vector2(0.0, 18.0) - Vector2(190.0, 346.0) * plain_px
+		paint_plain_hero(ci, plain_phase, clock, plain_u, plain_attack, int(fmod(clock, 6.6) / 2.2), plain_family, str(plain_item.get("element", "")), plain_origin, plain_px, "", 0.0)
+		_tilt = 0.0
+		return
 	if paint == "hero" and (worn == "" or worn == "school" or worn == "night"):
-		# Nothing, the school uniform, and the night coat are the new-skin
-		# drawing with the cloth recolored. The fire sword stays in the frame.
+		# The school uniform, the night coat, and the new skin keep their drawings.
 		_tilt = 0.0
 		_ellipse(ci, Vector2(0.0, 22.0), 14.0, 3.6, Color(0, 0, 0, 0.28))
 		var outfit := "plain"
@@ -4129,6 +4153,28 @@ static func _hero_art_place(tex: Texture2D) -> Rect2:
 	var feet := Vector2(190.0, 346.0) * (dest_h / 380.0)
 	var origin := Vector2(0.0, 18.0) - feet
 	return Rect2(origin, Vector2(dest_w, dest_h))
+
+
+const PlainModel = preload("res://scripts/plain_model.gd")
+
+
+static func paint_plain_hero(ci: CanvasItem, phase: String, clock: float, act_u: float, attack: String, swing: int, family: String, element: String, origin: Vector2, view: float, ice_phase: String, ice_t: float) -> void:
+	var pose := PlainModel.pose_of(phase, clock, act_u, attack, swing, family)
+	var foot := origin + Vector2(190.0, 346.0) * view
+	_ellipse(ci, foot + Vector2(0.0, 3.0 * view), 18.0 * view, 4.2 * view, Color(0, 0, 0, 0.28))
+	PlainModel.paint_under(ci, pose, origin, view)
+	var grip: Dictionary = PlainModel.fist_of(pose, origin, view)
+	var at: Vector2 = grip["at"]
+	var direction: Vector2 = grip["dir"]
+	if ice_phase != "":
+		paint_ice_skill(ci, at, direction, ice_phase, ice_t)
+	elif family == "sword" or family == "wand" or family == "bow":
+		var along := -1.0
+		if attack == family:
+			along = clampf(act_u, 0.0, 1.0)
+		var reach := gear_reach(family, 0.0) * view
+		paint_equipped_weapon(ci, family, element, at, direction, reach, along)
+	PlainModel.paint_weapon_arm(ci, pose, origin, view)
 
 
 static func _paint_hero_cloth(ci: CanvasItem, slot: int, cloth: String, bare: bool) -> void:
