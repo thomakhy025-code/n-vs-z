@@ -6495,7 +6495,7 @@ func _show_weapon() -> void:
 func _hero_preview() -> Control:
 	var stage := CharacterStage.new()
 	stage.kind = "hero"
-	stage.motion = true
+	stage.motion = false
 	var fancy := _fancy_worn()
 	if fancy != "":
 		stage.dress = fancy

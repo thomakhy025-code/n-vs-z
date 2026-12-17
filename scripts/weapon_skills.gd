@@ -483,6 +483,7 @@ func _tick_magnet(delta: float) -> void:
 func _tick_follow(delta: float) -> void:
 	if follow_left <= 0.0 or not _living(follow_who):
 		follow_left = 0.0
+		follow_kind = ""
 		return
 	follow_left -= delta
 	if follow_kind != "fire" and field.get_viewport() != null and not field.puppet:
@@ -513,6 +514,8 @@ func _tick_follow(delta: float) -> void:
 			"side": int(follow_who.side),
 			"owner": follow_who,
 		})
+	if follow_left <= 0.0:
+		follow_kind = ""
 
 
 func _tick_blade(delta: float) -> void:

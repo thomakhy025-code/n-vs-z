@@ -301,7 +301,7 @@ func _seat_lane(key: String, x0: float, x1: float, y: float, count: int) -> void
 
 
 func _owns_cast(id: String) -> bool:
-	return id == "fire_tornado" or id == "fire_length" or id == "fire_self" or id == "dark_ball" or id == "ex" or id == "ls" or id == "fz" or id == "en"
+	return id == "fire_tornado" or id == "fire_length" or id == "fire_self" or id == "fire_burst" or id == "fire_dash" or id == "dark_ball" or id == "ex" or id == "ls" or id == "fz" or id == "en"
 
 
 func _element(kind: String) -> String:

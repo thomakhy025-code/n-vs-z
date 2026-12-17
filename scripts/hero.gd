@@ -96,6 +96,7 @@ var blaze_factor: float = 1.0
 var _fire: Node2D = null
 var _body: Sprite2D = null
 var _held: HeldBlade = null
+var _stowed: HeldBlade = null
 var _flash_mat: ShaderMaterial = null
 var _sheet: Texture2D = null
 var _sheet_key: String = ""
@@ -585,6 +586,11 @@ func _loose_orb(index: int) -> void:
 	if battle.has_method("_gear_at"):
 		element = str(battle._gear_at(index).get("element", ""))
 	battle.fire_arrow(Vector2(position.x, road_y), Vector2(aim_x, road_y), shot, side, _orb_color(element), shoot_reach, road, true, _gate_in(shoot_reach), false, "hero", burn_kind, burn, splash, "orb", self)
+	act = 1.0
+	act_tool = "wand"
+	pending_kind = "cast"
+	winding = false
+	strike_sent = true
 
 
 func _orb_color(element: String) -> Color:
@@ -1007,6 +1013,12 @@ func _build_picture() -> void:
 	_held.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_held.visible = false
 	add_child(_held)
+	_stowed = HeldBlade.new()
+	_stowed.stowed = true
+	_stowed.z_index = 0
+	_stowed.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_stowed.visible = false
+	add_child(_stowed)
 	_slash_fx = OutwardSlash.new()
 	_slash_fx.host = self
 	_slash_fx.z_as_relative = false
@@ -1258,8 +1270,11 @@ func _sync_body() -> void:
 		_flash_mat.set_shader_parameter("wash", wash)
 	if _painted_hero():
 		_sync_held_blade()
-	elif _held != null:
-		_held.visible = false
+	else:
+		if _held != null:
+			_held.visible = false
+		if _stowed != null:
+			_stowed.visible = false
 
 
 func _sync_overlays() -> void:
@@ -1460,33 +1475,67 @@ func _sync_held_blade() -> void:
 		return
 	var ice := _ice_blade_view()
 	var item := Painter._seat_item(look, "hand")
+	var back := Painter._seat_item(look, "back")
+	var frame := _hero_frame_index()
+	var grip: Dictionary = Painter.hero_grip(frame)
+	var posing := ""
+	var pose_u := -1.0
+	if act > 0.0 and (act_tool == "wand" or act_tool == "bow"):
+		posing = act_tool
+		pose_u = 1.0 - clampf(act, 0.0, 1.0)
 	if item.is_empty() and ice.is_empty():
 		_held.visible = false
+	else:
+		var at: Vector2 = grip["at"]
+		_held.family = str(item.get("family", ""))
+		_held.element = str(item.get("element", ""))
+		_held.hand = Vector2(at.x - 190.0, at.y - 304.286)
+		_held.direction = grip["dir"]
+		var reach := float(grip["reach"])
+		if str(item.get("family", "")) == "bow":
+			reach = 78.0
+		_held.reach = reach
+		_held.posing = posing
+		_held.pose_u = pose_u
+		_held.ice_phase = str(ice.get("phase", ""))
+		_held.ice_t = float(ice.get("t", 0.0))
+		_held.position = _body.position
+		_held.scale = _body.scale
+		_held.modulate = _body.modulate
+		_held.visible = true
+		_held.queue_redraw()
+	if _stowed == null:
 		return
-	var grip: Dictionary = Painter.hero_grip(_hero_frame_index())
-	var at: Vector2 = grip["at"]
-	_held.family = str(item.get("family", ""))
-	_held.element = str(item.get("element", ""))
-	_held.hand = Vector2(at.x - 190.0, at.y - 304.286)
-	_held.direction = grip["dir"]
-	_held.reach = float(grip["reach"])
-	_held.ice_phase = str(ice.get("phase", ""))
-	_held.ice_t = float(ice.get("t", 0.0))
-	_held.position = _body.position
-	_held.scale = _body.scale
-	_held.modulate = _body.modulate
-	_held.visible = true
-	_held.queue_redraw()
+	if back.is_empty():
+		_stowed.visible = false
+		return
+	var shoulder: Vector2 = Painter.hero_back(frame)
+	_stowed.family = str(back.get("family", ""))
+	_stowed.element = str(back.get("element", ""))
+	_stowed.hand = Vector2(shoulder.x - 190.0, shoulder.y - 304.286)
+	_stowed.direction = Vector2(-0.18, -0.98)
+	_stowed.reach = 42.0 if str(back.get("family", "")) == "sword" else 30.0
+	_stowed.posing = ""
+	_stowed.pose_u = -1.0
+	_stowed.ice_phase = ""
+	_stowed.position = _body.position
+	_stowed.scale = _body.scale
+	_stowed.modulate = _body.modulate
+	_stowed.visible = true
+	_stowed.queue_redraw()
 
 
 class HeldBlade extends Node2D:
 	const Painter = preload("res://scripts/painter.gd")
 
+	var stowed: bool = false
 	var family: String = ""
 	var element: String = ""
 	var hand: Vector2 = Vector2.ZERO
 	var direction: Vector2 = Vector2.RIGHT
 	var reach: float = 0.0
+	var posing: String = ""
+	var pose_u: float = -1.0
 	var ice_phase: String = ""
 	var ice_t: float = 0.0
 
@@ -1496,7 +1545,14 @@ class HeldBlade extends Node2D:
 			return
 		if family == "" or reach <= 1.0:
 			return
-		Painter.paint_equipped_weapon(self, family, element, hand, direction, reach)
+		var tilt := 0.0
+		var at := hand
+		if not stowed:
+			var along := pose_u if posing == family else -1.0
+			var pose := Painter.gear_pose(family, along)
+			tilt = pose.x
+			at += Vector2(pose.y * 10.0, -48.0 * pose.y)
+		Painter.paint_equipped_weapon(self, family, element, at, direction, reach, tilt)
 
 
 class OutwardSlash extends Node2D:

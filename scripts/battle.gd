@@ -4623,13 +4623,8 @@ func _lay_fire_circle(center: Vector2, radius: float, seconds: float, amount: fl
 		"paint": paint,
 		"quiet": paint == "fire_self" or paint == "fire_burst",
 	})
-	if paint == "fire_self" or paint == "fire_burst":
+	if paint == "fire_self":
 		_seat_fire(hazards[hazards.size() - 1], center, radius)
-	if paint == "fire_burst":
-		var rain := FireArrowRain.new()
-		rain.position = center
-		rain.setup(radius)
-		add_child(rain)
 	queue_redraw()
 	_redraw_fx()
 
@@ -4981,15 +4976,7 @@ func lay_hazard(kind: String, road: int, at: Vector2, seconds: float, amount: fl
 		"tick": 0.25,
 		"dmg": amount,
 		"side": from_side,
-		"quiet": kind == "fire",
 	})
-	if kind == "fire":
-		_seat_fire(hazards[hazards.size() - 1], at, 52.0)
-		if volley:
-			var rain := FireArrowRain.new()
-			rain.position = at
-			rain.setup(52.0)
-			add_child(rain)
 	queue_redraw()
 
 

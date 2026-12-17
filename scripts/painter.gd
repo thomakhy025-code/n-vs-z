@@ -1767,12 +1767,13 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	var fancy := _fancy_dress(worn)
 	hold_gear = _holding(look)
 	var painted_hero := paint == "hero" and not bool(look.get("sheet", false)) and weapon != "bow" and fancy
-	if not painted_hero:
+	var uses_hero_art := paint == "hero" and worn == ""
+	if not painted_hero and not uses_hero_art:
 		_ellipse(ci, Vector2(lean * 0.2, 22.0), 16.0 + absf(step) * 3.0, 4.2, Color(0, 0, 0, 0.32))
 		if phase == "act" and beat == contact_beat(weapon) and t > 0.4:
 			_ellipse(ci, Vector2(10.0 + t * 12.0, 21.0), 8.0, 2.4, Color(1, 0.94, 0.82, 0.32 * (1.0 - t)))
 	_tilt = float(motion["tilt"])
-	if hold_gear and not painted_hero:
+	if hold_gear and not painted_hero and not uses_hero_art:
 		_show_stowed(ci, look, chest)
 	if mount and not bool(look.get("sheet", false)) and worn != "night":
 		_horse(ci, cloth, trim, step, drop)
@@ -1808,6 +1809,9 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 			_paint_hero_art(ci, slot)
 		else:
 			_paint_hero_bare(ci, slot)
+			var back_item := _seat_item(look, "back")
+			if not back_item.is_empty():
+				_paint_hero_back(ci, slot, back_item)
 			_paint_hero_weapon(ci, slot, hand_item)
 		_tilt = 0.0
 		return
@@ -3651,6 +3655,20 @@ static func hero_bare_frame(index: int) -> Texture2D:
 	return HERO_BARE_SWING[at - 8]
 
 
+static var HERO_BACK := PackedFloat32Array([
+	179.4, 244.1, 168.1, 253.8, 171.3, 250.6, 162.1, 244.7,
+	196.8, 253.6, 130.4, 251.9, 186.6, 263.1, 118.4, 243.4,
+	178.0, 250.6, 181.5, 249.4, 182.8, 253.6, 177.3, 249.6,
+	182.7, 268.6, 183.9, 241.3, 185.4, 251.9, 186.9, 228.4,
+	174.1, 252.6, 166.6, 263.1, 172.5, 246.2, 172.4, 243.4,
+])
+
+
+static func hero_back(index: int) -> Vector2:
+	var at := clampi(index, 0, 19) * 2
+	return Vector2(HERO_BACK[at], HERO_BACK[at + 1])
+
+
 static func hero_grip(index: int) -> Dictionary:
 	var at := clampi(index, 0, 19) * 5
 	return {
@@ -3660,22 +3678,48 @@ static func hero_grip(index: int) -> Dictionary:
 	}
 
 
-static func paint_equipped_weapon(ci: CanvasItem, family: String, element: String, hand: Vector2, direction: Vector2, reach: float) -> void:
+static func gear_pose(family: String, along: float) -> Vector2:
+	# x is the extra tilt. y is how far the weapon lifts, from 0 to 1.
+	if along < 0.0:
+		return Vector2.ZERO
+	if family == "wand":
+		if along < 0.45:
+			var u := along / 0.45
+			return Vector2(lerpf(0.0, 1.2, u), lerpf(0.0, 1.0, u))
+		var u2 := clampf((along - 0.45) / 0.55, 0.0, 1.0)
+		return Vector2(lerpf(1.2, 0.0, u2), lerpf(1.0, 0.0, u2))
+	if family == "bow":
+		if along < 0.0:
+			return Vector2(0.15, 0.75)
+		if along < 0.45:
+			var rise := along / 0.45
+			return Vector2(lerpf(0.15, 0.0, rise), lerpf(0.75, 1.0, rise))
+		if along < 0.77:
+			return Vector2(0.0, 1.0)
+		if along < 0.9:
+			return Vector2(lerpf(0.0, -0.4, (along - 0.77) / 0.13), 1.0)
+		return Vector2(lerpf(-0.4, 0.0, (along - 0.9) / 0.1), lerpf(1.0, 0.0, (along - 0.9) / 0.1))
+	return Vector2.ZERO
+
+
+static func paint_equipped_weapon(ci: CanvasItem, family: String, element: String, hand: Vector2, direction: Vector2, reach: float, tilt: float = 0.0) -> void:
 	var tex: Texture2D = null
 	var grip_y := 738.0
-	# The sword follows the swing. The wand and the bow keep the painted
-	# upright pose, and the body mirror turns the string toward the enemy.
+	# The sword follows the swing. A wand or a bow stays upright until its
+	# own attack tilt turns it. The body mirror aims that turn at the enemy.
 	var ang := 0.0
 	if family == "sword":
 		tex = _blade_art(element)
 		grip_y = _blade_grip(element)
-		ang = direction.angle() + PI * 0.5
+		ang = direction.angle() + PI * 0.5 + tilt
 	elif family == "wand":
 		tex = _wand_art(element)
 		grip_y = _wand_grip()
+		ang = tilt
 	elif family == "bow":
 		tex = _bow_art(element)
 		grip_y = _bow_grip()
+		ang = tilt
 	else:
 		return
 	if tex == null:
@@ -3899,7 +3943,20 @@ static func _paint_hero_weapon(ci: CanvasItem, slot: int, item: Dictionary) -> v
 	var place := _hero_art_place(HERO_BARE[0])
 	var px := place.size.y / 380.0
 	var hand: Vector2 = place.position + grip["at"] * px
-	paint_equipped_weapon(ci, str(item.get("family", "")), str(item.get("element", "")), hand, grip["dir"], float(grip["reach"]) * px)
+	var family := str(item.get("family", ""))
+	var reach := 78.0 if family == "bow" else float(grip["reach"])
+	var carry := gear_pose(family, -1.0)
+	hand += Vector2(carry.y * 10.0, -48.0 * carry.y) * px
+	paint_equipped_weapon(ci, family, str(item.get("element", "")), hand, grip["dir"], reach * px, carry.x)
+
+
+static func _paint_hero_back(ci: CanvasItem, slot: int, item: Dictionary) -> void:
+	var place := _hero_art_place(HERO_BARE[0])
+	var px := place.size.y / 380.0
+	var at: Vector2 = place.position + hero_back(slot) * px
+	var family := str(item.get("family", ""))
+	var reach := 42.0 if family == "sword" else 30.0
+	paint_equipped_weapon(ci, family, str(item.get("element", "")), at, Vector2(-0.18, -0.98), reach * px)
 
 
 static func _torso(ci: CanvasItem, chest: Vector2, cloth: Color, trim: Color, faction: String) -> void:
