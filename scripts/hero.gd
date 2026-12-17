@@ -1189,7 +1189,19 @@ func _hero_slot() -> int:
 
 
 func _painted_hero() -> bool:
-	return str(look.get("paint", "")) == "hero" and str(look.get("dress", "")) == ""
+	var dress := str(look.get("dress", ""))
+	return str(look.get("paint", "")) == "hero" and (dress == "" or dress == "school" or dress == "night")
+
+
+func _hero_cloth() -> String:
+	var dress := str(look.get("dress", ""))
+	if dress == "school":
+		return "school"
+	if dress == "night":
+		return "night"
+	if bool(look.get("sheet", false)):
+		return "sheet"
+	return "plain"
 
 
 func _hero_frame_index() -> int:
@@ -1238,10 +1250,8 @@ func _show_baked_sword() -> bool:
 func _paint_tex() -> Texture2D:
 	var item: Dictionary = Painter._seat_item(look, "hand")
 	var armed: bool = not item.is_empty() or not _ice_blade_view().is_empty()
-	var index := _hero_frame_index()
-	if armed and not _show_baked_sword():
-		return Painter.hero_bare_frame(index)
-	return Painter.hero_frame(index)
+	var bare := armed and not _show_baked_sword()
+	return Painter.hero_cloth_frame(_hero_cloth(), _hero_frame_index(), bare)
 
 
 func _sync_body() -> void:

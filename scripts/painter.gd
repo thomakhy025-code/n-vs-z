@@ -1783,11 +1783,29 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	var snap := 0.0
 	if phase == "act":
 		snap = tip.x - chest.x
-	if worn == "night" and paint == "hero":
-		_paint_night(ci, chest, rear, front, tip, step, ground, phase, beat, t, cycle, flash)
-		_dress_mark(ci, worn)
-		_swing_ghost(ci, rear, tip, look, phase, beat)
-		_show_held(ci, look, rear, front, tip)
+	if paint == "hero" and (worn == "" or worn == "school" or worn == "night"):
+		# Nothing is the shirt and jeans. New skin keeps the cape and leather.
+		# School is the dark uniform. Night is the long coat. The fire sword
+		# is painted into those frames. Every other weapon uses the bare body.
+		_tilt = 0.0
+		_ellipse(ci, Vector2(0.0, 22.0), 14.0, 3.6, Color(0, 0, 0, 0.28))
+		var outfit := "plain"
+		if worn == "school":
+			outfit = "school"
+		elif worn == "night":
+			outfit = "night"
+		elif bool(look.get("sheet", false)):
+			outfit = "sheet"
+		var slot := _sword_slot(pose, phase, beat, clock)
+		var hand_item := _seat_item(look, "hand")
+		var baked_sword: bool = str(hand_item.get("family", "")) == "sword" and str(hand_item.get("element", "")) == "fire"
+		if str(hand_item.get("family", "")) == "bow":
+			slot = _bow_hand_slot(slot)
+		if hand_item.is_empty() or baked_sword:
+			_paint_hero_cloth(ci, slot, outfit, false)
+		else:
+			_paint_hero_cloth(ci, slot, outfit, true)
+			_paint_hero_weapon(ci, slot, hand_item, outfit)
 		_tilt = 0.0
 		return
 	if worn == "night":
@@ -1801,25 +1819,6 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		_dress_mark(ci, worn)
 		_swing_ghost(ci, rear, tip, look, phase, beat)
 		_show_held(ci, look, rear, front, tip)
-		_tilt = 0.0
-		return
-	if paint == "hero" and worn == "":
-		_tilt = 0.0
-		_ellipse(ci, Vector2(0.0, 22.0), 14.0, 3.6, Color(0, 0, 0, 0.28))
-		var slot := _sword_slot(pose, phase, beat, clock)
-		var hand_item := _seat_item(look, "hand")
-		# The painted frames already hold the fire sword. Every other weapon
-		# uses the bare body, with its hilt placed in that same fist.
-		# A bow uses the frame where the arm reaches forward, so the bow
-		# sits in the hand instead of through the hip.
-		var baked_sword: bool = str(hand_item.get("family", "")) == "sword" and str(hand_item.get("element", "")) == "fire"
-		if str(hand_item.get("family", "")) == "bow":
-			slot = _bow_hand_slot(slot)
-		if hand_item.is_empty() or baked_sword:
-			_paint_hero_art(ci, slot)
-		else:
-			_paint_hero_bare(ci, slot)
-			_paint_hero_weapon(ci, slot, hand_item)
 		_tilt = 0.0
 		return
 	if paint == "sword" and worn == "" and not bool(look.get("sheet", false)):
@@ -1851,7 +1850,7 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		if hold_gear:
 			_show_stowed(ci, look, chest)
 		_ellipse(ci, Vector2(0.0, 22.0), 16.0, 4.2, Color(0.12, 0.18, 0.1, 0.28))
-		_paint_hero_art(ci, _sword_slot(pose, phase, beat, clock))
+		_paint_hero_cloth(ci, _sword_slot(pose, phase, beat, clock), "sheet", false)
 		_dress_mark(ci, worn)
 		_swing_ghost(ci, rear, tip, look, phase, beat)
 		_show_held(ci, look, rear, front, tip)
@@ -3657,10 +3656,172 @@ static func hero_frame(index: int) -> Texture2D:
 
 
 static func hero_bare_frame(index: int) -> Texture2D:
+	return hero_cloth_frame("plain", index, true)
+
+
+const HERO_SHEET = [
+	preload("res://art/hero/sheet/f0.png"),
+	preload("res://art/hero/sheet/f1.png"),
+	preload("res://art/hero/sheet/f2.png"),
+	preload("res://art/hero/sheet/f3.png"),
+	preload("res://art/hero/sheet/f4.png"),
+	preload("res://art/hero/sheet/f5.png"),
+	preload("res://art/hero/sheet/f6.png"),
+	preload("res://art/hero/sheet/f7.png"),
+]
+const HERO_SHEET_SWING = [
+	preload("res://art/hero/sheet/s00.png"),
+	preload("res://art/hero/sheet/s01.png"),
+	preload("res://art/hero/sheet/s02.png"),
+	preload("res://art/hero/sheet/s03.png"),
+	preload("res://art/hero/sheet/s10.png"),
+	preload("res://art/hero/sheet/s11.png"),
+	preload("res://art/hero/sheet/s12.png"),
+	preload("res://art/hero/sheet/s13.png"),
+	preload("res://art/hero/sheet/s20.png"),
+	preload("res://art/hero/sheet/s21.png"),
+	preload("res://art/hero/sheet/s22.png"),
+	preload("res://art/hero/sheet/s23.png"),
+]
+const HERO_SHEET_BARE = [
+	preload("res://art/hero/sheet/bare/f0.png"),
+	preload("res://art/hero/sheet/bare/f1.png"),
+	preload("res://art/hero/sheet/bare/f2.png"),
+	preload("res://art/hero/sheet/bare/f3.png"),
+	preload("res://art/hero/sheet/bare/f4.png"),
+	preload("res://art/hero/sheet/bare/f5.png"),
+	preload("res://art/hero/sheet/bare/f6.png"),
+	preload("res://art/hero/sheet/bare/f7.png"),
+]
+const HERO_SHEET_BARE_SWING = [
+	preload("res://art/hero/sheet/bare/s00.png"),
+	preload("res://art/hero/sheet/bare/s01.png"),
+	preload("res://art/hero/sheet/bare/s02.png"),
+	preload("res://art/hero/sheet/bare/s03.png"),
+	preload("res://art/hero/sheet/bare/s10.png"),
+	preload("res://art/hero/sheet/bare/s11.png"),
+	preload("res://art/hero/sheet/bare/s12.png"),
+	preload("res://art/hero/sheet/bare/s13.png"),
+	preload("res://art/hero/sheet/bare/s20.png"),
+	preload("res://art/hero/sheet/bare/s21.png"),
+	preload("res://art/hero/sheet/bare/s22.png"),
+	preload("res://art/hero/sheet/bare/s23.png"),
+]
+const HERO_SCHOOL = [
+	preload("res://art/hero/school/f0.png"),
+	preload("res://art/hero/school/f1.png"),
+	preload("res://art/hero/school/f2.png"),
+	preload("res://art/hero/school/f3.png"),
+	preload("res://art/hero/school/f4.png"),
+	preload("res://art/hero/school/f5.png"),
+	preload("res://art/hero/school/f6.png"),
+	preload("res://art/hero/school/f7.png"),
+]
+const HERO_SCHOOL_SWING = [
+	preload("res://art/hero/school/s00.png"),
+	preload("res://art/hero/school/s01.png"),
+	preload("res://art/hero/school/s02.png"),
+	preload("res://art/hero/school/s03.png"),
+	preload("res://art/hero/school/s10.png"),
+	preload("res://art/hero/school/s11.png"),
+	preload("res://art/hero/school/s12.png"),
+	preload("res://art/hero/school/s13.png"),
+	preload("res://art/hero/school/s20.png"),
+	preload("res://art/hero/school/s21.png"),
+	preload("res://art/hero/school/s22.png"),
+	preload("res://art/hero/school/s23.png"),
+]
+const HERO_SCHOOL_BARE = [
+	preload("res://art/hero/school/bare/f0.png"),
+	preload("res://art/hero/school/bare/f1.png"),
+	preload("res://art/hero/school/bare/f2.png"),
+	preload("res://art/hero/school/bare/f3.png"),
+	preload("res://art/hero/school/bare/f4.png"),
+	preload("res://art/hero/school/bare/f5.png"),
+	preload("res://art/hero/school/bare/f6.png"),
+	preload("res://art/hero/school/bare/f7.png"),
+]
+const HERO_SCHOOL_BARE_SWING = [
+	preload("res://art/hero/school/bare/s00.png"),
+	preload("res://art/hero/school/bare/s01.png"),
+	preload("res://art/hero/school/bare/s02.png"),
+	preload("res://art/hero/school/bare/s03.png"),
+	preload("res://art/hero/school/bare/s10.png"),
+	preload("res://art/hero/school/bare/s11.png"),
+	preload("res://art/hero/school/bare/s12.png"),
+	preload("res://art/hero/school/bare/s13.png"),
+	preload("res://art/hero/school/bare/s20.png"),
+	preload("res://art/hero/school/bare/s21.png"),
+	preload("res://art/hero/school/bare/s22.png"),
+	preload("res://art/hero/school/bare/s23.png"),
+]
+const HERO_NIGHT = [
+	preload("res://art/hero/night/f0.png"),
+	preload("res://art/hero/night/f1.png"),
+	preload("res://art/hero/night/f2.png"),
+	preload("res://art/hero/night/f3.png"),
+	preload("res://art/hero/night/f4.png"),
+	preload("res://art/hero/night/f5.png"),
+	preload("res://art/hero/night/f6.png"),
+	preload("res://art/hero/night/f7.png"),
+]
+const HERO_NIGHT_SWING = [
+	preload("res://art/hero/night/s00.png"),
+	preload("res://art/hero/night/s01.png"),
+	preload("res://art/hero/night/s02.png"),
+	preload("res://art/hero/night/s03.png"),
+	preload("res://art/hero/night/s10.png"),
+	preload("res://art/hero/night/s11.png"),
+	preload("res://art/hero/night/s12.png"),
+	preload("res://art/hero/night/s13.png"),
+	preload("res://art/hero/night/s20.png"),
+	preload("res://art/hero/night/s21.png"),
+	preload("res://art/hero/night/s22.png"),
+	preload("res://art/hero/night/s23.png"),
+]
+const HERO_NIGHT_BARE = [
+	preload("res://art/hero/night/bare/f0.png"),
+	preload("res://art/hero/night/bare/f1.png"),
+	preload("res://art/hero/night/bare/f2.png"),
+	preload("res://art/hero/night/bare/f3.png"),
+	preload("res://art/hero/night/bare/f4.png"),
+	preload("res://art/hero/night/bare/f5.png"),
+	preload("res://art/hero/night/bare/f6.png"),
+	preload("res://art/hero/night/bare/f7.png"),
+]
+const HERO_NIGHT_BARE_SWING = [
+	preload("res://art/hero/night/bare/s00.png"),
+	preload("res://art/hero/night/bare/s01.png"),
+	preload("res://art/hero/night/bare/s02.png"),
+	preload("res://art/hero/night/bare/s03.png"),
+	preload("res://art/hero/night/bare/s10.png"),
+	preload("res://art/hero/night/bare/s11.png"),
+	preload("res://art/hero/night/bare/s12.png"),
+	preload("res://art/hero/night/bare/s13.png"),
+	preload("res://art/hero/night/bare/s20.png"),
+	preload("res://art/hero/night/bare/s21.png"),
+	preload("res://art/hero/night/bare/s22.png"),
+	preload("res://art/hero/night/bare/s23.png"),
+]
+
+
+static func hero_cloth_frame(cloth: String, index: int, bare: bool) -> Texture2D:
 	var at := clampi(index, 0, 19)
-	if at < 8:
-		return HERO_BARE[at]
-	return HERO_BARE_SWING[at - 8]
+	if cloth == "sheet":
+		if bare:
+			return HERO_SHEET_BARE[at] if at < 8 else HERO_SHEET_BARE_SWING[at - 8]
+		return HERO_SHEET[at] if at < 8 else HERO_SHEET_SWING[at - 8]
+	if cloth == "school":
+		if bare:
+			return HERO_SCHOOL_BARE[at] if at < 8 else HERO_SCHOOL_BARE_SWING[at - 8]
+		return HERO_SCHOOL[at] if at < 8 else HERO_SCHOOL_SWING[at - 8]
+	if cloth == "night":
+		if bare:
+			return HERO_NIGHT_BARE[at] if at < 8 else HERO_NIGHT_BARE_SWING[at - 8]
+		return HERO_NIGHT[at] if at < 8 else HERO_NIGHT_SWING[at - 8]
+	if bare:
+		return HERO_BARE[at] if at < 8 else HERO_BARE_SWING[at - 8]
+	return HERO_ART[at] if at < 8 else HERO_SWING[at - 8]
 
 
 static var HERO_BACK := PackedFloat32Array([
@@ -3969,20 +4130,23 @@ static func _hero_art_place(tex: Texture2D) -> Rect2:
 	return Rect2(origin, Vector2(dest_w, dest_h))
 
 
-static func _paint_hero_art(ci: CanvasItem, slot: int) -> void:
-	var tex: Texture2D = HERO_ART[clampi(slot, 0, 7)]
+static func _paint_hero_cloth(ci: CanvasItem, slot: int, cloth: String, bare: bool) -> void:
+	var tex: Texture2D = hero_cloth_frame(cloth, slot, bare)
 	ci.draw_texture_rect(tex, _hero_art_place(tex), false)
+
+
+static func _paint_hero_art(ci: CanvasItem, slot: int) -> void:
+	_paint_hero_cloth(ci, slot, "plain", false)
 
 
 static func _paint_hero_bare(ci: CanvasItem, slot: int) -> void:
-	var tex: Texture2D = HERO_BARE[clampi(slot, 0, 7)]
-	ci.draw_texture_rect(tex, _hero_art_place(tex), false)
+	_paint_hero_cloth(ci, slot, "plain", true)
 
 
-static func _paint_hero_weapon(ci: CanvasItem, slot: int, item: Dictionary) -> void:
+static func _paint_hero_weapon(ci: CanvasItem, slot: int, item: Dictionary, cloth: String = "plain") -> void:
 	var at_slot := clampi(slot, 0, 7)
 	var grip: Dictionary = hero_grip(at_slot)
-	var tex: Texture2D = HERO_BARE[at_slot]
+	var tex: Texture2D = hero_cloth_frame(cloth, at_slot, true)
 	var place := _hero_art_place(tex)
 	var px := place.size.y / 380.0
 	var hand: Vector2 = place.position + grip["at"] * px
