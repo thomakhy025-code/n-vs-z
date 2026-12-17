@@ -51,6 +51,7 @@ var strike_sent: bool = false
 var support_pulse: bool = false
 var pending_foe = null
 var pending_gate = null
+var pending_wall: bool = false
 var boss_marks: Array[Vector2] = []
 var net_id: int = 0
 var numb: float = 0.0
@@ -643,10 +644,15 @@ func _fight(delta: float) -> void:
 		rush = 1.45
 	moving = false
 	var at_gate: bool = gate != null and abs(position.x - gate.front_x) <= siege + 6.0
-	if foe != null and _along(foe) <= reach:
-		_try_strike(foe, gate)
-	elif at_gate:
-		_try_strike(null, gate)
+	var ice_wall: bool = battle != null and battle.has_method("wall_ahead") and battle.wall_ahead(self, reach)
+	var foe_behind: bool = ice_wall and foe != null and battle.wall_between(self, foe)
+	var gate_behind: bool = ice_wall and at_gate
+	if foe != null and _along(foe) <= reach and not foe_behind:
+		_try_strike(foe, gate, false)
+	elif ice_wall:
+		_try_strike(null, null, true)
+	elif at_gate and not gate_behind:
+		_try_strike(null, gate, false)
 	else:
 		moving = true
 		_walk(delta, rush)
@@ -925,7 +931,7 @@ func _swing_step(delta: float) -> void:
 	attack_timer = float(data["interval"])
 
 
-func _try_strike(foe, gate) -> void:
+func _try_strike(foe, gate, hit_wall: bool = false) -> void:
 	if battle != null and battle.has_method("gagged") and battle.gagged(self):
 		return
 	if super_phase != "" or super_wait > 0.0:
@@ -939,6 +945,7 @@ func _try_strike(foe, gate) -> void:
 	support_pulse = false
 	pending_foe = foe
 	pending_gate = gate
+	pending_wall = hit_wall
 
 
 func _act_clock() -> Vector2:
@@ -1006,6 +1013,10 @@ func _resolve_strike() -> void:
 		var swing := Painter.hit_id(str(look.get("weapon", "katana")))
 		Sfx.play(swing, randf_range(0.94, 1.06), -7.0)
 	var reach := float(data["reach"])
+	if pending_wall and battle != null and battle.has_method("wall_strike"):
+		battle.wall_strike(self, amount)
+		battle.arm_strike(null, -2)
+		return
 	var siege := minf(reach, 150.0)
 	var from_id := str(data.get("id", ""))
 	if role == "javelin":

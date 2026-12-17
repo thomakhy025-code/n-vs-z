@@ -4847,6 +4847,24 @@ func wall_shot(before_x: float, now_x: float, lane: int, side: int, damage: floa
 	return weapons != null and weapons.wall_shot(before_x, now_x, lane, side, damage)
 
 
+func wall_ahead(body, reach: float) -> bool:
+	return weapons != null and weapons.wall_ahead(body, reach)
+
+
+func wall_between(body, target) -> bool:
+	return weapons != null and weapons.wall_between(body, target)
+
+
+func wall_point(body, reach: float) -> Vector2:
+	if weapons == null:
+		return body.position if body != null else Vector2.ZERO
+	return weapons.wall_point(body, reach)
+
+
+func wall_strike(body, amount: float) -> bool:
+	return weapons != null and weapons.wall_strike(body, amount)
+
+
 func _standing_on_cold(body) -> bool:
 	if body == null or not is_instance_valid(body) or not body.alive:
 		return false

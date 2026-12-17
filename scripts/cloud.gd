@@ -308,10 +308,17 @@ const BOOT := """
       auto_left: whole(data.auto_left),
       auto_at: Math.min(4000000000, Math.max(0, Math.round(Number(data.auto_at) || 0))),
       early: String(data.early || ''),
+      weapons: String(data.weapons || ''),
+      worn: String(data.worn || ''),
+      absorber: String(data.absorber || ''),
+      legend: whole(data.legend),
+      pity: String(data.pity || ''),
+      roads: String(data.roads || ''),
+      last_pull: String(data.last_pull || ''),
       updated: firebase.firestore.FieldValue.serverTimestamp()
     };
     var saveUid = a.auth.currentUser.uid;
-    a.db.collection('saves').doc(saveUid).set(body).then(function() {
+    a.db.collection('saves').doc(saveUid).set(body, {merge: true}).then(function() {
       if (a.error === 'Could not save to Google.') a.error = '';
       a.gen += 1;
     }).catch(function() {

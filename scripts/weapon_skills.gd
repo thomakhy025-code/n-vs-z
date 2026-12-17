@@ -276,12 +276,86 @@ func wall_shot(before_x: float, now_x: float, lane: int, side: int, damage: floa
 			i -= 1
 			continue
 		wall["hp"] = float(wall.get("hp", 0.0)) - maxf(1.0, damage)
+		wall["flash"] = 0.16
 		walls[i] = wall
+		_chip(Vector2(x, field.lane_y(lane)), damage)
 		if float(wall["hp"]) <= 0.0:
 			walls.remove_at(i)
 			_shards(Vector2(x, field.lane_y(lane)))
 		return true
 	return false
+
+
+func wall_ahead(body, reach: float) -> bool:
+	return _wall_on(body, reach) >= 0
+
+
+func wall_between(body, target) -> bool:
+	if body == null or target == null or not is_instance_valid(target) or not ("position" in body) or not ("position" in target):
+		return false
+	if "lane" in target and "lane" in body and int(target.lane) != int(body.lane) and not field.is_boss(target):
+		return false
+	var low := minf(float(body.position.x), float(target.position.x))
+	var high := maxf(float(body.position.x), float(target.position.x))
+	for wall in walls:
+		if int(wall.get("lane", -1)) != int(body.lane):
+			continue
+		if int(wall.get("side", -2)) == int(body.side):
+			continue
+		var x := float(wall.get("x", 0.0))
+		if x > low + 6.0 and x < high - 6.0:
+			return true
+	return false
+
+
+func wall_point(body, reach: float) -> Vector2:
+	var at := _wall_on(body, reach)
+	if at < 0 or body == null:
+		return body.position if body != null else Vector2.ZERO
+	var wall: Dictionary = walls[at]
+	return Vector2(float(wall.get("x", 0.0)), field.lane_y(int(wall.get("lane", 1))))
+
+
+func wall_strike(body, amount: float) -> bool:
+	var at := _wall_on(body, 220.0)
+	if at < 0:
+		return false
+	var wall: Dictionary = walls[at]
+	var x := float(wall.get("x", 0.0))
+	var lane := int(wall.get("lane", 1))
+	wall["hp"] = float(wall.get("hp", 0.0)) - maxf(1.0, amount)
+	wall["flash"] = 0.2
+	walls[at] = wall
+	var pos := Vector2(x, field.lane_y(lane))
+	_chip(pos, amount)
+	if float(wall["hp"]) <= 0.0:
+		walls.remove_at(at)
+		_shards(pos)
+	return true
+
+
+func _wall_on(body, reach: float) -> int:
+	if not _living(body) or not ("position" in body) or not ("side" in body) or not ("lane" in body):
+		return -1
+	var face := 1.0 if int(body.side) == 0 else -1.0
+	var best := -1
+	var best_d := reach + 16.0
+	var i := 0
+	while i < walls.size():
+		var wall: Dictionary = walls[i]
+		if int(wall.get("lane", -1)) == int(body.lane) and int(wall.get("side", -2)) != int(body.side):
+			var dx := (float(wall.get("x", 0.0)) - float(body.position.x)) * face
+			if dx > 4.0 and dx <= best_d:
+				best = i
+				best_d = dx
+		i += 1
+	return best
+
+
+func _chip(at: Vector2, amount: float) -> void:
+	if amount <= 0.0:
+		return
+	field.float_text(at + Vector2(0, -96), str(int(round(amount))), Color("d7f4ff"))
 
 
 func on_harm(owner, amount: float) -> void:
@@ -413,6 +487,7 @@ func _tick_walls(delta: float) -> void:
 	var write := 0
 	for wall in walls:
 		wall["left"] = float(wall.get("left", 0.0)) - delta
+		wall["flash"] = maxf(0.0, float(wall.get("flash", 0.0)) - delta)
 		if float(wall["left"]) <= 0.0 or float(wall.get("hp", 0.0)) <= 0.0:
 			_shards(Vector2(float(wall.get("x", 0.0)), field.lane_y(int(wall.get("lane", 1)))))
 			continue

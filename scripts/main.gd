@@ -21,6 +21,7 @@ const HOME_ART: Texture2D = preload("res://art/home_gate.png")
 
 const SAVE_PATH := "user://progress.cfg"
 const GUEST_PATH := "user://guest.cfg"
+const ARMORY_PATH := "user://armory.cfg"
 
 const HOW_TO := "This is a side-view gate battle. Your clan gate is on the left. The cursed gate is on the right. Both have 2000 blood.
 
@@ -3990,6 +3991,8 @@ func _load_progress() -> void:
 			str(cfg.get_value("progress", "roads", "")),
 			str(cfg.get_value("progress", "last_pull", ""))
 		)
+		if _lift_armory_ledger():
+			migrated = true
 		rank_cleared = clampi(int(cfg.get_value("progress", "rank_cleared", 0)), 0, Levels.count())
 		rank_time = float(cfg.get_value("progress", "rank_time", 0.0))
 		game_name = _clean_name(str(cfg.get_value("progress", "game_name", "")))
@@ -4143,6 +4146,7 @@ func _save_progress() -> void:
 	cfg.set_value("progress", "last_pull", last_pull)
 	cfg.set_value("progress", "duel_celebrated", duel_celebrated)
 	cfg.save(SAVE_PATH)
+	_store_armory_ledger()
 	Cloud.push(_snapshot())
 	_push_profile()
 
@@ -4373,6 +4377,16 @@ func _restore_guest() -> void:
 
 
 func _replace_from_cloud(data: Dictionary) -> void:
+	var keep_armory := applied_uid == ""
+	var kept_weapons: Dictionary = weapons.duplicate(true)
+	var kept_worn: Array = worn_slots.duplicate(true)
+	var kept_abs_level := absorber_level
+	var kept_abs_bank := absorber_bank
+	var kept_legend := legend_bank
+	var kept_pity_a: Dictionary = pity_a.duplicate(true)
+	var kept_pity_s: Dictionary = pity_s.duplicate(true)
+	var kept_roads: Dictionary = road_paid.duplicate(true)
+	var kept_pull := last_pull
 	var lang := saved_lang
 	_reset_progress_fields()
 	saved_lang = lang
@@ -4402,6 +4416,18 @@ func _replace_from_cloud(data: Dictionary) -> void:
 			str(data.get("roads", "")),
 			str(data.get("last_pull", ""))
 		)
+		if keep_armory:
+			weapons = Armory.merge_weapons(kept_weapons, str(data.get("weapons", "")))
+			worn_slots = Armory.merge_worn(kept_worn, str(data.get("worn", "")), weapons)
+			absorber_level = maxi(absorber_level, kept_abs_level)
+			absorber_bank = maxi(absorber_bank, kept_abs_bank)
+			legend_bank = maxi(legend_bank, kept_legend)
+			var kept_pity: Dictionary = Armory.merge_pity(pity_a, pity_s, Armory.pack_pity(kept_pity_a, kept_pity_s))
+			pity_a = kept_pity["a"]
+			pity_s = kept_pity["s"]
+			road_paid = Armory.merge_roads(kept_roads, Armory.pack_roads(road_paid))
+			if last_pull == "" and kept_pull != "":
+				last_pull = kept_pull
 		if cloud_version >= Story.VERSION:
 			var cloud_seen: Dictionary = _unpack_seen(str(data.get("story_seen", "")))
 			for key in cloud_seen.keys():
@@ -6313,6 +6339,45 @@ func _menu_button(text: String, color: Color, action: Callable, wide: float = 28
 func _solid_disabled(button: Button, bg: Color, ink: Color) -> void:
 	button.add_theme_stylebox_override("disabled", UiSkin.panel(bg, bg.darkened(0.12), 18, 3))
 	button.add_theme_color_override("font_disabled_color", ink)
+
+
+func _armory_blank() -> bool:
+	return Armory.pack_weapons(weapons) == ""
+
+
+func _store_armory_ledger() -> void:
+	if _armory_blank():
+		return
+	var cfg := ConfigFile.new()
+	cfg.set_value("armory", "weapons", Armory.pack_weapons(weapons))
+	cfg.set_value("armory", "worn", Armory.pack_worn(worn_slots))
+	cfg.set_value("armory", "absorber", _pack_absorber())
+	cfg.set_value("armory", "legend", legend_bank)
+	cfg.set_value("armory", "pity", Armory.pack_pity(pity_a, pity_s))
+	cfg.set_value("armory", "roads", Armory.pack_roads(road_paid))
+	cfg.set_value("armory", "last_pull", last_pull)
+	cfg.save(ARMORY_PATH)
+
+
+func _lift_armory_ledger() -> bool:
+	if not _armory_blank():
+		return false
+	var cfg := ConfigFile.new()
+	if cfg.load(ARMORY_PATH) != OK:
+		return false
+	var packed := str(cfg.get_value("armory", "weapons", ""))
+	if packed == "":
+		return false
+	_apply_armory_pack(
+		packed,
+		str(cfg.get_value("armory", "worn", "")),
+		str(cfg.get_value("armory", "absorber", "")),
+		int(cfg.get_value("armory", "legend", 0)),
+		str(cfg.get_value("armory", "pity", "")),
+		str(cfg.get_value("armory", "roads", "")),
+		str(cfg.get_value("armory", "last_pull", ""))
+	)
+	return not _armory_blank()
 
 
 func _blank_armory() -> void:

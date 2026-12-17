@@ -739,7 +739,13 @@ func _pay_chunk(chunk: float, step: int) -> void:
 			battle.damage_gate(1 - side, chunk)
 		return
 	var melee = _combo_target()
-	if melee != null:
+	var ice_wall: bool = battle != null and battle.has_method("wall_ahead") and battle.wall_ahead(self, sword_reach())
+	var wall_first: bool = ice_wall and (melee == null or battle.wall_between(self, melee))
+	if wall_first:
+		slash_on_target = true
+		slash_at = battle.wall_point(self, sword_reach())
+		battle.wall_strike(self, chunk)
+	elif melee != null:
 		slash_on_target = true
 		slash_at = melee.position
 		melee.take_damage(chunk, true, "hero", sword_reach())
@@ -847,6 +853,10 @@ func _bleed(amount: float) -> void:
 
 
 func _blaze_melee(melee, power: float) -> void:
+	if battle != null and battle.has_method("wall_ahead") and battle.wall_ahead(self, sword_reach()):
+		if melee == null or battle.wall_between(self, melee):
+			battle.wall_strike(self, power)
+			return
 	var at := position + Vector2(facing * 48.0, 0.0)
 	var struck := false
 	if melee != null:

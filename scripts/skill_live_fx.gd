@@ -4,10 +4,11 @@ extends Node2D
 # The skill script still decides when damage happens. This node only follows that state.
 
 const FirePuff = preload("res://scripts/fire_puff.gd")
+const BlizzardFx = preload("res://scripts/blizzard_fx.gd")
+const IceBlock = preload("res://scripts/ice_block_fx.gd")
 
 var _bands: Dictionary = {}
 var _rings: Dictionary = {}
-var _pillars: Dictionary = {}
 var _leeches: Dictionary = {}
 var _fires: Dictionary = {}
 var _charge: GPUParticles2D = null
@@ -19,6 +20,8 @@ var _follow_kind := ""
 var _motions: Dictionary = {}
 var _warmed := false
 var _ashes: Array = []
+var _blizzard: Node2D = null
+var _blocks: Dictionary = {}
 
 
 func sync_from(skills) -> void:
@@ -27,6 +30,7 @@ func sync_from(skills) -> void:
 		return
 	_zones(skills)
 	_walls(skills)
+	_blizzard_of(skills)
 	_bolt_of(skills)
 	_pull_of(skills)
 	_magnet_of(skills)
@@ -61,6 +65,8 @@ func _zones(skills) -> void:
 			var off := float(zone.get("off", 1.0))
 			var span := maxf(0.2, on + off)
 			show = fmod(age, span) < on
+		if kind == "snow":
+			continue
 		if kind == "net" or float(zone.get("radius", 0.0)) > 0.0:
 			want_ring[key] = true
 			_place_ring(key, zone, show, _element(kind))
@@ -112,23 +118,37 @@ func _walls(skills) -> void:
 		var wall: Dictionary = raw
 		var key := "%d:%d" % [int(wall.get("lane", 0)), int(float(wall.get("x", 0.0)))]
 		want[key] = true
-		var node := _pillars.get(key, null) as GPUParticles2D
-		if node == null or not is_instance_valid(node):
-			node = _emitter("ice", 16, 0.9, 8.0, false)
-			node.z_index = 490
-			var mat := node.process_material as ParticleProcessMaterial
-			if mat != null:
-				mat.gravity = Vector3(0, -70, 0)
-				mat.initial_velocity_min = 20.0
-				mat.initial_velocity_max = 55.0
-			add_child(node)
-			_pillars[key] = node
-		var y: float = skills.field.lane_y(int(wall.get("lane", 1)))
-		node.position = Vector2(float(wall.get("x", 0.0)), y)
-		var ratio := clampf(float(wall.get("hp", 1.0)) / maxf(1.0, float(wall.get("max_hp", 1.0))), 0.15, 1.0)
-		node.scale = Vector2(0.7 + ratio * 0.5, 0.4 + ratio * 1.3)
-		node.emitting = true
-	_drop_missing(_pillars, want)
+		var block = _blocks.get(key, null)
+		if block == null or not is_instance_valid(block):
+			block = IceBlock.new()
+			block.z_as_relative = false
+			add_child(block)
+			_blocks[key] = block
+		var y: float = float(skills.field.lane_y(int(wall.get("lane", 1))))
+		block.position = Vector2(float(wall.get("x", 0.0)), y)
+		block.z_index = int(y)
+		block.ratio = clampf(float(wall.get("hp", 1.0)) / maxf(1.0, float(wall.get("max_hp", 1.0))), 0.0, 1.0)
+		block.flash = float(wall.get("flash", 0.0))
+		block.queue_redraw()
+	var gone: Array = []
+	for key in _blocks.keys():
+		if want.has(key):
+			continue
+		var old = _blocks[key]
+		if old != null and is_instance_valid(old) and old.has_method("collapse"):
+			old.collapse()
+		elif old != null and is_instance_valid(old):
+			old.queue_free()
+		gone.append(key)
+	for key in gone:
+		_blocks.erase(key)
+
+
+func _blizzard_of(skills) -> void:
+	if _blizzard == null or not is_instance_valid(_blizzard):
+		_blizzard = BlizzardFx.new()
+		add_child(_blizzard)
+	_blizzard.sync(skills)
 
 
 func _bolt_of(skills) -> void:
@@ -301,7 +321,7 @@ func _seat_lane(key: String, x0: float, x1: float, y: float, count: int) -> void
 
 
 func _owns_cast(id: String) -> bool:
-	return id == "fire_tornado" or id == "fire_length" or id == "fire_self" or id == "fire_burst" or id == "fire_dash" or id == "dark_ball" or id == "ex" or id == "ls" or id == "fz" or id == "en"
+	return id == "fire_tornado" or id == "fire_length" or id == "fire_self" or id == "fire_burst" or id == "fire_dash" or id == "blizzard" or id == "ice_castle" or id == "dark_ball" or id == "ex" or id == "ls" or id == "fz" or id == "en"
 
 
 func _element(kind: String) -> String:
