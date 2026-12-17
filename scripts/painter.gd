@@ -3687,78 +3687,75 @@ static func hero_grip(index: int) -> Dictionary:
 	}
 
 
-static func gear_reach(family: String, grip_reach: float) -> float:
-	# Long enough that the painted head of the wand, the bow, and the
-	# gem of the sword read during a normal hit. The fist stays the pivot.
+static func gear_reach(family: String, _grip_reach: float) -> float:
+	# Distance from the fist to the top of the weapon art, in the same
+	# pixels as the hero frame. The grip stays in the fist.
 	if family == "bow":
-		return 74.0
+		return 58.0
 	if family == "wand":
-		return 100.0
-	return maxf(grip_reach, 96.0)
+		return 73.0
+	return 85.0
 
 
 static func gear_pose(family: String, along: float) -> Vector2:
-	# x is the extra tilt. y is how far the weapon lifts, from 0 to 1.
-	# At rest the wand and the bow stand up and forward, the way the
-	# painted weapons are held, clear of the face. A normal hit raises
-	# them and then aims the head at the enemy.
-	if along < 0.0:
-		if family == "wand":
-			return Vector2(0.55, 0.0)
-		if family == "bow":
-			return Vector2(0.4, 0.0)
-		return Vector2.ZERO
+	# x is the attack progress passed through to the aim (-1 at rest).
+	# y stays 0 so the grip is not lifted out of the fist.
+	if family == "" or along < 0.0:
+		return Vector2(-1.0, 0.0)
+	return Vector2(along, 0.0)
+
+
+static func _hold_pivot(family: String) -> Vector2:
+	# Measured on the painted art. The sword gem, the wand shaft, and
+	# the bow riser. Local -Y is the blade, the ornament, and the upper limb.
+	if family == "sword":
+		return Vector2(137.0, 763.0)
 	if family == "wand":
-		if along < 0.35:
-			var u := along / 0.35
-			return Vector2(lerpf(0.55, 0.2, u), lerpf(0.0, 0.35, u))
-		if along < 0.72:
-			var u2 := (along - 0.35) / 0.37
-			return Vector2(lerpf(0.2, 1.15, u2), lerpf(0.35, 0.05, u2))
-		var u3 := clampf((along - 0.72) / 0.28, 0.0, 1.0)
-		return Vector2(lerpf(1.15, 0.55, u3), lerpf(0.05, 0.0, u3))
-	if family == "bow":
-		if along < 0.35:
-			var rise := along / 0.35
-			return Vector2(lerpf(0.4, 0.1, rise), lerpf(0.0, 0.4, rise))
-		if along < 0.72:
-			var loose := (along - 0.35) / 0.37
-			return Vector2(lerpf(0.1, 1.25, loose), lerpf(0.4, 0.05, loose))
-		var back := clampf((along - 0.72) / 0.28, 0.0, 1.0)
-		return Vector2(lerpf(1.25, 0.4, back), lerpf(0.05, 0.0, back))
-	return Vector2.ZERO
+		return Vector2(206.0, 800.0)
+	return Vector2(214.0, 490.0)
 
 
-static func paint_equipped_weapon(ci: CanvasItem, family: String, element: String, hand: Vector2, direction: Vector2, reach: float, tilt: float = 0.0) -> void:
+static func _hold_aim(family: String, direction: Vector2, along: float) -> float:
+	var arm := direction.angle()
+	if family == "sword":
+		return arm
+	if family == "wand":
+		var cock := 0.55
+		if along >= 0.0:
+			cock = lerpf(0.55, 0.10, clampf(along, 0.0, 1.0))
+		return arm - cock
+	# The bow stands in the fist on every frame. Turning it with the arm
+	# lays the string across the body.
+	return -PI * 0.5
+
+
+static func paint_equipped_weapon(ci: CanvasItem, family: String, element: String, hand: Vector2, direction: Vector2, reach: float, tilt: float = -1.0) -> void:
 	var tex: Texture2D = null
-	var grip_y := 738.0
-	# The sword follows the swing. A wand or a bow stays upright until its
-	# own attack tilt turns it. The body mirror aims that turn at the enemy.
-	var ang := 0.0
 	if family == "sword":
 		tex = _blade_art(element)
-		grip_y = _blade_grip(element)
-		ang = direction.angle() + PI * 0.5 + tilt
 	elif family == "wand":
 		tex = _wand_art(element)
-		grip_y = _wand_grip()
-		ang = tilt
 	elif family == "bow":
 		tex = _bow_art(element)
-		grip_y = _bow_grip()
-		ang = tilt
 	else:
 		return
 	if tex == null:
 		return
-	var unit := reach / maxf(grip_y, 1.0)
+	var pivot := _hold_pivot(family)
+	var aim := _hold_aim(family, direction, tilt)
+	var unit := reach / maxf(pivot.y, 1.0)
+	var ang := aim + PI * 0.5
 	var turn_c := cos(ang)
 	var turn_s := sin(ang)
-	var top := -grip_y * unit
-	var bottom := (float(tex.get_height()) - grip_y) * unit
-	var half := float(tex.get_width()) * unit * 0.5
+	var wide := float(tex.get_width())
+	var tall := float(tex.get_height())
+	var locals: Array[Vector2] = [
+		Vector2(-pivot.x, -pivot.y) * unit,
+		Vector2(wide - pivot.x, -pivot.y) * unit,
+		Vector2(wide - pivot.x, tall - pivot.y) * unit,
+		Vector2(-pivot.x, tall - pivot.y) * unit,
+	]
 	var corners := PackedVector2Array()
-	var locals: Array[Vector2] = [Vector2(-half, top), Vector2(half, top), Vector2(half, bottom), Vector2(-half, bottom)]
 	for local in locals:
 		corners.append(hand + Vector2(local.x * turn_c - local.y * turn_s, local.x * turn_s + local.y * turn_c))
 	var white := Color(1, 1, 1, 1)
@@ -3970,15 +3967,17 @@ static func _paint_hero_bare(ci: CanvasItem, slot: int) -> void:
 
 
 static func _paint_hero_weapon(ci: CanvasItem, slot: int, item: Dictionary) -> void:
-	var grip: Dictionary = hero_grip(clampi(slot, 0, 7))
-	var place := _hero_art_place(HERO_BARE[0])
+	var at_slot := clampi(slot, 0, 7)
+	var grip: Dictionary = hero_grip(at_slot)
+	var tex: Texture2D = HERO_BARE[at_slot]
+	var place := _hero_art_place(tex)
 	var px := place.size.y / 380.0
 	var hand: Vector2 = place.position + grip["at"] * px
 	var family := str(item.get("family", ""))
 	var reach := gear_reach(family, float(grip["reach"]))
 	var carry := gear_pose(family, -1.0)
-	hand += Vector2(carry.y * 10.0, -48.0 * carry.y) * px
 	paint_equipped_weapon(ci, family, str(item.get("element", "")), hand, grip["dir"], reach * px, carry.x)
+	_cover_hero_fist(ci, tex, grip["at"])
 
 
 static func _paint_hero_back(ci: CanvasItem, slot: int, item: Dictionary) -> void:
@@ -3987,7 +3986,51 @@ static func _paint_hero_back(ci: CanvasItem, slot: int, item: Dictionary) -> voi
 	var at: Vector2 = place.position + hero_back(slot) * px
 	var family := str(item.get("family", ""))
 	var reach := 42.0 if family == "sword" else 30.0
-	paint_equipped_weapon(ci, family, str(item.get("element", "")), at, Vector2(-0.18, -0.98), reach * px)
+	paint_equipped_weapon(ci, family, str(item.get("element", "")), at, Vector2(-0.18, -0.98), reach * px, -1.0)
+
+
+static var _fist_stamps: Dictionary = {}
+
+
+static func _cover_hero_fist(ci: CanvasItem, tex: Texture2D, hand: Vector2) -> void:
+	# The weapon is drawn in front of the body. Put the glove back on top
+	# of the grip so the fist closes around it.
+	if tex == null:
+		return
+	var key := "%s:%d:%d" % [tex.resource_path, int(hand.x), int(hand.y)]
+	var found: Variant = _fist_stamps.get(key, null)
+	var stamp: Texture2D = found if found is Texture2D else null
+	if stamp == null:
+		var img := tex.get_image()
+		if img == null:
+			return
+		var out := Image.create(img.get_width(), img.get_height(), true, Image.FORMAT_RGBA8)
+		var rad := 18
+		var x0 := int(hand.x) - rad
+		var y0 := int(hand.y) - rad
+		var x1 := int(hand.x) + rad
+		var y1 := int(hand.y) + rad
+		for y in range(y0, y1 + 1):
+			for x in range(x0, x1 + 1):
+				if x < 0 or y < 0 or x >= img.get_width() or y >= img.get_height():
+					continue
+				if Vector2(float(x), float(y)).distance_to(hand) > float(rad):
+					continue
+				var c := img.get_pixel(x, y)
+				if not _fist_pixel(c):
+					continue
+				out.set_pixel(x, y, c)
+		stamp = ImageTexture.create_from_image(out)
+		_fist_stamps[key] = stamp
+	ci.draw_texture_rect(stamp, _hero_art_place(tex), false)
+
+
+static func _fist_pixel(c: Color) -> bool:
+	if c.a < 0.45:
+		return false
+	var skin := c.r > 0.58 and c.g > 0.42 and c.b > 0.30 and c.r > c.b
+	var leather := c.r > 0.26 and c.r < 0.80 and c.g > 0.08 and c.g < 0.48 and c.b < 0.34 and c.r > c.g + 0.06
+	return skin or leather
 
 
 static func _torso(ci: CanvasItem, chest: Vector2, cloth: Color, trim: Color, faction: String) -> void:

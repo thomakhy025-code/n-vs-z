@@ -97,6 +97,7 @@ var _fire: Node2D = null
 var _body: Sprite2D = null
 var _held: HeldBlade = null
 var _stowed: HeldBlade = null
+var _fist: Sprite2D = null
 var _flash_mat: ShaderMaterial = null
 var _sheet: Texture2D = null
 var _sheet_key: String = ""
@@ -1023,6 +1024,15 @@ func _build_picture() -> void:
 	_held.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_held.visible = false
 	add_child(_held)
+	_fist = Sprite2D.new()
+	_fist.centered = false
+	_fist.z_index = 2
+	_fist.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_fist.visible = false
+	var fist_mat := ShaderMaterial.new()
+	fist_mat.shader = load("res://shaders/fist_cover.gdshader")
+	_fist.material = fist_mat
+	add_child(_fist)
 	_stowed = HeldBlade.new()
 	_stowed.stowed = true
 	_stowed.z_index = 0
@@ -1306,6 +1316,8 @@ func _sync_body() -> void:
 	else:
 		if _held != null:
 			_held.visible = false
+		if _fist != null:
+			_fist.visible = false
 		if _stowed != null:
 			_stowed.visible = false
 
@@ -1518,6 +1530,8 @@ func _sync_held_blade() -> void:
 		pose_u = 1.0 - clampf(act, 0.0, 1.0)
 	if (item.is_empty() and ice.is_empty()) or _show_baked_sword():
 		_held.visible = false
+		if _fist != null:
+			_fist.visible = false
 	else:
 		var at: Vector2 = grip["at"]
 		var family := str(item.get("family", ""))
@@ -1535,6 +1549,17 @@ func _sync_held_blade() -> void:
 		_held.modulate = _body.modulate
 		_held.visible = true
 		_held.queue_redraw()
+		if _fist != null:
+			_fist.texture = _body.texture
+			_fist.offset = _body.offset
+			_fist.position = _body.position
+			_fist.scale = _body.scale
+			_fist.modulate = _body.modulate
+			var fist_mat := _fist.material as ShaderMaterial
+			if fist_mat != null:
+				fist_mat.set_shader_parameter("hand_px", at)
+				fist_mat.set_shader_parameter("radius", 18.0)
+			_fist.visible = true
 	if _stowed == null:
 		return
 	if back.is_empty():
