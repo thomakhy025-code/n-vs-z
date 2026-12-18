@@ -2144,6 +2144,75 @@ static func _paint_depth_band(ci: CanvasItem, a: Vector2, b: Vector2, c: Vector2
 	ci.draw_line(prev + dir * 4.0, prev + dir * 11.0, Color(ink.r, ink.g, ink.b, fade), 0.9)
 
 
+static func paint_night_slash(ci: CanvasItem, impact: Vector2, facing: float, step: int, life: float, ink: Color) -> void:
+	# One crescent for this strike. The five shapes are the combo in the
+	# slash reel: a cross stab, a rising cut, a falling cut, a long
+	# horizontal cut, and one spin. Nothing else is drawn on that swing.
+	if life <= 0.02:
+		return
+	var flip := 1.0 if facing >= 0.0 else -1.0
+	var head := clampf(life * 1.35, 0.16, 1.0)
+	var fade := clampf(life, 0.0, 1.0)
+	var hit := clampi(step, 0, 4)
+	if hit == 0:
+		_night_stab(ci, flip, head, fade, ink)
+		return
+	if hit == 4:
+		_night_spin(ci, flip, head, fade, ink)
+		return
+	var far_pt := Vector2(10.0, 10.0)
+	var bend := Vector2(70.0, -16.0)
+	var near_pt := Vector2(6.0, -84.0)
+	var near_w := 8.0
+	if hit == 2:
+		far_pt = Vector2(-6.0, -88.0)
+		bend = Vector2(64.0, -20.0)
+		near_pt = Vector2(28.0, 18.0)
+		near_w = 8.5
+	elif hit == 3:
+		far_pt = Vector2(-30.0, -48.0)
+		bend = Vector2(36.0, 6.0)
+		near_pt = Vector2(96.0, -10.0)
+		near_w = 7.5
+	if impact.length() > 24.0:
+		near_pt = near_pt.lerp(Vector2(impact.x * flip, impact.y), 0.1)
+	_paint_depth_band(ci, far_pt, bend, near_pt, flip, 2.4, near_w, head, fade, ink)
+
+
+static func _night_stab(ci: CanvasItem, flip: float, head: float, fade: float, ink: Color) -> void:
+	var tail := Vector2(-6.0 * flip, -32.0)
+	var tip := Vector2(58.0 * flip, -12.0)
+	var at := tail.lerp(tip, head)
+	var body := Color(ink.r, ink.g, ink.b, fade)
+	var edge := Color(1.0, 1.0, 1.0, fade)
+	ci.draw_line(tail, at, body, 4.2)
+	ci.draw_line(tail, at, edge, 1.25)
+	if head < 0.66:
+		return
+	var arm := 13.0
+	ci.draw_line(Vector2(at.x - arm * flip, at.y - arm), Vector2(at.x + arm * flip, at.y + arm), body, 2.6)
+	ci.draw_line(Vector2(at.x - arm * flip, at.y + arm), Vector2(at.x + arm * flip, at.y - arm), body, 2.6)
+	ci.draw_line(Vector2(at.x - arm * flip, at.y - arm), Vector2(at.x + arm * flip, at.y + arm), edge, 1.05)
+	ci.draw_line(Vector2(at.x - arm * flip, at.y + arm), Vector2(at.x + arm * flip, at.y - arm), edge, 1.05)
+
+
+static func _night_spin(ci: CanvasItem, flip: float, head: float, fade: float, ink: Color) -> void:
+	var steps := 20
+	var shown := maxi(2, int(round(head * float(steps))))
+	var prev := Vector2.ZERO
+	var i := 0
+	while i <= shown:
+		var t := float(i) / float(steps)
+		var ang := 0.45 - t * 4.5
+		var p := Vector2(flip * (8.0 + cos(ang) * 48.0), -34.0 + sin(ang) * 46.0)
+		if i > 0:
+			var alpha := fade * (0.45 + 0.55 * t)
+			ci.draw_line(prev, p, Color(ink.r, ink.g, ink.b, alpha), lerpf(2.2, 7.4, t))
+			ci.draw_line(prev, p, Color(1.0, 1.0, 1.0, alpha), 1.3)
+		prev = p
+		i += 1
+
+
 static func _show_held(ci: CanvasItem, look: Dictionary, rear: Vector2, front: Vector2, tip: Vector2) -> void:
 	var item := _seat_item(look, "hand")
 	if item.is_empty():

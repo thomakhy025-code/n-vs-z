@@ -609,12 +609,39 @@ func _orb_color(element: String) -> Color:
 			return Color("f7fbff")
 
 
+func _sword_steps() -> int:
+	# The night coat plays the five strikes from the slash combo,
+	# one button each. Every other skin keeps the three-hit chain.
+	if str(look.get("dress", "")) == "night":
+		return 5
+	return 3
+
+
+func _night_hit_frame(hit: int, frame: int) -> int:
+	# One row is one strike. The frames stay on a single sword path:
+	# a thrust, a rising cut, a falling cut, a wide cut, then one spin.
+	var at := clampi(frame, 0, 3)
+	match clampi(hit, 0, 4):
+		0:
+			return int([8, 9, 10, 11][at])
+		1:
+			return int([15, 19, 16, 17][at])
+		2:
+			return int([17, 12, 13, 14][at])
+		3:
+			return int([8, 13, 10, 11][at])
+		_:
+			return int([10, 15, 17, 8][at])
+
+
 func _begin_sword() -> void:
 	sword_cd = 0.30
 	act = 1.0
 	act_hold = 0.0
 	winding = true
 	strike_sent = false
+	if combo_next < 0 or combo_next >= _sword_steps():
+		combo_next = 0
 	swing_hit = combo_next
 	if swing_hit == 0:
 		combo_paid = 0.0
@@ -636,7 +663,7 @@ func _land_combo() -> void:
 	var full := _sword_power(false)
 	combo_step = swing_hit
 	_sword_connect(swing_hit, full)
-	combo_next = (swing_hit + 1) % 3
+	combo_next = (swing_hit + 1) % _sword_steps()
 	combo_window = 2.0
 	if combo_next == 0:
 		combo_paid = 0.0
@@ -662,33 +689,33 @@ func _sword_connect(step: int, full: float) -> void:
 	slash_ink = _slash_color()
 	slash_on_target = false
 	slash_at = position + Vector2(facing * 34.0, -8.0)
+	var last := _sword_steps() - 1
 	var pitch := 1.08
 	var volume := -7.0
 	var shake := 0.28
-	if step == 1:
-		pitch = 0.98
-		volume = -5.0
-		shake = 0.55
-		act_hold = 0.06
-		slash = 0.2
-		if root_left <= 0.0:
-			position.x = clampf(position.x + facing * 28.0, min_x, max_x)
-	elif step >= 2:
+	act_hold = 0.05
+	slash = 0.18
+	if step == last and step != 0:
 		pitch = 0.82
 		volume = -2.0
 		shake = 1.25
 		act_hold = 0.08
 		slash = 0.26
-	else:
-		act_hold = 0.05
-		slash = 0.18
+	elif step != 0:
+		pitch = 0.98
+		volume = -5.0
+		shake = 0.55
+		act_hold = 0.06
+		slash = 0.2
+	if step == 1 and root_left <= 0.0:
+		position.x = clampf(position.x + facing * 28.0, min_x, max_x)
 	slash_full = slash
 	Sfx.play(Painter.hit_id("katana"), pitch, volume)
 	queue_redraw()
 	if battle != null:
 		battle.arm_strike(self, side)
 	var boosted := blaze > 0.0
-	if boosted and step == 2:
+	if boosted and step == _sword_steps() - 1:
 		var blaze_at = _combo_target()
 		if blaze_at != null:
 			slash_on_target = true
@@ -699,12 +726,23 @@ func _sword_connect(step: int, full: float) -> void:
 		_touch_flinch(step)
 	else:
 		var share := 0.2
-		if step == 1:
+		if _sword_steps() == 5:
+			if step == 1:
+				share = 0.16
+			elif step == 2:
+				share = 0.18
+			elif step == 3:
+				share = 0.20
+			elif step >= 4:
+				share = 0.32
+			else:
+				share = 0.14
+		elif step == 1:
 			share = 0.32
 		elif step >= 2:
 			share = 0.48
 		var chunk := full * share
-		if step >= 2:
+		if step == _sword_steps() - 1:
 			chunk = maxf(0.0, full - combo_paid)
 		combo_paid += chunk
 		_pay_chunk(chunk, step)
@@ -765,12 +803,12 @@ func _apply_stun(who, step: int) -> void:
 		return
 	var hurt_amt := 0.38
 	var flash_amt := 0.14
-	if step == 1:
-		hurt_amt = 0.8
-		flash_amt = 0.22
-	elif step >= 2:
+	if step == _sword_steps() - 1 and step != 0:
 		hurt_amt = 1.45
 		flash_amt = 0.4
+	elif step != 0:
+		hurt_amt = 0.8
+		flash_amt = 0.22
 	if "hurt" in who:
 		who.hurt = hurt_amt
 	if "flash" in who:
@@ -1209,6 +1247,8 @@ func _hero_frame_index() -> int:
 	if act > 0.0 and alive and pending_kind == "sword":
 		var u := 1.0 - clampf(act, 0.0, 1.0)
 		var frame := mini(3, int(u * 4.0))
+		if _hero_cloth() == "night":
+			return _night_hit_frame(swing_hit, frame)
 		return 8 + swing_hit * 4 + frame
 	# A bow stays in the forward hand, the way the archer and the firebow
 	# hold one. It does not drop back against the hip or lift over the head.
@@ -1308,7 +1348,13 @@ func _sync_body() -> void:
 	if alive and slash > 0.0:
 		surge = clampf(slash / maxf(slash_full, 0.01), 0.0, 1.0)
 		pos.x += facing * surge * 8.0
-		pos.y += surge * (5.0 if slash_side >= 2 else 3.0)
+		pos.y += surge * (5.0 if slash_side == _sword_steps() - 1 else 3.0)
+	if alive and winding and pending_kind == "sword" and act > 0.0 and _hero_cloth() == "night":
+		var along := 1.0 - clampf(act, 0.0, 1.0)
+		if swing_hit == 3:
+			pos.x += facing * along * 12.0
+		elif swing_hit == 0:
+			pos.x += facing * along * 5.0
 	if zap_t > 0.02 and alive:
 		pos.x += sin(bob_time * 74.0) * 2.6
 		pos.y += cos(bob_time * 57.0) * 1.8
@@ -1505,6 +1551,9 @@ func _paint_slash(ci: CanvasItem) -> void:
 	if fading and slash_on_target:
 		impact = to_local(slash_at) + Vector2(0.0, -18.0)
 	var element := str(look.get("element", ""))
+	if _hero_cloth() == "night":
+		Painter.paint_night_slash(ci, impact, facing, step, life, _slash_color())
+		return
 	if Painter.paint_sword_trait(ci, impact, facing, step, life, element):
 		return
 	Painter.paint_outward_slash(ci, impact, facing, step, life, _slash_color())
