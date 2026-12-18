@@ -1795,11 +1795,7 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 			var plain_cell := action_cell(plain_u, plain_family, plain_swing)
 			_paint_sheet_cell(ci, PLAIN_ACT, plain_cell, action_grip("plain", plain_cell.x, plain_cell.y), plain_item)
 		else:
-			var plain_col := 0
-			if phase == "march":
-				var plain_stride := fposmod(clock * 8.0, TAU) / TAU
-				plain_col = clampi(int(plain_stride * 4.0), 0, 3)
-			_paint_sheet_cell(ci, PLAIN_MOVE, Vector2i(plain_col, 0), plain_move_grip(plain_col), plain_item)
+			_paint_sheet_cell(ci, PLAIN_IDLE, Vector2i(0, 0), plain_idle_grip(), plain_item)
 		_tilt = 0.0
 		return
 	if paint == "hero" and worn == "night":
@@ -4260,106 +4256,13 @@ static func _hero_art_place(tex: Texture2D) -> Rect2:
 	return Rect2(origin, Vector2(dest_w, dest_h))
 
 
-const PlainModel = preload("res://scripts/plain_model.gd")
-const PLAIN_WALK: Texture2D = preload("res://art/hero/plain/walk.png")
-const PLAIN_FIGHT: Texture2D = preload("res://art/hero/plain/fight.png")
 const NIGHT_COAT: Texture2D = preload("res://art/hero/night/coat.png")
 const NIGHT_COAT_BARE: Texture2D = preload("res://art/hero/night/coat_bare.png")
 const PLAIN_ACT: Texture2D = preload("res://art/hero/plain/act.png")
+const PLAIN_IDLE: Texture2D = preload("res://art/hero/plain/idle.png")
 const SCHOOL_ACT: Texture2D = preload("res://art/hero/school/act.png")
 const SCHOOL_MOVE: Texture2D = preload("res://art/hero/school/move.png")
-const PLAIN_MOVE: Texture2D = preload("res://art/hero/plain/move.png")
 const SHEET_ACT: Texture2D = preload("res://art/hero/sheet/act.png")
-
-
-static func paint_plain_hero(ci: CanvasItem, phase: String, clock: float, act_u: float, attack: String, swing: int, family: String, element: String, origin: Vector2, view: float, ice_phase: String, ice_t: float) -> void:
-	var foot := origin + Vector2(190.0, 346.0) * view
-	_ellipse(ci, foot + Vector2(0.0, 3.0 * view), 18.0 * view, 4.2 * view, Color(0, 0, 0, 0.28))
-	if phase == "march":
-		_paint_plain_walk(ci, foot, clock, view)
-		return
-	if phase == "act" and (attack == "sword" or attack == "bow" or attack == "wand") and ice_phase == "":
-		var struck := action_cell(act_u, attack, swing)
-		var grip := action_grip("plain", struck.x, struck.y)
-		var item := {"family": family, "element": element}
-		_paint_sheet_cell(ci, PLAIN_ACT, struck, grip, item)
-		return
-	var pose := PlainModel.pose_of(phase, clock, act_u, attack, swing, family)
-	PlainModel.paint_under(ci, pose, origin, view)
-	var grip: Dictionary = PlainModel.fist_of(pose, origin, view)
-	var at: Vector2 = grip["at"]
-	var direction: Vector2 = grip["dir"]
-	if ice_phase != "":
-		paint_ice_skill(ci, at, direction, ice_phase, ice_t)
-	elif family == "sword" or family == "wand" or family == "bow":
-		var along := -1.0
-		if attack == family:
-			along = clampf(act_u, 0.0, 1.0)
-		var span := float(grip.get("span", 1.0))
-		if family == "bow":
-			span = float(grip.get("up_span", 1.0))
-		var reach := gear_reach(family, 0.0) * view * span
-		paint_equipped_weapon(ci, family, element, at, direction, reach, along)
-	PlainModel.paint_hands(ci, pose, origin, view)
-
-
-static func _paint_plain_walk(ci: CanvasItem, foot: Vector2, clock: float, view: float) -> void:
-	# The sheet faces left. The cell is pinned on its foot point and flipped
-	# so he walks toward the enemy, the same way the rest of the skin faces.
-	var frame := int(fposmod(clock * 12.25, 25.0))
-	var col := frame % 5
-	var row := int(frame / 5.0)
-	var scale := view * (163.0 / 230.0)
-	var cell := 256.0 * scale
-	var pivot := Vector2(128.0, 245.76) * scale
-	var corner := foot - pivot
-	var u0 := float(col) / 5.0
-	var v0 := float(row) / 5.0
-	var du := 0.2
-	var corners := PackedVector2Array([
-		corner,
-		corner + Vector2(cell, 0.0),
-		corner + Vector2(cell, cell),
-		corner + Vector2(0.0, cell),
-	])
-	var uvs := PackedVector2Array([
-		Vector2(u0 + du, v0),
-		Vector2(u0, v0),
-		Vector2(u0, v0 + du),
-		Vector2(u0 + du, v0 + du),
-	])
-	var white := Color(1, 1, 1, 1)
-	ci.draw_polygon(corners, PackedColorArray([white, white, white, white]), uvs, PLAIN_WALK)
-
-
-static func _paint_plain_fight(ci: CanvasItem, foot: Vector2, act_u: float, swing: int, view: float) -> void:
-	# Same kind of sheet as the walk: one row is one strike, four pictures,
-	# played once across this swing. The sheet faces left and is flipped
-	# so the cut goes toward the enemy.
-	var col := mini(3, int(clampf(act_u, 0.0, 0.999) * 4.0))
-	var row := clampi(swing, 0, 2)
-	var scale := view * (163.0 / 162.0)
-	var cell := 320.0 * scale
-	var pivot := Vector2(200.0, 292.0) * scale
-	var corner := foot - pivot
-	var u0 := float(col) / 4.0
-	var v0 := float(row) / 3.0
-	var du := 0.25
-	var dv := 1.0 / 3.0
-	var corners := PackedVector2Array([
-		corner,
-		corner + Vector2(cell, 0.0),
-		corner + Vector2(cell, cell),
-		corner + Vector2(0.0, cell),
-	])
-	var uvs := PackedVector2Array([
-		Vector2(u0 + du, v0),
-		Vector2(u0, v0),
-		Vector2(u0, v0 + dv),
-		Vector2(u0 + du, v0 + dv),
-	])
-	var white := Color(1, 1, 1, 1)
-	ci.draw_polygon(corners, PackedColorArray([white, white, white, white]), uvs, PLAIN_FIGHT)
 
 
 # One grip per night-coat cell: hand x, hand y, and the weapon axis.
@@ -4501,11 +4404,6 @@ static func action_grip(cloth: String, col: int, row: int) -> Dictionary:
 	}
 
 
-static var PLAIN_MOVE_GRIP := PackedFloat32Array([
-	238.0, 302.0, 0.4030, 0.9152, 242.0, 301.0, 0.4904, 0.8715, 242.0, 300.0, 0.4842, 0.8750, 240.0, 301.0, 0.4241, 0.9056,
-])
-
-
 static func school_move_grip(col: int) -> Dictionary:
 	var i := clampi(col, 0, 3) * 4
 	return {
@@ -4515,11 +4413,10 @@ static func school_move_grip(col: int) -> Dictionary:
 	}
 
 
-static func plain_move_grip(col: int) -> Dictionary:
-	var i := clampi(col, 0, 3) * 4
+static func plain_idle_grip() -> Dictionary:
 	return {
-		"at": Vector2(PLAIN_MOVE_GRIP[i], PLAIN_MOVE_GRIP[i + 1]),
-		"dir": Vector2(PLAIN_MOVE_GRIP[i + 2], PLAIN_MOVE_GRIP[i + 3]),
+		"at": Vector2(231.0, 289.0),
+		"dir": Vector2(0.2481, 0.9687),
 		"reach": 0.0,
 	}
 

@@ -95,7 +95,6 @@ var blaze_clock: float = 0.0
 var blaze_factor: float = 1.0
 var _fire: Node2D = null
 var _body: Sprite2D = null
-var _plain: PlainDraw = null
 var _held: HeldBlade = null
 var _stowed: HeldBlade = null
 var _fist: Sprite2D = null
@@ -1366,10 +1365,8 @@ func _sync_body() -> void:
 	var posed := _painted_hero() and (cloth == "plain" or cloth == "school")
 	if posed or (action and cloth == "sheet"):
 		_body.visible = true
-		if _plain != null:
-			_plain.visible = false
-		var act_tex: Texture2D = Painter.PLAIN_MOVE if cloth == "plain" else Painter.SCHOOL_MOVE
-		var cell := Vector2i(_school_move_col(), 0)
+		var act_tex: Texture2D = Painter.PLAIN_IDLE if cloth == "plain" else Painter.SCHOOL_MOVE
+		var cell := Vector2i(0, 0) if cloth == "plain" else Vector2i(_school_move_col(), 0)
 		if action:
 			act_tex = Painter.action_tex(cloth)
 			cell = _action_cell()
@@ -1384,8 +1381,6 @@ func _sync_body() -> void:
 		_slot = -1
 	elif _painted_hero() and cloth == "night":
 		_body.visible = true
-		if _plain != null:
-			_plain.visible = false
 		var night_tex: Texture2D = Painter.NIGHT_COAT if _show_baked_sword() else Painter.NIGHT_COAT_BARE
 		if _body.texture != night_tex:
 			_body.texture = night_tex
@@ -1399,8 +1394,6 @@ func _sync_body() -> void:
 		_slot = -1
 	elif _painted_hero():
 		_body.visible = true
-		if _plain != null:
-			_plain.visible = false
 		_body.region_enabled = false
 		_body.offset = Vector2(-190.0, -304.286)
 		var frame_tex := _paint_tex()
@@ -1410,8 +1403,6 @@ func _sync_body() -> void:
 		_slot = -1
 	else:
 		_body.visible = true
-		if _plain != null:
-			_plain.visible = false
 		if not _body.region_enabled:
 			_body.region_enabled = true
 			_body.offset = FrameBake.offset()
@@ -1494,58 +1485,6 @@ func _sync_body() -> void:
 			_fist.visible = false
 		if _stowed != null:
 			_stowed.visible = false
-
-
-func _sync_plain(pos: Vector2, scl: Vector2, tint: Color) -> void:
-	if _plain == null:
-		_plain = PlainDraw.new()
-		_plain.z_index = 1
-		_plain.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		add_child(_plain)
-	if _held != null:
-		_held.visible = false
-	if _fist != null:
-		_fist.visible = false
-	if _stowed != null:
-		_stowed.visible = false
-	_plain.visible = true
-	_plain.position = pos
-	_plain.scale = scl
-	if flash > 0.04:
-		var wash := clampf((flash - 0.02) / 0.1, 0.0, 1.0)
-		tint = tint.lerp(Color(1.6, 1.6, 1.6, 1.0), wash)
-	_plain.modulate = tint
-	var phase := "idle"
-	var act_u := 0.0
-	var attack := ""
-	if not alive:
-		phase = "fall"
-		act_u = clampf(1.0 - down_timer / RESPAWN, 0.0, 1.0)
-	elif hurt > 0.0 and act <= 0.0:
-		phase = "hurt"
-	elif act > 0.0 and alive:
-		phase = "act"
-		act_u = 1.0 - clampf(act, 0.0, 1.0)
-		if pending_kind == "shoot":
-			attack = "bow"
-		elif pending_kind == "cast":
-			attack = "wand"
-		else:
-			attack = "sword"
-	elif stepping and alive:
-		phase = "march"
-	var item := Painter._seat_item(look, "hand")
-	var ice := _ice_blade_view()
-	_plain.phase = phase
-	_plain.clock = bob_time
-	_plain.act_u = act_u
-	_plain.attack = attack
-	_plain.swing = swing_hit
-	_plain.family = str(item.get("family", ""))
-	_plain.element = str(item.get("element", ""))
-	_plain.ice_phase = str(ice.get("phase", ""))
-	_plain.ice_t = float(ice.get("t", 0.0))
-	_plain.queue_redraw()
 
 
 func _sync_overlays() -> void:
@@ -1762,7 +1701,7 @@ func _sync_held_blade() -> void:
 		var struck := _action_cell()
 		grip = Painter.action_grip(cloth, struck.x, struck.y)
 	elif cloth == "plain":
-		grip = Painter.plain_move_grip(_school_move_col())
+		grip = Painter.plain_idle_grip()
 	elif school:
 		grip = Painter.school_move_grip(_school_move_col())
 	var posing := ""
@@ -1811,23 +1750,6 @@ func _sync_held_blade() -> void:
 			_fist.visible = true
 	if _stowed != null:
 		_stowed.visible = false
-
-
-class PlainDraw extends Node2D:
-	const Painter = preload("res://scripts/painter.gd")
-
-	var phase: String = "idle"
-	var clock: float = 0.0
-	var act_u: float = 0.0
-	var attack: String = ""
-	var swing: int = 0
-	var family: String = ""
-	var element: String = ""
-	var ice_phase: String = ""
-	var ice_t: float = 0.0
-
-	func _draw() -> void:
-		Painter.paint_plain_hero(self, phase, clock, act_u, attack, swing, family, element, Vector2(-190.0, -304.286), 1.0, ice_phase, ice_t)
 
 
 class HeldBlade extends Node2D:

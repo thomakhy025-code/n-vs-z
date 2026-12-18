@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bg30g0sso8hxc"
-path="res://.godot/imported/side_chest.png-6d7121dbfa0c399f15d8aefac5cb0c06.ctex"
+uid="uid://bw6tklnsoqj8u"
+path="res://.godot/imported/idle.png-03c6e0d1f47243dded467ea2069395e9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/hero/plain/side_chest.png"
-dest_files=["res://.godot/imported/side_chest.png-6d7121dbfa0c399f15d8aefac5cb0c06.ctex"]
+source_file="res://art/hero/plain/idle.png"
+dest_files=["res://.godot/imported/idle.png-03c6e0d1f47243dded467ea2069395e9.ctex"]
 
 [params]
 
