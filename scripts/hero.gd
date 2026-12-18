@@ -1303,9 +1303,15 @@ func _hero_frame_index() -> int:
 
 
 func _show_baked_sword() -> bool:
-	# The night coat sheet already holds the sword, the bow, or the wand.
+	# The night coat portrait is the fire sword. Any other element, and the
+	# bow and the wand, use that same pose with the weapon drawn on top.
 	if _hero_cloth() == "night":
-		return true
+		if not _ice_blade_view().is_empty():
+			return false
+		var worn: Dictionary = Painter._seat_item(look, "hand")
+		if worn.is_empty():
+			return true
+		return str(worn.get("family", "")) == "sword" and str(worn.get("element", "")) == "fire"
 	# The fire sword is part of the illustrated frame, the same way the new skin draws it.
 	if not _ice_blade_view().is_empty():
 		return false
@@ -1330,8 +1336,9 @@ func _sync_body() -> void:
 		_body.visible = true
 		if _plain != null:
 			_plain.visible = false
-		if _body.texture != Painter.NIGHT_COAT:
-			_body.texture = Painter.NIGHT_COAT
+		var night_tex: Texture2D = Painter.NIGHT_COAT if _show_baked_sword() else Painter.NIGHT_COAT_BARE
+		if _body.texture != night_tex:
+			_body.texture = night_tex
 		_body.region_enabled = true
 		_body.offset = Vector2(-190.0, -304.286)
 		var cell := _night_sheet_cell()
@@ -1699,10 +1706,15 @@ func _sync_held_blade() -> void:
 	var ice := _ice_blade_view()
 	var item := Painter._seat_item(look, "hand")
 	var frame := _hero_frame_index()
+	var night := _hero_cloth() == "night"
 	var grip: Dictionary = Painter.hero_grip(frame)
+	if night:
+		var cell := _night_sheet_cell()
+		grip = Painter.night_grip(cell.x, cell.y)
 	var posing := ""
 	var pose_u := -1.0
-	if act > 0.0 and (act_tool == "wand" or act_tool == "bow"):
+	# The night sheet already poses the arm. The weapon follows that picture.
+	if not night and act > 0.0 and (act_tool == "wand" or act_tool == "bow"):
 		posing = act_tool
 		pose_u = 1.0 - clampf(act, 0.0, 1.0)
 	if (item.is_empty() and ice.is_empty()) or _show_baked_sword():
@@ -1729,6 +1741,8 @@ func _sync_held_blade() -> void:
 		if _fist != null:
 			_fist.texture = _body.texture
 			_fist.offset = _body.offset
+			_fist.region_enabled = _body.region_enabled
+			_fist.region_rect = _body.region_rect
 			_fist.position = _body.position
 			_fist.scale = _body.scale
 			_fist.modulate = _body.modulate
@@ -1736,6 +1750,10 @@ func _sync_held_blade() -> void:
 			if fist_mat != null:
 				fist_mat.set_shader_parameter("hand_px", at)
 				fist_mat.set_shader_parameter("radius", 18.0)
+				var region := Vector2.ZERO
+				if _body.region_enabled:
+					region = _body.region_rect.size
+				fist_mat.set_shader_parameter("region_size", region)
 			_fist.visible = true
 	if _stowed != null:
 		_stowed.visible = false

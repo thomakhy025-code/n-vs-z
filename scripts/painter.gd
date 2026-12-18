@@ -1819,7 +1819,7 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		if phase == "act":
 			night_u = (float(beat) + t) / 4.0
 			night_swing = int(fmod(clock, 11.0) / 2.2)
-		_paint_night_coat(ci, phase, clock, night_u, night_family, night_swing)
+		_paint_night_coat(ci, phase, clock, night_u, night_family, night_swing, night_item)
 		_tilt = 0.0
 		return
 	if paint == "hero" and (worn == "" or worn == "school" or worn == "night"):
@@ -4242,6 +4242,7 @@ const PlainModel = preload("res://scripts/plain_model.gd")
 const PLAIN_WALK: Texture2D = preload("res://art/hero/plain/walk.png")
 const PLAIN_FIGHT: Texture2D = preload("res://art/hero/plain/fight.png")
 const NIGHT_COAT: Texture2D = preload("res://art/hero/night/coat.png")
+const NIGHT_COAT_BARE: Texture2D = preload("res://art/hero/night/coat_bare.png")
 
 
 static func paint_plain_hero(ci: CanvasItem, phase: String, clock: float, act_u: float, attack: String, swing: int, family: String, element: String, origin: Vector2, view: float, ice_phase: String, ice_t: float) -> void:
@@ -4331,6 +4332,31 @@ static func _paint_plain_fight(ci: CanvasItem, foot: Vector2, act_u: float, swin
 	ci.draw_polygon(corners, PackedColorArray([white, white, white, white]), uvs, PLAIN_FIGHT)
 
 
+# One grip per night-coat cell: hand x, hand y, and the weapon axis.
+# Rows follow the sheet. The bow stands upright, so its axis is unused.
+static var NIGHT_GRIP := PackedFloat32Array([
+	154.0, 272.0, -0.3554, -0.9347, 155.0, 272.0, -0.3807, -0.9247, 156.0, 271.0, -0.3760, -0.9266, 156.0, 271.0, -0.3599, -0.9330,
+	250.2, 281.0, 0.0000, -1.0000, 253.7, 261.0, 0.0000, -1.0000, 238.7, 301.8, 0.0000, -1.0000, 253.6, 261.7, 0.0000, -1.0000,
+	214.0, 279.0, 0.4903, -0.8716, 211.0, 277.0, 0.4930, -0.8700, 214.0, 279.0, 0.4903, -0.8716, 211.0, 277.0, 0.4930, -0.8700,
+	167.0, 224.0, -0.4119, 0.9112, 111.0, 262.0, 0.8708, -0.4916, 289.0, 260.0, 0.9975, 0.0712, 110.0, 277.0, 0.8559, 0.5171,
+	258.0, 269.0, 0.0434, 0.9991, 234.0, 277.0, 0.7198, -0.6941, 193.0, 240.0, 0.4027, -0.9153, 240.0, 283.0, 0.7223, -0.6916,
+	219.0, 260.0, 0.3690, -0.9294, 136.0, 296.0, 0.8524, 0.5228, 269.0, 275.0, -0.1833, 0.9831, 268.0, 273.0, -0.0392, 0.9992,
+	178.0, 284.0, -0.8367, -0.5477, 203.0, 260.0, 0.9998, 0.0179, 241.0, 271.0, 0.9892, 0.1465, 204.0, 257.0, 0.9883, 0.1527,
+	166.0, 277.0, -0.4685, -0.8835, 272.0, 256.0, 0.7465, -0.6654, 275.0, 279.0, 0.8381, 0.5455, 254.0, 277.0, 0.9596, -0.2815,
+	134.0, 282.0, 0.0000, -1.0000, 309.3, 261.8, 0.0000, -1.0000, 137.7, 261.4, 0.0000, -1.0000, 299.2, 280.9, 0.0000, -1.0000,
+	219.0, 253.0, -0.2490, 0.9685, 233.0, 259.0, 0.4668, -0.8844, 228.0, 268.0, 0.8396, -0.5433, 231.0, 298.0, -0.5433, 0.8396,
+])
+
+
+static func night_grip(col: int, row: int) -> Dictionary:
+	var i := (clampi(row, 0, 9) * 4 + clampi(col, 0, 3)) * 4
+	return {
+		"at": Vector2(NIGHT_GRIP[i], NIGHT_GRIP[i + 1]),
+		"dir": Vector2(NIGHT_GRIP[i + 2], NIGHT_GRIP[i + 3]),
+		"reach": 0.0,
+	}
+
+
 static func night_coat_cell(phase: String, clock: float, act_u: float, family: String, swing: int) -> Vector2i:
 	# Rows: sword walk, bow walk, wand walk, five sword strikes, bow shot, wand cast.
 	var col := 0
@@ -4357,7 +4383,15 @@ static func night_coat_cell(phase: String, clock: float, act_u: float, family: S
 	return Vector2i(col, row)
 
 
-static func _paint_night_coat(ci: CanvasItem, phase: String, clock: float, act_u: float, family: String, swing: int) -> void:
+static func _night_portrait(item: Dictionary) -> bool:
+	# Empty hands and the fire sword keep the portrait. Every other weapon
+	# of the same type is drawn on the bare pose.
+	if item.is_empty():
+		return true
+	return str(item.get("family", "")) == "sword" and str(item.get("element", "")) == "fire"
+
+
+static func _paint_night_coat(ci: CanvasItem, phase: String, clock: float, act_u: float, family: String, swing: int, item: Dictionary) -> void:
 	var cell := night_coat_cell(phase, clock, act_u, family, swing)
 	var dest_h := 168.0
 	var dest_w := dest_h * (460.0 / 380.0)
@@ -4365,7 +4399,15 @@ static func _paint_night_coat(ci: CanvasItem, phase: String, clock: float, act_u
 	var origin := Vector2(0.0, 18.0) - feet
 	var place := Rect2(origin, Vector2(dest_w, dest_h))
 	var src := Rect2(float(cell.x) * 460.0, float(cell.y) * 380.0, 460.0, 380.0)
-	ci.draw_texture_rect_region(NIGHT_COAT, place, src)
+	var portrait := _night_portrait(item)
+	var sheet: Texture2D = NIGHT_COAT if portrait else NIGHT_COAT_BARE
+	ci.draw_texture_rect_region(sheet, place, src)
+	if portrait or family == "":
+		return
+	var grip := night_grip(cell.x, cell.y)
+	var px := dest_h / 380.0
+	var hand: Vector2 = place.position + grip["at"] * px
+	paint_equipped_weapon(ci, family, str(item.get("element", "")), hand, grip["dir"], gear_reach(family, 0.0) * px, -1.0)
 
 
 static func _paint_hero_cloth(ci: CanvasItem, slot: int, cloth: String, bare: bool) -> void:

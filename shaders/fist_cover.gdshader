@@ -6,9 +6,10 @@ render_mode unshaded;
 
 uniform vec2 hand_px = vec2(196.0, 308.0);
 uniform float radius = 18.0;
+uniform vec2 region_size = vec2(0.0);
 
 void fragment() {
-	vec2 px = UV / TEXTURE_PIXEL_SIZE;
+	vec2 px = region_size.x > 1.0 ? UV * region_size : UV / TEXTURE_PIXEL_SIZE;
 	if (distance(px, hand_px) > radius) {
 		discard;
 	}
