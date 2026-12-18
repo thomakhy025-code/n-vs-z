@@ -4156,12 +4156,16 @@ static func _hero_art_place(tex: Texture2D) -> Rect2:
 
 
 const PlainModel = preload("res://scripts/plain_model.gd")
+const PLAIN_WALK: Texture2D = preload("res://art/hero/plain/walk.png")
 
 
 static func paint_plain_hero(ci: CanvasItem, phase: String, clock: float, act_u: float, attack: String, swing: int, family: String, element: String, origin: Vector2, view: float, ice_phase: String, ice_t: float) -> void:
-	var pose := PlainModel.pose_of(phase, clock, act_u, attack, swing, family)
 	var foot := origin + Vector2(190.0, 346.0) * view
 	_ellipse(ci, foot + Vector2(0.0, 3.0 * view), 18.0 * view, 4.2 * view, Color(0, 0, 0, 0.28))
+	if phase == "march":
+		_paint_plain_walk(ci, foot, clock, view)
+		return
+	var pose := PlainModel.pose_of(phase, clock, act_u, attack, swing, family)
 	PlainModel.paint_under(ci, pose, origin, view)
 	var grip: Dictionary = PlainModel.fist_of(pose, origin, view)
 	var at: Vector2 = grip["at"]
@@ -4178,6 +4182,35 @@ static func paint_plain_hero(ci: CanvasItem, phase: String, clock: float, act_u:
 		var reach := gear_reach(family, 0.0) * view * span
 		paint_equipped_weapon(ci, family, element, at, direction, reach, along)
 	PlainModel.paint_hands(ci, pose, origin, view)
+
+
+static func _paint_plain_walk(ci: CanvasItem, foot: Vector2, clock: float, view: float) -> void:
+	# The sheet faces left. The cell is pinned on its foot point and flipped
+	# so he walks toward the enemy, the same way the rest of the skin faces.
+	var frame := int(fposmod(clock * 12.25, 25.0))
+	var col := frame % 5
+	var row := int(frame / 5.0)
+	var scale := view * (163.0 / 230.0)
+	var cell := 256.0 * scale
+	var pivot := Vector2(128.0, 245.76) * scale
+	var corner := foot - pivot
+	var u0 := float(col) / 5.0
+	var v0 := float(row) / 5.0
+	var du := 0.2
+	var corners := PackedVector2Array([
+		corner,
+		corner + Vector2(cell, 0.0),
+		corner + Vector2(cell, cell),
+		corner + Vector2(0.0, cell),
+	])
+	var uvs := PackedVector2Array([
+		Vector2(u0 + du, v0),
+		Vector2(u0, v0),
+		Vector2(u0, v0 + du),
+		Vector2(u0 + du, v0 + du),
+	])
+	var white := Color(1, 1, 1, 1)
+	ci.draw_polygon(corners, PackedColorArray([white, white, white, white]), uvs, PLAIN_WALK)
 
 
 static func _paint_hero_cloth(ci: CanvasItem, slot: int, cloth: String, bare: bool) -> void:
