@@ -1747,6 +1747,15 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	var weapon := str(pose.get("tool", look["weapon"]))
 	var paint := str(look.get("paint", ""))
 	var faction := str(look.get("faction", "ninja"))
+	# The worn weapon picks the action. A sword, a bow, and a wand do not share one swing.
+	if paint == "hero" and _fancy_dress(str(look.get("dress", ""))):
+		var worn_family := str(_seat_item(look, "hand").get("family", ""))
+		if worn_family == "bow":
+			weapon = "bow"
+		elif worn_family == "wand":
+			weapon = "staff"
+		elif worn_family == "sword":
+			weapon = "katana"
 	var cycle := _cycle_id(paint, weapon)
 	var motion := _motion(phase, t, clock, cycle, beat, str(pose.get("tale", "")))
 	var lean := float(motion["lean"])
@@ -1769,7 +1778,7 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	var worn := str(look.get("dress", ""))
 	var fancy := _fancy_dress(worn)
 	hold_gear = _holding(look)
-	var painted_hero := paint == "hero" and not bool(look.get("sheet", false)) and weapon != "bow" and fancy
+	var painted_hero := paint == "hero" and not bool(look.get("sheet", false)) and fancy
 	var uses_hero_art := paint == "hero" and worn == ""
 	if not painted_hero and not uses_hero_art:
 		_ellipse(ci, Vector2(lean * 0.2, 22.0), 16.0 + absf(step) * 3.0, 4.2, Color(0, 0, 0, 0.32))
@@ -1853,15 +1862,12 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 			return
 		var slot := _sword_slot(pose, phase, beat, clock)
 		var hand_item := _seat_item(look, "hand")
-		if str(hand_item.get("family", "")) == "bow":
+		var hand_family := str(hand_item.get("family", ""))
+		if hand_family == "bow" or hand_family == "wand":
 			slot = _bow_hand_slot(slot)
-		# The fire sword is drawn into the frame, the same way as the new skin.
-		# Every other weapon is the painted weapon art on the bare body.
-		var baked_sword: bool = str(hand_item.get("family", "")) == "sword" and str(hand_item.get("element", "")) == "fire"
-		if hand_item.is_empty() or baked_sword:
-			_paint_hero_cloth(ci, slot, outfit, false)
-		else:
-			_paint_hero_cloth(ci, slot, outfit, true)
+		# The picture has empty hands. The paper doll draws the element.
+		_paint_hero_cloth(ci, slot, outfit, true)
+		if not hand_item.is_empty():
 			_paint_hero_weapon(ci, slot, hand_item, outfit)
 		_tilt = 0.0
 		return
@@ -1903,14 +1909,24 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		_tilt = 0.0
 		return
 	if painted_hero:
+		# A dress keeps its mark. The fight is the sword, bow, or wand sheet,
+		# and the paper doll draws whichever element is worn.
 		_tilt = 0.0
-		if hold_gear:
-			_show_stowed(ci, look, chest)
 		_ellipse(ci, Vector2(0.0, 22.0), 16.0, 4.2, Color(0.12, 0.18, 0.1, 0.28))
-		_paint_hero_cloth(ci, _sword_slot(pose, phase, beat, clock), "sheet", false)
+		var dress_item := _seat_item(look, "hand")
+		var dress_family := str(dress_item.get("family", ""))
+		if phase == "act" and (dress_family == "sword" or dress_family == "bow" or dress_family == "wand"):
+			var dress_u := (float(beat) + t) / 4.0
+			var dress_cell := action_cell(dress_u, dress_family, 0)
+			_paint_sheet_cell(ci, SHEET_ACT, dress_cell, action_grip("sheet", dress_cell.x, dress_cell.y), dress_item)
+		else:
+			var dress_slot := _sword_slot(pose, phase, beat, clock)
+			if dress_family == "bow" or dress_family == "wand":
+				dress_slot = _bow_hand_slot(dress_slot)
+			_paint_hero_cloth(ci, dress_slot, "sheet", true)
+			if not dress_item.is_empty():
+				_paint_hero_weapon(ci, dress_slot, dress_item, "sheet")
 		_dress_mark(ci, worn)
-		_swing_ghost(ci, rear, tip, look, phase, beat)
-		_show_held(ci, look, rear, front, tip)
 		_tilt = 0.0
 		return
 	_back(ci, chest, faction, weapon, cloth, trim, bool(look.get("pack", true)), snap)
@@ -3040,6 +3056,8 @@ static func _is_quiet(cycle: String) -> bool:
 static func _cycle_id(paint: String, weapon: String) -> String:
 	if weapon == "bow" or weapon == "crossbow":
 		return weapon
+	if paint == "hero" and (weapon == "staff" or weapon == "wand"):
+		return "staff"
 	if paint == "hero":
 		return "hero_blade"
 	match paint:
@@ -4317,11 +4335,9 @@ static func night_coat_cell(phase: String, clock: float, act_u: float, family: S
 
 
 static func _night_portrait(item: Dictionary) -> bool:
-	# Empty hands and the fire sword keep the portrait. Every other weapon
-	# of the same type is drawn on the bare pose.
-	if item.is_empty():
-		return true
-	return str(item.get("family", "")) == "sword" and str(item.get("element", "")) == "fire"
+	# Empty hands keep the portrait. A worn sword, bow, or wand uses the bare
+	# pose, and the paper doll draws that weapon's element.
+	return item.is_empty()
 
 
 static func _paint_night_coat(ci: CanvasItem, phase: String, clock: float, act_u: float, family: String, swing: int, item: Dictionary) -> void:

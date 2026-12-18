@@ -1330,19 +1330,14 @@ func _school_move_col() -> int:
 
 
 func _show_baked_sword() -> bool:
-	# The school uniform and the action-sheet strikes have empty hands.
-	# The paper doll draws whichever element is worn.
-	if _hero_cloth() == "school" or _hero_cloth() == "plain" or _uses_action_sheet():
+	# These skins have empty hands. The paper doll draws the element.
+	if _hero_cloth() == "school" or _hero_cloth() == "plain" or _hero_cloth() == "sheet" or _uses_action_sheet():
 		return false
-	# The night coat portrait is the fire sword. Any other element, and the
-	# bow and the wand, use that same pose with the weapon drawn on top.
+	# Empty hands keep the night portrait. Any worn weapon uses the bare pose.
 	if _hero_cloth() == "night":
 		if not _ice_blade_view().is_empty():
 			return false
-		var worn: Dictionary = Painter._seat_item(look, "hand")
-		if worn.is_empty():
-			return true
-		return str(worn.get("family", "")) == "sword" and str(worn.get("element", "")) == "fire"
+		return Painter._seat_item(look, "hand").is_empty()
 	# The fire sword is part of the illustrated frame, the same way the new skin draws it.
 	if not _ice_blade_view().is_empty():
 		return false
@@ -1354,6 +1349,9 @@ func _paint_tex() -> Texture2D:
 	var item: Dictionary = Painter._seat_item(look, "hand")
 	var armed: bool = not item.is_empty() or not _ice_blade_view().is_empty()
 	var bare := armed and not _show_baked_sword()
+	# The new skin's drawings include a fire sword. Fighting and standing use the bare picture.
+	if _hero_cloth() == "sheet":
+		bare = true
 	return Painter.hero_cloth_frame(_hero_cloth(), _hero_frame_index(), bare)
 
 
