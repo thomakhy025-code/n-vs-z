@@ -4172,7 +4172,10 @@ static func paint_plain_hero(ci: CanvasItem, phase: String, clock: float, act_u:
 		var along := -1.0
 		if attack == family:
 			along = clampf(act_u, 0.0, 1.0)
-		var reach := gear_reach(family, 0.0) * view
+		var span := float(grip.get("span", 1.0))
+		if family == "bow":
+			span = float(grip.get("up_span", 1.0))
+		var reach := gear_reach(family, 0.0) * view * span
 		paint_equipped_weapon(ci, family, element, at, direction, reach, along)
 	PlainModel.paint_hands(ci, pose, origin, view)
 
