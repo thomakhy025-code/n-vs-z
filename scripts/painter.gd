@@ -1822,8 +1822,27 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		_paint_night_coat(ci, phase, clock, night_u, night_family, night_swing, night_item)
 		_tilt = 0.0
 		return
+	if paint == "hero" and worn == "school":
+		# The gakuran is an action sheet. The paper doll draws the weapon.
+		_tilt = 0.0
+		_ellipse(ci, Vector2(0.0, 22.0), 14.0, 3.6, Color(0, 0, 0, 0.28))
+		var school_item := _seat_item(look, "hand")
+		var school_family := str(school_item.get("family", ""))
+		if phase == "act" and (school_family == "sword" or school_family == "bow" or school_family == "wand"):
+			var school_u := (float(beat) + t) / 4.0
+			var school_swing := int(fmod(clock, 6.6) / 2.2)
+			var school_cell := action_cell(school_u, school_family, school_swing)
+			_paint_sheet_cell(ci, SCHOOL_ACT, school_cell, action_grip("school", school_cell.x, school_cell.y), school_item)
+		else:
+			var school_col := 0
+			if phase == "march":
+				var school_stride := fposmod(clock * 8.0, TAU) / TAU
+				school_col = clampi(int(school_stride * 4.0), 0, 3)
+			_paint_sheet_cell(ci, SCHOOL_MOVE, Vector2i(school_col, 0), school_move_grip(school_col), school_item)
+		_tilt = 0.0
+		return
 	if paint == "hero" and (worn == "" or worn == "school" or worn == "night"):
-		# The school uniform, the night coat, and the new skin keep their drawings.
+		# The new skin keeps its drawings, and its strikes use the action sheet.
 		_tilt = 0.0
 		_ellipse(ci, Vector2(0.0, 22.0), 14.0, 3.6, Color(0, 0, 0, 0.28))
 		var outfit := "plain"
@@ -1833,6 +1852,15 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 			outfit = "night"
 		elif bool(look.get("sheet", false)):
 			outfit = "sheet"
+		var sheet_item := _seat_item(look, "hand")
+		var sheet_family := str(sheet_item.get("family", ""))
+		if outfit == "sheet" and phase == "act" and (sheet_family == "sword" or sheet_family == "bow" or sheet_family == "wand"):
+			var sheet_u := (float(beat) + t) / 4.0
+			var sheet_swing := int(fmod(clock, 6.6) / 2.2)
+			var sheet_cell := action_cell(sheet_u, sheet_family, sheet_swing)
+			_paint_sheet_cell(ci, SHEET_ACT, sheet_cell, action_grip("sheet", sheet_cell.x, sheet_cell.y), sheet_item)
+			_tilt = 0.0
+			return
 		var slot := _sword_slot(pose, phase, beat, clock)
 		var hand_item := _seat_item(look, "hand")
 		if str(hand_item.get("family", "")) == "bow":
@@ -4243,6 +4271,10 @@ const PLAIN_WALK: Texture2D = preload("res://art/hero/plain/walk.png")
 const PLAIN_FIGHT: Texture2D = preload("res://art/hero/plain/fight.png")
 const NIGHT_COAT: Texture2D = preload("res://art/hero/night/coat.png")
 const NIGHT_COAT_BARE: Texture2D = preload("res://art/hero/night/coat_bare.png")
+const PLAIN_ACT: Texture2D = preload("res://art/hero/plain/act.png")
+const SCHOOL_ACT: Texture2D = preload("res://art/hero/school/act.png")
+const SCHOOL_MOVE: Texture2D = preload("res://art/hero/school/move.png")
+const SHEET_ACT: Texture2D = preload("res://art/hero/sheet/act.png")
 
 
 static func paint_plain_hero(ci: CanvasItem, phase: String, clock: float, act_u: float, attack: String, swing: int, family: String, element: String, origin: Vector2, view: float, ice_phase: String, ice_t: float) -> void:
@@ -4251,8 +4283,11 @@ static func paint_plain_hero(ci: CanvasItem, phase: String, clock: float, act_u:
 	if phase == "march":
 		_paint_plain_walk(ci, foot, clock, view)
 		return
-	if phase == "act" and attack == "sword" and family == "sword" and ice_phase == "":
-		_paint_plain_fight(ci, foot, act_u, swing, view)
+	if phase == "act" and (attack == "sword" or attack == "bow" or attack == "wand") and ice_phase == "":
+		var struck := action_cell(act_u, attack, swing)
+		var grip := action_grip("plain", struck.x, struck.y)
+		var item := {"family": family, "element": element}
+		_paint_sheet_cell(ci, PLAIN_ACT, struck, grip, item)
 		return
 	var pose := PlainModel.pose_of(phase, clock, act_u, attack, swing, family)
 	PlainModel.paint_under(ci, pose, origin, view)
@@ -4405,6 +4440,92 @@ static func _paint_night_coat(ci: CanvasItem, phase: String, clock: float, act_u
 	if portrait or family == "":
 		return
 	var grip := night_grip(cell.x, cell.y)
+	var px := dest_h / 380.0
+	var hand: Vector2 = place.position + grip["at"] * px
+	paint_equipped_weapon(ci, family, str(item.get("element", "")), hand, grip["dir"], gear_reach(family, 0.0) * px, -1.0)
+
+
+# An action sheet: one painted row per strike, four frames, feet pinned.
+# The paper doll draws the worn weapon on the empty hand.
+static var PLAIN_ACT_GRIP := PackedFloat32Array([
+	276.0, 269.0, 0.9998, 0.0068, 277.0, 271.0, 0.9983, 0.0205, 276.0, 270.0, 0.9983, 0.0204, 281.0, 265.0, 0.9986, -0.0536,
+	244.0, 306.0, 0.5107, 0.3009, 265.0, 244.0, 0.8812, -0.4728, 253.0, 296.0, 0.7270, 0.2403, 270.0, 281.0, 0.9670, 0.0891,
+	235.0, 303.0, 0.3882, 0.9216, 250.0, 305.0, 0.3634, 0.9316, 281.0, 269.0, 1.0000, 0.0000, 280.0, 270.0, 0.9998, 0.0074,
+	237.0, 270.0, 0.0000, -1.0000, 277.0, 269.0, 0.0000, -1.0000, 276.0, 269.0, 0.0000, -1.0000, 277.0, 270.0, 0.0000, -1.0000,
+	228.0, 305.0, 0.2855, 0.9584, 260.0, 252.0, 0.9364, -0.3511, 259.0, 255.0, 0.9571, -0.2896, 265.0, 268.0, 0.9997, 0.0225,
+])
+static var SCHOOL_ACT_GRIP := PackedFloat32Array([
+	286.0, 272.0, 0.9953, 0.0340, 287.0, 271.0, 0.9970, 0.0269, 285.0, 272.0, 0.9930, 0.0414, 294.0, 266.0, 0.9999, -0.0166,
+	269.0, 279.0, 0.9362, 0.1231, 181.0, 222.0, -0.7847, -0.6199, 267.0, 280.0, 0.9114, 0.1440, 292.0, 266.0, 0.9999, 0.0060,
+	236.0, 292.0, 0.5064, 0.3018, 259.0, 268.0, 1.0000, 0.0000, 304.0, 270.0, 0.9998, -0.0203, 318.0, 268.0, 0.9976, -0.0694,
+	236.0, 283.0, 0.0000, -1.0000, 286.0, 272.0, 0.0000, -1.0000, 283.0, 275.0, 0.0000, -1.0000, 286.0, 270.0, 0.0000, -1.0000,
+	244.0, 306.0, 0.2579, 0.9662, 274.0, 265.0, 1.0000, 0.0000, 283.0, 265.0, 0.9951, -0.0988, 286.0, 264.0, 0.9993, -0.0379,
+])
+static var SHEET_ACT_GRIP := PackedFloat32Array([
+	221.0, 298.0, 0.0290, 0.9996, 227.0, 298.0, -0.0225, 0.9997, 265.0, 272.0, 0.9522, 0.1069, 276.0, 272.0, 0.9472, 0.1123,
+	238.0, 297.0, 0.4124, 0.9110, 273.0, 236.0, 0.9075, -0.4200, 262.0, 271.0, 0.9529, 0.1062, 301.0, 271.0, 0.9883, 0.0534,
+	251.0, 280.0, 0.7945, 0.2125, 269.0, 280.0, 0.7775, 0.2201, 283.0, 271.0, 0.9858, 0.0588, 288.0, 273.0, 0.9714, 0.0832,
+	239.0, 286.0, 0.0000, -1.0000, 264.0, 266.0, 0.0000, -1.0000, 265.0, 271.0, 0.0000, -1.0000, 273.0, 271.0, 0.0000, -1.0000,
+	237.0, 297.0, 0.3919, 0.9200, 272.0, 245.0, 0.9655, -0.2603, 265.0, 268.0, 0.9850, 0.1727, 276.0, 269.0, 0.9761, 0.2172,
+])
+static var SCHOOL_MOVE_GRIP := PackedFloat32Array([
+	244.0, 285.0, 0.7983, 0.2108, 244.0, 283.0, 0.7896, 0.2148, 245.0, 286.0, 0.7337, 0.2378, 242.0, 286.0, 0.7438, 0.2339,
+])
+
+
+static func action_tex(cloth: String) -> Texture2D:
+	if cloth == "school":
+		return SCHOOL_ACT
+	if cloth == "sheet":
+		return SHEET_ACT
+	return PLAIN_ACT
+
+
+static func action_cell(act_u: float, family: String, swing: int) -> Vector2i:
+	# Rows: three sword strikes, the bow shot, the wand cast.
+	var row := 4
+	if family == "sword":
+		row = clampi(swing, 0, 2)
+	elif family == "bow":
+		row = 3
+	var col := mini(3, int(clampf(act_u, 0.0, 0.999) * 4.0))
+	return Vector2i(col, row)
+
+
+static func action_grip(cloth: String, col: int, row: int) -> Dictionary:
+	var table := PLAIN_ACT_GRIP
+	if cloth == "school":
+		table = SCHOOL_ACT_GRIP
+	elif cloth == "sheet":
+		table = SHEET_ACT_GRIP
+	var i := (clampi(row, 0, 4) * 4 + clampi(col, 0, 3)) * 4
+	return {
+		"at": Vector2(table[i], table[i + 1]),
+		"dir": Vector2(table[i + 2], table[i + 3]),
+		"reach": 0.0,
+	}
+
+
+static func school_move_grip(col: int) -> Dictionary:
+	var i := clampi(col, 0, 3) * 4
+	return {
+		"at": Vector2(SCHOOL_MOVE_GRIP[i], SCHOOL_MOVE_GRIP[i + 1]),
+		"dir": Vector2(SCHOOL_MOVE_GRIP[i + 2], SCHOOL_MOVE_GRIP[i + 3]),
+		"reach": 0.0,
+	}
+
+
+static func _paint_sheet_cell(ci: CanvasItem, tex: Texture2D, cell: Vector2i, grip: Dictionary, item: Dictionary) -> void:
+	var dest_h := 168.0
+	var dest_w := dest_h * (460.0 / 380.0)
+	var feet := Vector2(190.0, 346.0) * (dest_h / 380.0)
+	var origin := Vector2(0.0, 18.0) - feet
+	var place := Rect2(origin, Vector2(dest_w, dest_h))
+	var src := Rect2(float(cell.x) * 460.0, float(cell.y) * 380.0, 460.0, 380.0)
+	ci.draw_texture_rect_region(tex, place, src)
+	var family := str(item.get("family", ""))
+	if family == "":
+		return
 	var px := dest_h / 380.0
 	var hand: Vector2 = place.position + grip["at"] * px
 	paint_equipped_weapon(ci, family, str(item.get("element", "")), hand, grip["dir"], gear_reach(family, 0.0) * px, -1.0)

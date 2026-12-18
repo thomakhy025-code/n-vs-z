@@ -1302,7 +1302,39 @@ func _hero_frame_index() -> int:
 	return 0
 
 
+func _uses_action_sheet() -> bool:
+	# Fighting poses for the nothing skin, the school uniform, and the new
+	# skin. The body is painted. The weapon is drawn on afterwards.
+	if not _painted_hero():
+		return false
+	var cloth := _hero_cloth()
+	if cloth != "plain" and cloth != "school" and cloth != "sheet":
+		return false
+	return act > 0.0 and alive and (pending_kind == "sword" or pending_kind == "shoot" or pending_kind == "cast")
+
+
+func _action_cell() -> Vector2i:
+	var family := "sword"
+	if pending_kind == "shoot":
+		family = "bow"
+	elif pending_kind == "cast":
+		family = "wand"
+	var along := 1.0 - clampf(act, 0.0, 1.0)
+	return Painter.action_cell(along, family, swing_hit)
+
+
+func _school_move_col() -> int:
+	if stepping and alive:
+		var stride := fposmod(bob_time * 8.0, TAU) / TAU
+		return clampi(int(stride * 4.0), 0, 3)
+	return 0
+
+
 func _show_baked_sword() -> bool:
+	# The school uniform and the action-sheet strikes have empty hands.
+	# The paper doll draws whichever element is worn.
+	if _hero_cloth() == "school" or _uses_action_sheet():
+		return false
 	# The night coat portrait is the fire sword. Any other element, and the
 	# bow and the wand, use that same pose with the weapon drawn on top.
 	if _hero_cloth() == "night":
@@ -1329,10 +1361,31 @@ func _paint_tex() -> Texture2D:
 func _sync_body() -> void:
 	if _body == null:
 		return
-	var plain := _painted_hero() and _hero_cloth() == "plain"
+	var cloth := _hero_cloth()
+	var action := _uses_action_sheet()
+	var plain := _painted_hero() and cloth == "plain" and not action
+	var school := _painted_hero() and cloth == "school"
 	if plain:
 		_body.visible = false
-	elif _painted_hero() and _hero_cloth() == "night":
+	elif action or school:
+		_body.visible = true
+		if _plain != null:
+			_plain.visible = false
+		var act_tex: Texture2D = Painter.SCHOOL_MOVE
+		var cell := Vector2i(_school_move_col(), 0)
+		if action:
+			act_tex = Painter.action_tex(cloth)
+			cell = _action_cell()
+		if _body.texture != act_tex:
+			_body.texture = act_tex
+		_body.region_enabled = true
+		_body.offset = Vector2(-190.0, -304.286)
+		var act_rect := Rect2(float(cell.x) * 460.0, float(cell.y) * 380.0, 460.0, 380.0)
+		if _body.region_rect != act_rect:
+			_body.region_rect = act_rect
+		_sheet = null
+		_slot = -1
+	elif _painted_hero() and cloth == "night":
 		_body.visible = true
 		if _plain != null:
 			_plain.visible = false
@@ -1706,15 +1759,23 @@ func _sync_held_blade() -> void:
 	var ice := _ice_blade_view()
 	var item := Painter._seat_item(look, "hand")
 	var frame := _hero_frame_index()
-	var night := _hero_cloth() == "night"
+	var cloth := _hero_cloth()
+	var night := cloth == "night"
+	var action := _uses_action_sheet()
+	var school := cloth == "school"
 	var grip: Dictionary = Painter.hero_grip(frame)
 	if night:
 		var cell := _night_sheet_cell()
 		grip = Painter.night_grip(cell.x, cell.y)
+	elif action:
+		var struck := _action_cell()
+		grip = Painter.action_grip(cloth, struck.x, struck.y)
+	elif school:
+		grip = Painter.school_move_grip(_school_move_col())
 	var posing := ""
 	var pose_u := -1.0
-	# The night sheet already poses the arm. The weapon follows that picture.
-	if not night and act > 0.0 and (act_tool == "wand" or act_tool == "bow"):
+	# The painted sheet already poses the arm. The weapon follows that picture.
+	if not night and not action and not school and act > 0.0 and (act_tool == "wand" or act_tool == "bow"):
 		posing = act_tool
 		pose_u = 1.0 - clampf(act, 0.0, 1.0)
 	if (item.is_empty() and ice.is_empty()) or _show_baked_sword():
