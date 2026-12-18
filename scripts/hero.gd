@@ -1243,6 +1243,29 @@ func _hero_cloth() -> String:
 	return "plain"
 
 
+func _night_sheet_cell() -> Vector2i:
+	var family := str(Painter._seat_item(look, "hand").get("family", ""))
+	var phase := "idle"
+	var act_u := 0.0
+	var swing := 0
+	if act > 0.0 and alive and pending_kind == "sword":
+		phase = "act"
+		family = "sword"
+		act_u = 1.0 - clampf(act, 0.0, 1.0)
+		swing = swing_hit
+	elif act > 0.0 and alive and pending_kind == "shoot":
+		phase = "act"
+		family = "bow"
+		act_u = 1.0 - clampf(act, 0.0, 1.0)
+	elif act > 0.0 and alive and pending_kind == "cast":
+		phase = "act"
+		family = "wand"
+		act_u = 1.0 - clampf(act, 0.0, 1.0)
+	elif stepping and alive:
+		phase = "march"
+	return Painter.night_coat_cell(phase, bob_time, act_u, family, swing)
+
+
 func _hero_frame_index() -> int:
 	if act > 0.0 and alive and pending_kind == "sword":
 		var u := 1.0 - clampf(act, 0.0, 1.0)
@@ -1280,6 +1303,9 @@ func _hero_frame_index() -> int:
 
 
 func _show_baked_sword() -> bool:
+	# The night coat sheet already holds the sword, the bow, or the wand.
+	if _hero_cloth() == "night":
+		return true
 	# The fire sword is part of the illustrated frame, the same way the new skin draws it.
 	if not _ice_blade_view().is_empty():
 		return false
@@ -1300,6 +1326,20 @@ func _sync_body() -> void:
 	var plain := _painted_hero() and _hero_cloth() == "plain"
 	if plain:
 		_body.visible = false
+	elif _painted_hero() and _hero_cloth() == "night":
+		_body.visible = true
+		if _plain != null:
+			_plain.visible = false
+		if _body.texture != Painter.NIGHT_COAT:
+			_body.texture = Painter.NIGHT_COAT
+		_body.region_enabled = true
+		_body.offset = Vector2(-190.0, -304.286)
+		var cell := _night_sheet_cell()
+		var rect := Rect2(float(cell.x) * 460.0, float(cell.y) * 380.0, 460.0, 380.0)
+		if _body.region_rect != rect:
+			_body.region_rect = rect
+		_sheet = null
+		_slot = -1
 	elif _painted_hero():
 		_body.visible = true
 		if _plain != null:

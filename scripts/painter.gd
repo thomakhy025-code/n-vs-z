@@ -1808,6 +1808,20 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		paint_plain_hero(ci, plain_phase, clock, plain_u, plain_attack, int(fmod(clock, 6.6) / 2.2), plain_family, str(plain_item.get("element", "")), plain_origin, plain_px, "", 0.0)
 		_tilt = 0.0
 		return
+	if paint == "hero" and worn == "night":
+		# The night coat is the painted boy from the portrait: one row per action.
+		_tilt = 0.0
+		_ellipse(ci, Vector2(0.0, 22.0), 14.0, 3.6, Color(0, 0, 0, 0.28))
+		var night_item := _seat_item(look, "hand")
+		var night_family := str(night_item.get("family", ""))
+		var night_u := 0.0
+		var night_swing := 0
+		if phase == "act":
+			night_u = (float(beat) + t) / 4.0
+			night_swing = int(fmod(clock, 11.0) / 2.2)
+		_paint_night_coat(ci, phase, clock, night_u, night_family, night_swing)
+		_tilt = 0.0
+		return
 	if paint == "hero" and (worn == "" or worn == "school" or worn == "night"):
 		# The school uniform, the night coat, and the new skin keep their drawings.
 		_tilt = 0.0
@@ -4227,6 +4241,7 @@ static func _hero_art_place(tex: Texture2D) -> Rect2:
 const PlainModel = preload("res://scripts/plain_model.gd")
 const PLAIN_WALK: Texture2D = preload("res://art/hero/plain/walk.png")
 const PLAIN_FIGHT: Texture2D = preload("res://art/hero/plain/fight.png")
+const NIGHT_COAT: Texture2D = preload("res://art/hero/night/coat.png")
 
 
 static func paint_plain_hero(ci: CanvasItem, phase: String, clock: float, act_u: float, attack: String, swing: int, family: String, element: String, origin: Vector2, view: float, ice_phase: String, ice_t: float) -> void:
@@ -4314,6 +4329,43 @@ static func _paint_plain_fight(ci: CanvasItem, foot: Vector2, act_u: float, swin
 	])
 	var white := Color(1, 1, 1, 1)
 	ci.draw_polygon(corners, PackedColorArray([white, white, white, white]), uvs, PLAIN_FIGHT)
+
+
+static func night_coat_cell(phase: String, clock: float, act_u: float, family: String, swing: int) -> Vector2i:
+	# Rows: sword walk, bow walk, wand walk, five sword strikes, bow shot, wand cast.
+	var col := 0
+	var row := 0
+	if phase == "act" and family == "sword":
+		row = 3 + clampi(swing, 0, 4)
+		col = mini(3, int(clampf(act_u, 0.0, 0.999) * 4.0))
+	elif phase == "act" and family == "bow":
+		row = 8
+		col = mini(3, int(clampf(act_u, 0.0, 0.999) * 4.0))
+	elif phase == "act" and family == "wand":
+		row = 9
+		col = mini(3, int(clampf(act_u, 0.0, 0.999) * 4.0))
+	else:
+		if family == "bow":
+			row = 1
+		elif family == "wand":
+			row = 2
+		else:
+			row = 0
+		if phase == "march":
+			var stride := fposmod(clock * 8.0, TAU) / TAU
+			col = clampi(int(stride * 4.0), 0, 3)
+	return Vector2i(col, row)
+
+
+static func _paint_night_coat(ci: CanvasItem, phase: String, clock: float, act_u: float, family: String, swing: int) -> void:
+	var cell := night_coat_cell(phase, clock, act_u, family, swing)
+	var dest_h := 168.0
+	var dest_w := dest_h * (460.0 / 380.0)
+	var feet := Vector2(190.0, 346.0) * (dest_h / 380.0)
+	var origin := Vector2(0.0, 18.0) - feet
+	var place := Rect2(origin, Vector2(dest_w, dest_h))
+	var src := Rect2(float(cell.x) * 460.0, float(cell.y) * 380.0, 460.0, 380.0)
+	ci.draw_texture_rect_region(NIGHT_COAT, place, src)
 
 
 static func _paint_hero_cloth(ci: CanvasItem, slot: int, cloth: String, bare: bool) -> void:
