@@ -1333,7 +1333,7 @@ func _school_move_col() -> int:
 func _show_baked_sword() -> bool:
 	# The school uniform and the action-sheet strikes have empty hands.
 	# The paper doll draws whichever element is worn.
-	if _hero_cloth() == "school" or _uses_action_sheet():
+	if _hero_cloth() == "school" or _hero_cloth() == "plain" or _uses_action_sheet():
 		return false
 	# The night coat portrait is the fire sword. Any other element, and the
 	# bow and the wand, use that same pose with the weapon drawn on top.
@@ -1363,15 +1363,12 @@ func _sync_body() -> void:
 		return
 	var cloth := _hero_cloth()
 	var action := _uses_action_sheet()
-	var plain := _painted_hero() and cloth == "plain" and not action
-	var school := _painted_hero() and cloth == "school"
-	if plain:
-		_body.visible = false
-	elif action or school:
+	var posed := _painted_hero() and (cloth == "plain" or cloth == "school")
+	if posed or (action and cloth == "sheet"):
 		_body.visible = true
 		if _plain != null:
 			_plain.visible = false
-		var act_tex: Texture2D = Painter.SCHOOL_MOVE
+		var act_tex: Texture2D = Painter.PLAIN_MOVE if cloth == "plain" else Painter.SCHOOL_MOVE
 		var cell := Vector2i(_school_move_col(), 0)
 		if action:
 			act_tex = Painter.action_tex(cloth)
@@ -1488,12 +1485,6 @@ func _sync_body() -> void:
 	if _flash_mat != null and absf(wash - _wash) > 0.03:
 		_wash = wash
 		_flash_mat.set_shader_parameter("wash", wash)
-	if plain:
-		var planted := pos
-		if stepping and alive:
-			planted.y -= sin(bob_time * 8.0) * 1.5
-		_sync_plain(planted, scl, tint)
-		return
 	if _painted_hero():
 		_sync_held_blade()
 	else:
@@ -1770,6 +1761,8 @@ func _sync_held_blade() -> void:
 	elif action:
 		var struck := _action_cell()
 		grip = Painter.action_grip(cloth, struck.x, struck.y)
+	elif cloth == "plain":
+		grip = Painter.plain_move_grip(_school_move_col())
 	elif school:
 		grip = Painter.school_move_grip(_school_move_col())
 	var posing := ""

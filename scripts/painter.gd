@@ -1784,28 +1784,22 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	if phase == "act":
 		snap = tip.x - chest.x
 	if paint == "hero" and worn == "" and not bool(look.get("sheet", false)):
-		# Nothing is the painted boy. His limbs move, and the weapon is separate.
+		# Nothing is an action sheet, the same way the school uniform is.
 		_tilt = 0.0
+		_ellipse(ci, Vector2(0.0, 22.0), 14.0, 3.6, Color(0, 0, 0, 0.28))
 		var plain_item := _seat_item(look, "hand")
 		var plain_family := str(plain_item.get("family", ""))
-		var plain_attack := ""
-		var plain_u := 0.0
-		if phase == "act":
-			plain_u = (float(beat) + t) / 4.0
-			if plain_family == "bow":
-				plain_attack = "bow"
-			elif plain_family == "wand":
-				plain_attack = "wand"
-			elif plain_family == "sword":
-				plain_attack = "sword"
-			else:
-				plain_attack = "punch"
-		var plain_phase := phase
-		if phase == "model":
-			plain_phase = "idle"
-		var plain_px := 168.0 / 380.0
-		var plain_origin := Vector2(0.0, 18.0) - Vector2(190.0, 346.0) * plain_px
-		paint_plain_hero(ci, plain_phase, clock, plain_u, plain_attack, int(fmod(clock, 6.6) / 2.2), plain_family, str(plain_item.get("element", "")), plain_origin, plain_px, "", 0.0)
+		if phase == "act" and (plain_family == "sword" or plain_family == "bow" or plain_family == "wand"):
+			var plain_u := (float(beat) + t) / 4.0
+			var plain_swing := int(fmod(clock, 6.6) / 2.2)
+			var plain_cell := action_cell(plain_u, plain_family, plain_swing)
+			_paint_sheet_cell(ci, PLAIN_ACT, plain_cell, action_grip("plain", plain_cell.x, plain_cell.y), plain_item)
+		else:
+			var plain_col := 0
+			if phase == "march":
+				var plain_stride := fposmod(clock * 8.0, TAU) / TAU
+				plain_col = clampi(int(plain_stride * 4.0), 0, 3)
+			_paint_sheet_cell(ci, PLAIN_MOVE, Vector2i(plain_col, 0), plain_move_grip(plain_col), plain_item)
 		_tilt = 0.0
 		return
 	if paint == "hero" and worn == "night":
@@ -4274,6 +4268,7 @@ const NIGHT_COAT_BARE: Texture2D = preload("res://art/hero/night/coat_bare.png")
 const PLAIN_ACT: Texture2D = preload("res://art/hero/plain/act.png")
 const SCHOOL_ACT: Texture2D = preload("res://art/hero/school/act.png")
 const SCHOOL_MOVE: Texture2D = preload("res://art/hero/school/move.png")
+const PLAIN_MOVE: Texture2D = preload("res://art/hero/plain/move.png")
 const SHEET_ACT: Texture2D = preload("res://art/hero/sheet/act.png")
 
 
@@ -4378,7 +4373,7 @@ static var NIGHT_GRIP := PackedFloat32Array([
 	219.0, 260.0, 0.3690, -0.9294, 136.0, 296.0, 0.8524, 0.5228, 269.0, 275.0, -0.1833, 0.9831, 268.0, 273.0, -0.0392, 0.9992,
 	178.0, 284.0, -0.8367, -0.5477, 203.0, 260.0, 0.9998, 0.0179, 241.0, 271.0, 0.9892, 0.1465, 204.0, 257.0, 0.9883, 0.1527,
 	166.0, 277.0, -0.4685, -0.8835, 272.0, 256.0, 0.7465, -0.6654, 275.0, 279.0, 0.8381, 0.5455, 254.0, 277.0, 0.9596, -0.2815,
-	134.0, 282.0, 0.0000, -1.0000, 309.3, 261.8, 0.0000, -1.0000, 137.7, 261.4, 0.0000, -1.0000, 299.2, 280.9, 0.0000, -1.0000,
+	247.0, 282.0, 0.0000, -1.0000, 250.3, 261.8, 0.0000, -1.0000, 246.7, 261.4, 0.0000, -1.0000, 246.2, 280.9, 0.0000, -1.0000,
 	219.0, 253.0, -0.2490, 0.9685, 233.0, 259.0, 0.4668, -0.8844, 228.0, 268.0, 0.8396, -0.5433, 231.0, 298.0, -0.5433, 0.8396,
 ])
 
@@ -4506,11 +4501,25 @@ static func action_grip(cloth: String, col: int, row: int) -> Dictionary:
 	}
 
 
+static var PLAIN_MOVE_GRIP := PackedFloat32Array([
+	238.0, 302.0, 0.4030, 0.9152, 242.0, 301.0, 0.4904, 0.8715, 242.0, 300.0, 0.4842, 0.8750, 240.0, 301.0, 0.4241, 0.9056,
+])
+
+
 static func school_move_grip(col: int) -> Dictionary:
 	var i := clampi(col, 0, 3) * 4
 	return {
 		"at": Vector2(SCHOOL_MOVE_GRIP[i], SCHOOL_MOVE_GRIP[i + 1]),
 		"dir": Vector2(SCHOOL_MOVE_GRIP[i + 2], SCHOOL_MOVE_GRIP[i + 3]),
+		"reach": 0.0,
+	}
+
+
+static func plain_move_grip(col: int) -> Dictionary:
+	var i := clampi(col, 0, 3) * 4
+	return {
+		"at": Vector2(PLAIN_MOVE_GRIP[i], PLAIN_MOVE_GRIP[i + 1]),
+		"dir": Vector2(PLAIN_MOVE_GRIP[i + 2], PLAIN_MOVE_GRIP[i + 3]),
 		"reach": 0.0,
 	}
 
